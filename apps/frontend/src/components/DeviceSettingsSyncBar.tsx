@@ -8,7 +8,7 @@ import {
   type ModuleType,
 } from "../lib/deviceSettingsFields";
 import { useWsEvents } from "../hooks/useWsEvents";
-import { commandDeadlineMs, commandTtlText, useCommandExpiry } from "../lib/commandExpiry";
+import { commandDeadlineMs, commandTtlText, useCommandWatch } from "../lib/commandExpiry";
 
 type Props = {
   installationId: string;
@@ -212,41 +212,50 @@ export default function DeviceSettingsSyncBar({
       pendingRef.current &&
       msg.commandId === pendingRef.current
     ) {
-      const cmdId = msg.commandId;
-      const since = baselineAtCommandRef.current;
-      setPendingCommandId(null);
-      setBusy(false);
-      if (msg.status !== "acked") {
-        settledOkRef.current = false;
-        refreshInFlightRef.current = false;
-        setBanner({
-          tone: "err",
-          title: "설정값 갱신 실패",
-          detail: "HMI가 명령을 거절했거나 실행에 실패했습니다.",
-        });
-        return;
-      }
-      if (settledOkRef.current) return;
-      const token = ++syncTokenRef.current;
-      setBanner({
-        tone: "pending",
-        title: "설정값 갱신 완료",
-        detail: "HMI 스냅샷·모듈 상태 동기화 중…",
-      });
-      void syncAfterAck({ commandId: cmdId, since, token });
+      onCommandDone(msg.commandId, msg.status, null);
     }
   });
 
-  useCommandExpiry(pendingCommandId, pendingExpiry?.deadline ?? null, () => {
+  /** 대기 중 명령이 끝남: 실시간 알림(command_acked) 또는 직접 확인(useCommandWatch) */
+  const onCommandDone = (cmdId: string, status: string, ackMessage: string | null) => {
+    if (pendingRef.current !== cmdId) return;
+    pendingRef.current = null;
+    const since = baselineAtCommandRef.current;
     setPendingCommandId(null);
     setBusy(false);
-    refreshInFlightRef.current = false;
-    syncTokenRef.current += 1;
+    if (status !== "acked") {
+      settledOkRef.current = false;
+      refreshInFlightRef.current = false;
+      syncTokenRef.current += 1;
+      setBanner(
+        status === "expired"
+          ? {
+              tone: "err",
+              title: "설정값 갱신 만료",
+              detail: `HMI가 ${pendingExpiry?.ttl ?? "유효시간"} 안에 명령을 가져가지 않았습니다. HMI 통신 상태를 확인한 뒤 다시 누르세요.`,
+            }
+          : {
+              tone: "err",
+              title: status === "cancelled" ? "설정값 갱신 취소됨" : "설정값 갱신 실패",
+              detail: ackMessage
+                ? `HMI 응답: ${ackMessage}`
+                : "HMI가 명령을 거절했거나 실행에 실패했습니다.",
+            },
+      );
+      return;
+    }
+    if (settledOkRef.current) return;
+    const token = ++syncTokenRef.current;
     setBanner({
-      tone: "err",
-      title: "설정값 갱신 만료",
-      detail: `HMI가 ${pendingExpiry?.ttl ?? "유효시간"} 안에 명령을 가져가지 않았습니다. HMI 통신 상태를 확인한 뒤 다시 누르세요.`,
+      tone: "pending",
+      title: "설정값 갱신 완료",
+      detail: "HMI 스냅샷·모듈 상태 동기화 중…",
     });
+    void syncAfterAck({ commandId: cmdId, since, token });
+  };
+
+  useCommandWatch(pendingCommandId, pendingExpiry?.deadline ?? null, (status, ackMessage) => {
+    if (pendingCommandId) onCommandDone(pendingCommandId, status, ackMessage);
   });
 
   const requestRefresh = async () => {
