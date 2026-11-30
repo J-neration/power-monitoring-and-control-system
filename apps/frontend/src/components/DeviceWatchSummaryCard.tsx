@@ -45,6 +45,7 @@ export default function DeviceWatchSummaryCard({
       installationId,
       hours,
       lastSeenAt: device.lastSeenAt,
+      postPeriodMin: device.postPeriodMin,
       readings,
     });
     const activeFaultCount = faults.filter((f) => f.active).length;
@@ -52,7 +53,7 @@ export default function DeviceWatchSummaryCard({
       facts: nextFacts,
       anomalies: extractWatchAnomalies(nextFacts, { activeFaultCount }),
     };
-  }, [installationId, device.lastSeenAt, hours, readings, faults]);
+  }, [installationId, device.lastSeenAt, device.postPeriodMin, hours, readings, faults]);
 
   const activeCodes = useMemo(
     () => anomalies.map((a) => a.code),

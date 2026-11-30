@@ -1,6 +1,6 @@
 import type { DeviceStatus, Site } from "../types/site";
 import { STATUS_LABEL } from "./deviceStatus";
-import { isCommLost } from "./commStatus";
+import { isDeviceCommLost } from "./commStatus";
 
 export type AlarmStatus = "fault" | "offline" | "comm_lost";
 
@@ -36,7 +36,7 @@ export function buildAlarms(sites: Site[]): AlarmItem[] {
     for (const inst of site.installations) {
       const d = inst.device;
       const processStatus = (d?.status as DeviceStatus | undefined) ?? "offline";
-      const commLost = isCommLost(d?.lastSeenAt);
+      const commLost = isDeviceCommLost(d);
 
       if (commLost) {
         items.push({

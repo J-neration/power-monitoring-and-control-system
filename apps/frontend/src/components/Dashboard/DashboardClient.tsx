@@ -48,7 +48,7 @@ import {
   STATUS_LABEL,
   type StatusFilter,
 } from "../../lib/deviceStatus";
-import { isCommLost } from "../../lib/commStatus";
+import { isDeviceCommLost } from "../../lib/commStatus";
 
 const REFRESH_SEC = 30;
 
@@ -345,7 +345,7 @@ export default function DashboardClient({
         else if (s === "fault") fault++;
         else if (s === "standby" || s === "start") standby++;
         else offline++;
-        if (isCommLost(inst.device?.lastSeenAt)) commLost++;
+        if (isDeviceCommLost(inst.device)) commLost++;
       }
     }
     return { total, running, fault, standby, offline, commLost };
@@ -573,7 +573,7 @@ export default function DashboardClient({
                             (inst.device?.status as DeviceStatus) ??
                               "offline",
                             statusFilter,
-                            isCommLost(inst.device?.lastSeenAt),
+                            isDeviceCommLost(inst.device),
                           ),
                         ).length,
                       0,
@@ -624,7 +624,7 @@ export default function DashboardClient({
                                   (inst.device?.status as DeviceStatus) ??
                                     "offline",
                                   statusFilter,
-                                  isCommLost(inst.device?.lastSeenAt),
+                                  isDeviceCommLost(inst.device),
                                 ),
                               ),
                             );
@@ -696,9 +696,7 @@ export default function DashboardClient({
                                     const instStatus =
                                       (inst.device?.status as DeviceStatus) ??
                                       "offline";
-                                    const commLost = isCommLost(
-                                      inst.device?.lastSeenAt,
-                                    );
+                                    const commLost = isDeviceCommLost(inst.device);
                                     const instListName = formatIccidListName(
                                       inst.label,
                                     );

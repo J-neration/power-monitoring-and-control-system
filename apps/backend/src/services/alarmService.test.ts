@@ -28,6 +28,13 @@ describe("alarmKindFor", () => {
   it("all modules offline → offline", () => {
     assert.equal(alarmKindFor(inst("A", [4, 4], fresh), now), "offline");
   });
+  it("30/60-minute POST period: no comm_lost between POSTs", () => {
+    const ago = (min: number) => new Date(now - min * 60_000);
+    assert.equal(alarmKindFor({ ...inst("A", [2], ago(62)), postPeriodMin: 30 }, now), null);
+    assert.equal(alarmKindFor({ ...inst("A", [2], ago(70)), postPeriodMin: 30 }, now), "comm_lost");
+    assert.equal(alarmKindFor({ ...inst("A", [2], ago(125)), postPeriodMin: 60 }, now), null);
+    assert.equal(alarmKindFor({ ...inst("A", [2], ago(130)), postPeriodMin: 60 }, now), "comm_lost");
+  });
 });
 
 describe("planAlarmSync", () => {

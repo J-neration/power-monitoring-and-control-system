@@ -18,7 +18,7 @@ const canAccessSite = (ctx: UserContext, siteClient: string, siteId: string) => 
 
 const siteInstallInclude = {
   device: true,
-  deviceSettings: { select: { moduleType: true as const } },
+  deviceSettings: { select: { moduleType: true as const, lte: true as const } },
 };
 
 const deriveSiteStatus = (devices: { status: string }[]) => {
@@ -38,11 +38,15 @@ function normalizeModuleName(raw: string | null | undefined) {
 function withModuleTypeOnDevice<
   T extends {
     device: Parameters<typeof withLiveDeviceFields>[0] | null;
-    deviceSettings?: { moduleType: string } | null;
+    deviceSettings?: { moduleType: string; lte?: unknown } | null;
   },
 >(inst: T) {
   return inst.device
-    ? withLiveDeviceFields(inst.device, inst.deviceSettings?.moduleType ?? null)
+    ? withLiveDeviceFields(
+        inst.device,
+        inst.deviceSettings?.moduleType ?? null,
+        inst.deviceSettings?.lte,
+      )
     : null;
 }
 

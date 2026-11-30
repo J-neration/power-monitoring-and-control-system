@@ -119,9 +119,9 @@ export function extractWatchAnomalies(
       level: "danger",
       metric: "comm",
       title: "통신 끊김",
-      message: "마지막 수신 후 30분이 지났습니다.",
+      message: `마지막 수신 후 ${facts.commLostAfterMin}분이 지났습니다.`,
       value: null,
-      threshold: 30,
+      threshold: facts.commLostAfterMin,
       scope: "now",
       at: facts.lastSeenAt,
     });

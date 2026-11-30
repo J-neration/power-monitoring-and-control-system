@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { DeviceWithInstallation } from "../types/site";
 import { STATUS_LABEL } from "../lib/deviceStatus";
-import { isCommLost } from "../lib/commStatus";
+import { isDeviceCommLost } from "../lib/commStatus";
 import { formatLastSeen } from "../lib/lteSignal";
 import { useHasMounted } from "../hooks/useHasMounted";
 import { deviceModelVersionSpec } from "../lib/deviceSettingsFields";
@@ -29,7 +29,7 @@ export default function DeviceSideIdentity({
   const mounted = useHasMounted();
   const site = device.installation?.site;
   const label = device.installation?.label ?? device.installationId;
-  const commLost = isCommLost(device.lastSeenAt);
+  const commLost = isDeviceCommLost(device);
   const lastSeenRel = mounted ? formatLastSeen(device.lastSeenAt) : null;
   const lastSeenAbs = device.lastSeenAt
     ? formatKstMonthDayTime(device.lastSeenAt) || null

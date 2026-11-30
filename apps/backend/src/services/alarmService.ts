@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from "fastify";
 import { isCommLost } from "../lib/commStatus.js";
 import { prisma } from "../lib/prisma.js";
+import { postPeriodMinFromLte } from "../lib/remoteReach.js";
 import type { UserContext } from "../modules/auth/auth.types.js";
 import { deriveDeviceStatus } from "./deviceService.js";
 import { siteWhereFilter } from "./siteService.js";
@@ -8,7 +9,7 @@ import { siteWhereFilter } from "./siteService.js";
 /**
  * 관제 알람 동기화. 1분마다 설비 상태를 보고 Alarm 테이블에 발생(행 추가)·해제(clearedAt)를 기록한다.
  * 판정 규칙은 프론트 lib/alarms.ts buildAlarms 와 같다:
- *   - 통신 끊김(마지막 수신 후 30분)이면 comm_lost (다른 상태보다 우선)
+ *   - 통신 끊김(마지막 수신 후 전송 주기 × 2 + 10분, 기본 30분)이면 comm_lost (다른 상태보다 우선)
  *   - 아니면 장비 상태가 fault / offline 일 때 그 종류 (장비 행이 없으면 offline)
  * 단, 출고검사 현장(NOT_INSPECTION_SITE)은 제외한다.
  * ALARM_SYNC_ENABLED=false 일 때만 멈춘다.
@@ -31,12 +32,14 @@ export const NOT_INSPECTION_SITE = {
 export type InstallationSnapshot = {
   id: string;
   device: { moduleStatus: number[] | null; lastSeenAt: Date | null } | null;
+  /** 장비가 보고한 전송 주기(분). 없으면 10분 주기로 본다 */
+  postPeriodMin?: number | null;
 };
 
 /** 설비 하나의 현재 알람 종류. 알람이 아니면 null. */
 export function alarmKindFor(inst: InstallationSnapshot, now = Date.now()): AlarmKind | null {
   const d = inst.device;
-  if (d && isCommLost(d.lastSeenAt, now)) return "comm_lost";
+  if (d && isCommLost(d.lastSeenAt, now, inst.postPeriodMin)) return "comm_lost";
   const status = d ? (deriveDeviceStatus(d.moduleStatus ?? undefined) ?? "offline") : "offline";
   if (status === "fault" || status === "offline") return status;
   return null;
@@ -83,10 +86,14 @@ export function planAlarmSync(
 }
 
 export async function syncAlarms(now = Date.now()): Promise<AlarmSyncPlan> {
-  const [installations, open] = await Promise.all([
+  const [rows, open] = await Promise.all([
     prisma.installation.findMany({
       where: NOT_INSPECTION_SITE,
-      select: { id: true, device: { select: { moduleStatus: true, lastSeenAt: true } } },
+      select: {
+        id: true,
+        device: { select: { moduleStatus: true, lastSeenAt: true } },
+        deviceSettings: { select: { lte: true } },
+      },
     }),
     prisma.alarm.findMany({
       where: { clearedAt: null },
@@ -95,6 +102,11 @@ export async function syncAlarms(now = Date.now()): Promise<AlarmSyncPlan> {
     }),
   ]);
 
+  const installations: InstallationSnapshot[] = rows.map((row) => ({
+    id: row.id,
+    device: row.device,
+    postPeriodMin: postPeriodMinFromLte(row.deviceSettings?.lte),
+  }));
   const plan = planAlarmSync(installations, open, now);
   if (plan.raise.length === 0 && plan.clear.length === 0) return plan;
 

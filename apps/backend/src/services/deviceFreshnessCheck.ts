@@ -1,11 +1,12 @@
 import type { FastifyBaseLogger } from "fastify";
-import { COMM_LOST_AFTER_MS } from "../lib/commStatus.js";
+import { COMM_LOST_AFTER_MS, commLostAfterMs } from "../lib/commStatus.js";
 import { commLostAlertLine } from "../lib/moduleAlerts.js";
 import { prisma } from "../lib/prisma.js";
+import { postPeriodMinFromLte } from "../lib/remoteReach.js";
 import { notifyAdminAlerts } from "./adminAlertService.js";
 
 /**
- * 장비 수신 끊김 감시. 1분마다 "최근 N일 안에 수신한 적이 있는데 통신 끊김 기준(기본 30분)을 넘긴 장비"를
+ * 장비 수신 끊김 감시. 1분마다 "최근 N일 안에 수신한 적이 있는데 통신 끊김 기준을 넘긴 장비"를
  * 세어 한 줄 로그로 남긴다. CloudWatch 로그 지표 필터가 이 줄의 `stale` 값을 지표로 만들고, 1 이상이면
  * 알람 메일을 보낸다 (infra/terraform/modules/ops-alarms). 어느 장비인지는 같은 줄의 `staleIds` 로 본다.
  *
@@ -15,7 +16,10 @@ import { notifyAdminAlerts } from "./adminAlertService.js";
  *
  * DEVICE_FRESHNESS_CHECK_ENABLED=true
  * DEVICE_FRESHNESS_ACTIVE_DAYS=7
- * DEVICE_STALE_AFTER_MINUTES=30      화면의 "통신 끊김"(commStatus)과 같은 기준
+ * DEVICE_STALE_AFTER_MINUTES=30      10분 주기 장비의 기준. 화면의 "통신 끊김"(commStatus)과 같다
+ *
+ * 끊김 기준은 장비마다 다르다: 장비가 보고한 전송 주기(lte.postPeriodMin) × 2 + 10분 (10분 → 30분, 30분 → 70분,
+ * 60분 → 130분). DEVICE_STALE_AFTER_MINUTES 가 그보다 길면 그 값을 쓴다.
  */
 
 const TICK_MS = 60 * 1000;
@@ -41,13 +45,25 @@ export function freshnessConfigFrom(env: Record<string, string | undefined>): Fr
 
 export type FreshnessReport = { active: number; stale: number; staleIds: string[] };
 
-export type StaleHit = { installationId: string; lastSeenAt: Date };
+/** `staleAfterMs` 는 이 장비에 적용한 끊김 기준 (메일 문구용) */
+export type StaleHit = { installationId: string; lastSeenAt: Date; staleAfterMs?: number };
 
 export type CommLostTrack = { seeded: boolean; alerted: Set<string> };
 
+/** `postPeriodMin` 은 장비가 보고한 전송 주기(분). 없으면 10분 주기로 본다 */
+export type FreshnessDevice = {
+  installationId: string;
+  lastSeenAt: Date | null;
+  postPeriodMin?: number | null;
+};
+
+/** 이 장비의 끊김 기준: 전송 주기 × 2 + 10분 과 설정값(staleAfterMs) 중 긴 쪽 */
+export const staleAfterMsFor = (postPeriodMin: number | null | undefined, staleAfterMs: number): number =>
+  Math.max(staleAfterMs, commLostAfterMs(postPeriodMin));
+
 /** `devices` 는 활성 기간 안에 수신한 장비들. 끊김 기준을 넘긴 것만 고른다. */
 export function findStaleDevices(
-  devices: Array<{ installationId: string; lastSeenAt: Date | null }>,
+  devices: FreshnessDevice[],
   now: number,
   staleAfterMs: number,
 ): FreshnessReport {
@@ -55,16 +71,19 @@ export function findStaleDevices(
 }
 
 export function classifyDevices(
-  devices: Array<{ installationId: string; lastSeenAt: Date | null }>,
+  devices: FreshnessDevice[],
   now: number,
   staleAfterMs: number,
 ): { report: FreshnessReport; hits: StaleHit[] } {
-  const hits = devices
-    .filter((d): d is { installationId: string; lastSeenAt: Date } =>
-      d.lastSeenAt != null && now - d.lastSeenAt.getTime() >= staleAfterMs,
-    )
-    .map((d) => ({ installationId: d.installationId, lastSeenAt: d.lastSeenAt }))
-    .sort((a, b) => a.installationId.localeCompare(b.installationId));
+  const hits: StaleHit[] = [];
+  for (const d of devices) {
+    if (d.lastSeenAt == null) continue;
+    const limit = staleAfterMsFor(d.postPeriodMin, staleAfterMs);
+    if (now - d.lastSeenAt.getTime() >= limit) {
+      hits.push({ installationId: d.installationId, lastSeenAt: d.lastSeenAt, staleAfterMs: limit });
+    }
+  }
+  hits.sort((a, b) => a.installationId.localeCompare(b.installationId));
   return {
     report: { active: devices.length, stale: hits.length, staleIds: hits.map((hit) => hit.installationId) },
     hits,
@@ -92,10 +111,19 @@ export async function checkDeviceFreshness(
   cfg: FreshnessConfig,
   now = Date.now(),
 ): Promise<{ report: FreshnessReport; hits: StaleHit[] }> {
-  const devices = await prisma.device.findMany({
+  const rows = await prisma.device.findMany({
     where: { lastSeenAt: { gte: new Date(now - cfg.activeWindowMs) } },
-    select: { installationId: true, lastSeenAt: true },
+    select: {
+      installationId: true,
+      lastSeenAt: true,
+      installation: { select: { deviceSettings: { select: { lte: true } } } },
+    },
   });
+  const devices: FreshnessDevice[] = rows.map((row) => ({
+    installationId: row.installationId,
+    lastSeenAt: row.lastSeenAt,
+    postPeriodMin: postPeriodMinFromLte(row.installation.deviceSettings?.lte),
+  }));
   return classifyDevices(devices, now, cfg.staleAfterMs);
 }
 
@@ -106,7 +134,7 @@ export function startDeviceFreshnessCheck(log: FastifyBaseLogger): () => void {
 
   let track: CommLostTrack = { seeded: false, alerted: new Set() };
   let loggedMissingConfig = false;
-  const staleAfterMinutes = Math.max(1, Math.round(cfg.staleAfterMs / 60_000));
+  const minutesOf = (ms: number) => Math.max(1, Math.round(ms / 60_000));
 
   const tick = async () => {
     try {
@@ -121,7 +149,7 @@ export function startDeviceFreshnessCheck(log: FastifyBaseLogger): () => void {
           const result = await notifyAdminAlerts({
             installationId: hit.installationId,
             at: new Date(now),
-            lines: [commLostAlertLine(hit.lastSeenAt, staleAfterMinutes)],
+            lines: [commLostAlertLine(hit.lastSeenAt, minutesOf(hit.staleAfterMs ?? cfg.staleAfterMs))],
           });
           if (result === "sent" || result === "skipped-site" || result === "skipped-dev") {
             alerted.add(hit.installationId);

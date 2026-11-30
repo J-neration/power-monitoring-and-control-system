@@ -15,7 +15,7 @@ import {
   sortByLabel,
   STATUS_LABEL,
 } from "../../lib/deviceStatus";
-import { isCommLost } from "../../lib/commStatus";
+import { isDeviceCommLost } from "../../lib/commStatus";
 import { formatIccidListName } from "../../lib/iccidLabel";
 
 export default function SiteSummaryPanel({
@@ -75,7 +75,7 @@ export default function SiteSummaryPanel({
       else if (s === "fault") acc.fault++;
       else if (s === "standby" || s === "start") acc.standby++;
       else acc.offline++;
-      if (isCommLost(inst.device?.lastSeenAt)) acc.commLost++;
+      if (isDeviceCommLost(inst.device)) acc.commLost++;
       return acc;
     },
     { total: 0, running: 0, fault: 0, standby: 0, offline: 0, commLost: 0 },
@@ -151,7 +151,7 @@ export default function SiteSummaryPanel({
           const instStatus = (inst.device?.status as DeviceStatus) ?? "offline";
           const d = inst.device;
           const isSelected = selectedInstallationId === inst.id;
-          const commLost = isCommLost(d?.lastSeenAt);
+          const commLost = isDeviceCommLost(d);
           const instListName = formatIccidListName(inst.label);
 
           return (

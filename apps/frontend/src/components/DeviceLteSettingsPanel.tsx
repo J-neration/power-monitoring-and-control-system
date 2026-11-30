@@ -150,7 +150,12 @@ export default function DeviceLteSettingsPanel({
   }, [fetchLte]);
 
   useWsEvents((msg) => {
-    if (msg.type === "settings_updated" && msg.installationId === installationId) {
+    // settings_updated 를 놓쳐도(탭이 백그라운드라 실시간 연결이 끊겼던 경우 등) 다음 텔레메트리
+    // (device_updated) 때 보고값을 다시 읽어, 새로고침 없이 현재 주기가 맞게 보이도록 한다.
+    if (
+      (msg.type === "settings_updated" || msg.type === "device_updated") &&
+      msg.installationId === installationId
+    ) {
       void fetchLte().then((period) => {
         const requested = confirmingRef.current;
         if (requested !== null && period === requested) markApplied(requested);
