@@ -1,4 +1,4 @@
-import { isCommLost } from "./commStatus.js";
+import { commLostAfterMs, isCommLost } from "./commStatus.js";
 import { WATCH_THRESHOLDS as T } from "./watchThresholds.js";
 
 export type MetricStats = {
@@ -101,6 +101,8 @@ export type WatchFacts = {
   windowStart: string | null;
   windowEnd: string | null;
   commLost: boolean;
+  /** 이 장비의 통신 끊김 기준(분) = 전송 주기 × 2 + 10분 */
+  commLostAfterMin: number;
   lastSeenAt: string | null;
   load: LoadGateFacts;
   /** 아래 pf·thd는 경부하·정지 샘플을 뺀 값이다 */
@@ -475,6 +477,8 @@ export function buildWatchFacts(input: {
   installationId: string;
   hours: number;
   lastSeenAt?: Date | string | null;
+  /** 장비가 보고한 전송 주기(분). 없으면 10분 */
+  postPeriodMin?: number | null;
   readings: WatchReading[];
   now?: number;
 }): WatchFacts {
@@ -534,7 +538,8 @@ export function buildWatchFacts(input: {
     sampleCount: readings.length,
     windowStart: first ? iso(first.recordedAt) : null,
     windowEnd: last ? iso(last.recordedAt) : null,
-    commLost: isCommLost(input.lastSeenAt, input.now),
+    commLost: isCommLost(input.lastSeenAt, input.now, input.postPeriodMin),
+    commLostAfterMin: Math.round(commLostAfterMs(input.postPeriodMin) / 60_000),
     lastSeenAt: iso(input.lastSeenAt),
     load: {
       maxCurrent,

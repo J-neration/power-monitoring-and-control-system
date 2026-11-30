@@ -1,5 +1,5 @@
 import type { DeviceStatus, Site } from "../types/site";
-import { isCommLost } from "./commStatus";
+import { isDeviceCommLost } from "./commStatus";
 
 export const STATUS_PRIORITY: Record<DeviceStatus, number> = {
   fault: 4,
@@ -77,7 +77,7 @@ export function siteMatchesFilter(
     if (filter === "standby" && isStandbyStatus(s)) return true;
     if (filter === "fault" && s === "fault") return true;
     if (filter === "offline" && s === "offline") return true;
-    if (filter === "comm_lost" && isCommLost(inst.device?.lastSeenAt)) return true;
+    if (filter === "comm_lost" && isDeviceCommLost(inst.device)) return true;
   }
   return false;
 }
@@ -96,5 +96,5 @@ export function installationMatchesFilter(
 }
 
 export function siteHasCommLost(site: Site): boolean {
-  return site.installations.some((inst) => isCommLost(inst.device?.lastSeenAt));
+  return site.installations.some((inst) => isDeviceCommLost(inst.device));
 }

@@ -9,6 +9,7 @@ import {
 } from "../lib/iccid.js";
 import { isCommLost } from "../lib/commStatus.js";
 import { prisma } from "../lib/prisma.js";
+import { postPeriodMinFromLte } from "../lib/remoteReach.js";
 
 export { normalizeIccid, iccidLookupCandidates } from "../lib/iccid.js";
 
@@ -232,12 +233,19 @@ export const withLiveDeviceFields = <
 >(
   device: T,
   moduleType?: string | null,
-) => ({
-  ...device,
-  moduleType: moduleType ?? null,
-  status: deriveDeviceStatus(device.moduleStatus ?? undefined) ?? "offline",
-  commLost: isCommLost(device.lastSeenAt),
-});
+  /** InstallationDeviceSettings.lte (Json). 화면이 통신 끊김 기준을 장비 전송 주기로 잡는 데 쓴다 */
+  lte?: unknown,
+) => {
+  const postPeriodMin = postPeriodMinFromLte(lte);
+  return {
+    ...device,
+    moduleType: moduleType ?? null,
+    /** 장비가 보고한 텔레메트리 전송 주기(분). 보고 전이면 null (= 10분으로 본다) */
+    postPeriodMin,
+    status: deriveDeviceStatus(device.moduleStatus ?? undefined) ?? "offline",
+    commLost: isCommLost(device.lastSeenAt, Date.now(), postPeriodMin),
+  };
+};
 
 const withLiveFields = <T extends { moduleStatus: number[] | null; lastSeenAt: Date | null }>(
   d: T,
@@ -247,7 +255,7 @@ const deviceWithSiteInclude = {
   installation: {
     include: {
       site: true,
-      deviceSettings: { select: { moduleType: true } },
+      deviceSettings: { select: { moduleType: true, lte: true } },
     },
   },
 } as const;
@@ -256,7 +264,11 @@ function withModuleType<
   T extends {
     moduleStatus: number[] | null;
     lastSeenAt: Date | null;
-    installation: { deviceSettings?: { moduleType: string } | null; iccid: string | null; siteId: string };
+    installation: {
+      deviceSettings?: { moduleType: string; lte?: unknown } | null;
+      iccid: string | null;
+      siteId: string;
+    };
   },
 >(d: T, ctx: UserContext) {
   // SIM ICCID 는 관리자·출고검사에게만 보인다 (siteService 와 같은 규칙).
@@ -265,6 +277,7 @@ function withModuleType<
   return withLiveDeviceFields(
     { ...d, installation },
     deviceSettings?.moduleType ?? null,
+    deviceSettings?.lte,
   );
 }
 

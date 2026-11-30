@@ -70,6 +70,22 @@ describe("communication-lost rule", () => {
       assert.equal(feComm.isCommLost(empty, now), beComm.isCommLost(empty, now));
     }
   });
+
+  it("gives the same answer for each POST period", () => {
+    const now = Date.parse("2026-11-30T00:00:00Z");
+    const minute = 60_000;
+    for (const period of [undefined, null, 10, 20, 30, 60]) {
+      assert.equal(feComm.commLostAfterMs(period), beComm.commLostAfterMs(period), `period ${period}`);
+      for (const ageMin of [29, 30, 69, 70, 129, 130]) {
+        const lastSeen = new Date(now - ageMin * minute).toISOString();
+        assert.equal(
+          feComm.isCommLost(lastSeen, now, period),
+          beComm.isCommLost(lastSeen, now, period),
+          `period ${period} age ${ageMin}m`,
+        );
+      }
+    }
+  });
 });
 
 describe("watch thresholds", () => {

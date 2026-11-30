@@ -23,6 +23,7 @@ export const watchFactsService = {
       installationId: id,
       hours: clampedHours,
       lastSeenAt: device.lastSeenAt,
+      postPeriodMin: device.postPeriodMin,
       readings,
     });
 

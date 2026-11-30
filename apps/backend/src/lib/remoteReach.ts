@@ -13,6 +13,15 @@ export const DEFAULT_POST_PERIOD_MIN = 10;
 /** 텔레메트리가 늦게 나가는 경우(LTE 재연결 등)와 첫 폴링까지의 여유 */
 export const REMOTE_REACH_MARGIN_MIN = 5;
 
+/** 저장된 InstallationDeviceSettings.lte(Json) 에서 전송 주기(분). 없거나 10/30/60 이 아니면 null */
+export function postPeriodMinFromLte(lte: unknown): number | null {
+  const v =
+    lte && typeof lte === "object" && !Array.isArray(lte)
+      ? (lte as Record<string, unknown>).postPeriodMin
+      : undefined;
+  return v === 10 || v === 30 || v === 60 ? v : null;
+}
+
 /** 장비가 보고한 텔레메트리 전송 주기(분). 보고 전·잘못된 값이면 기본 10분 */
 export async function devicePostPeriodMin(installationId: string): Promise<number> {
   if (!installationId) return DEFAULT_POST_PERIOD_MIN;
@@ -20,12 +29,7 @@ export async function devicePostPeriodMin(installationId: string): Promise<numbe
     where: { installationId },
     select: { lte: true },
   });
-  const lte = row?.lte;
-  const v =
-    lte && typeof lte === "object" && !Array.isArray(lte)
-      ? (lte as Record<string, unknown>).postPeriodMin
-      : undefined;
-  return v === 10 || v === 30 || v === 60 ? v : DEFAULT_POST_PERIOD_MIN;
+  return postPeriodMinFromLte(row?.lte) ?? DEFAULT_POST_PERIOD_MIN;
 }
 
 /** 이 주기의 장비에 명령이 닿는 데 필요한 최소 시간(ms) */
