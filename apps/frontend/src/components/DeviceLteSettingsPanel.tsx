@@ -7,6 +7,7 @@ import {
   type DeviceSettingsSnapshot,
 } from "../lib/deviceSettingsFields";
 import { StatusCard, type StatusBanner } from "./DeviceSettingsPanel";
+import { commandDeadlineMs, commandTtlText, useCommandExpiry } from "../lib/commandExpiry";
 
 type Props = {
   installationId: string;
@@ -49,6 +50,8 @@ export default function DeviceLteSettingsPanel({
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingCommandId, setPendingCommandId] = useState<string | null>(null);
+  /** 대기 중인 명령의 만료 판단 시각과 유효시간 문구 */
+  const [pendingExpiry, setPendingExpiry] = useState<{ deadline: number; ttl: string } | null>(null);
   const [status, setStatus] = useState<StatusBanner | null>(null);
 
   const pendingRef = useRef<string | null>(null);
@@ -190,6 +193,16 @@ export default function DeviceLteSettingsPanel({
     }
   });
 
+  useCommandExpiry(pendingCommandId, pendingExpiry?.deadline ?? null, () => {
+    setPendingCommandId(null);
+    confirmingRef.current = null;
+    setStatus({
+      tone: "err",
+      title: "명령 만료",
+      detail: `HMI가 ${pendingExpiry?.ttl ?? "유효시간"} 안에 명령을 가져가지 않았습니다. HMI 통신 상태를 확인한 뒤 다시 적용하세요.`,
+    });
+  });
+
   const currentPeriod = load.status === "ready" ? load.period : null;
   const locked = busy || pendingCommandId !== null;
 
@@ -220,7 +233,7 @@ export default function DeviceLteSettingsPanel({
       const data = (await res.json().catch(() => ({}))) as {
         message?: string;
         code?: string;
-        command?: { id: string };
+        command?: { id: string; createdAt?: string; expiresAt?: string | null };
       };
       if (!res.ok) {
         setStatus({
@@ -234,12 +247,14 @@ export default function DeviceLteSettingsPanel({
         return;
       }
       const id = data.command?.id ?? "";
+      const ttl = commandTtlText(data.command?.createdAt, data.command?.expiresAt);
       confirmingRef.current = requested;
+      setPendingExpiry({ deadline: commandDeadlineMs(data.command?.expiresAt), ttl });
       setPendingCommandId(id || null);
       setStatus({
         tone: "pending",
         title: "적용 대기 중",
-        detail: `전송 주기 ${requested}분 · HMI가 다음 명령 조회(폴링) 시 적용합니다.`,
+        detail: `전송 주기 ${requested}분 · HMI가 다음 명령 조회(폴링) 시 적용합니다(명령 유효 ${ttl}).`,
         commandId: id || undefined,
       });
     } catch {
