@@ -15,6 +15,7 @@ import {
 } from "../lib/deviceSettingsFields";
 import { useWsEvents } from "../hooks/useWsEvents";
 import ModuleSlotGrid, { hasVisibleModuleSlots } from "./ModuleSlotGrid";
+import { commandDeadlineMs, commandTtlText, useCommandExpiry } from "../lib/commandExpiry";
 
 type Props = {
   installationId: string;
@@ -266,6 +267,8 @@ export default function DeviceSettingsPanel({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<StatusBanner | null>(null);
   const [pendingCommandId, setPendingCommandId] = useState<string | null>(null);
+  /** 대기 중인 명령의 만료 판단 시각과 유효시간 문구 */
+  const [pendingExpiry, setPendingExpiry] = useState<{ deadline: number; ttl: string } | null>(null);
 
   const moduleType: ModuleType | null =
     load.status === "ready" && isModuleType(load.snapshot.moduleType)
@@ -457,6 +460,19 @@ export default function DeviceSettingsPanel({
     }
   });
 
+  useCommandExpiry(pendingCommandId, pendingExpiry?.deadline ?? null, () => {
+    const cmdId = pendingCommandIdRef.current ?? undefined;
+    setPendingCommandId(null);
+    syncInFlightRef.current = false;
+    syncTokenRef.current += 1;
+    setStatus({
+      tone: "err",
+      title: "설정 적용 만료",
+      detail: `HMI가 ${pendingExpiry?.ttl ?? "유효시간"} 안에 명령을 가져가지 않았습니다. HMI 통신 상태를 확인한 뒤 다시 적용하세요.`,
+      commandId: cmdId,
+    });
+  });
+
   const currentRow = rows.find((r) => Number(r.mod) === selectedMod) ?? rows[0];
   const currentBaseline =
     baseline.find((r) => Number(r.mod) === selectedMod) ?? baseline[0];
@@ -500,7 +516,7 @@ export default function DeviceSettingsPanel({
       const data = (await res.json().catch(() => ({}))) as {
         message?: string;
         code?: string;
-        command?: { id: string };
+        command?: { id: string; createdAt?: string; expiresAt?: string | null };
       };
       if (!res.ok) {
         syncInFlightRef.current = false;
@@ -512,11 +528,13 @@ export default function DeviceSettingsPanel({
         return;
       }
       const id = data.command?.id ?? "";
+      const ttl = commandTtlText(data.command?.createdAt, data.command?.expiresAt);
+      setPendingExpiry({ deadline: commandDeadlineMs(data.command?.expiresAt), ttl });
       setPendingCommandId(id || null);
       setStatus({
         tone: "pending",
         title: "설정 적용 대기 중",
-        detail: `전송 ${Object.keys(fields).join(", ")} · HMI가 다음 폴링에서 적용합니다.`,
+        detail: `전송 ${Object.keys(fields).join(", ")} · HMI가 다음 폴링에서 적용합니다(명령 유효 ${ttl}).`,
         commandId: id || undefined,
       });
     } catch {
