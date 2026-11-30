@@ -89,6 +89,28 @@ describe("remote command round trip", () => {
     assert.deepEqual(withoutSessionFlag(polled), NO_COMMAND);
     assert.equal((await prisma.deviceCommand.findUniqueOrThrow({ where: { id: command.id } })).status, "expired");
   });
+
+  it("GET /receiver/commands/:id: a waiting screen reads the state without the live event", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const { command } = (await createCommand(tokens.admin, { power: "refreshSettings" })).json();
+    const read = (id: string, token = tokens.admin) =>
+      http(t.app).get(`/receiver/commands/${encodeURIComponent(id)}`, { token });
+
+    assert.equal((await read(command.id)).json().command.status, "pending");
+    assert.equal((await read(command.id, tokens.client)).statusCode, 403);
+    assert.equal((await read("cmd_missing")).statusCode, 404);
+
+    await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`);
+    await hmi(t.app).post("/receiver/commands/ack", { id: command.id, ok: false, message: "settings snapshot fail" });
+    const failed = (await read(command.id)).json().command;
+    assert.equal(failed.status, "failed");
+    assert.equal(failed.ackMessage, "settings snapshot fail");
+
+    // past its expiry the read settles it as expired (no poll needed)
+    const second = (await createCommand(tokens.admin, { power: "refreshSettings" })).json().command;
+    await prisma.deviceCommand.update({ where: { id: second.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    assert.equal((await read(second.id)).json().command.status, "expired");
+  });
 });
 
 describe("POST /receiver/commands/create — validation", () => {
