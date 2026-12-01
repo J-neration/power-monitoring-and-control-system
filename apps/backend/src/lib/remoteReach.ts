@@ -26,10 +26,19 @@ export function postPeriodMinFromLte(lte: unknown): number | null {
 /** 실제 수신 간격을 볼 때 읽는 최근 텔레메트리 수 (간격 5개) */
 const OBSERVED_SAMPLE_COUNT = 6;
 
+const snapPeriodMin = (ms: number): number => {
+  const min = ms / 60_000;
+  if (min <= 15) return 10;
+  if (min <= 45) return 30;
+  return 60;
+};
+
 /**
  * 최근 수신 시각들(순서 무관)에서 실제 전송 주기(분, 10/30/60).
- * 이웃 간격의 중앙값을 가장 가까운 주기로 맞춘다: 15분 이하 10, 45분 이하 30, 그 위 60.
- * 간격이 3개 미만이면 판단하지 않는다(null).
+ * max(이웃 간격의 중앙값, 가장 최근 간격)을 가장 가까운 주기로 맞춘다: 15분 이하 10, 45분 이하 30, 그 위 60.
+ * 최근 간격을 함께 보는 이유: HMI 에서 10→30분으로 바꾼 직후에는 중앙값이 아직 10분이다.
+ * 최근 간격이 짧으면(갱신 명령으로 추가 보고) 중앙값이 받쳐 준다.
+ * 간격이 하나도 없으면 null, 3개 미만이면 최근 간격만 본다.
  */
 export function observedPostPeriodMin(times: Date[]): number | null {
   const ms = times.map((t) => t.getTime()).sort((a, b) => a - b);
@@ -38,12 +47,11 @@ export function observedPostPeriodMin(times: Date[]): number | null {
     const d = ms[i] - ms[i - 1];
     if (d > 0) diffs.push(d);
   }
-  if (diffs.length < 3) return null;
-  diffs.sort((a, b) => a - b);
-  const medianMin = diffs[Math.floor(diffs.length / 2)] / 60_000;
-  if (medianMin <= 15) return 10;
-  if (medianMin <= 45) return 30;
-  return 60;
+  if (diffs.length === 0) return null;
+  const latest = diffs[diffs.length - 1];
+  if (diffs.length < 3) return snapPeriodMin(latest);
+  const sorted = [...diffs].sort((a, b) => a - b);
+  return snapPeriodMin(Math.max(sorted[Math.floor(sorted.length / 2)], latest));
 }
 
 /**

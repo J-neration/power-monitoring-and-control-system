@@ -7,6 +7,7 @@ import {
   type DeviceSettingsSnapshot,
 } from "../lib/deviceSettingsFields";
 import { StatusCard, type StatusBanner } from "./DeviceSettingsPanel";
+import { commandDeadlineMs, commandTtlText, useCommandWatch } from "../lib/commandExpiry";
 
 type Props = {
   installationId: string;
@@ -49,6 +50,8 @@ export default function DeviceLteSettingsPanel({
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingCommandId, setPendingCommandId] = useState<string | null>(null);
+  /** 대기 중인 명령의 만료 판단 시각과 유효시간 문구 */
+  const [pendingExpiry, setPendingExpiry] = useState<{ deadline: number; ttl: string } | null>(null);
   const [status, setStatus] = useState<StatusBanner | null>(null);
 
   const pendingRef = useRef<string | null>(null);
@@ -168,26 +171,46 @@ export default function DeviceLteSettingsPanel({
       pendingRef.current &&
       msg.commandId === pendingRef.current
     ) {
-      setPendingCommandId(null);
-      const requested = confirmingRef.current;
-      if (msg.status !== "acked" || requested === null) {
-        confirmingRef.current = null;
-        setStatus({
-          tone: "err",
-          title: "적용 실패",
-          detail:
-            "HMI가 명령을 거절했거나 실행에 실패했습니다. HMI 펌웨어 2.5.2 미만은 이 설정을 지원하지 않습니다.",
-        });
-        return;
-      }
-      setStatus({
-        tone: "pending",
-        title: "HMI 적용 완료",
-        detail: "설정 스냅샷의 보고값 확인 중…",
-      });
-      const token = ++confirmTokenRef.current;
-      void confirmAfterAck(requested, token);
+      onCommandDone(msg.commandId, msg.status, null);
     }
+  });
+
+  /** 대기 중 명령이 끝남: 실시간 알림(command_acked) 또는 직접 확인(useCommandWatch) */
+  const onCommandDone = (cmdId: string, status: string, ackMessage: string | null) => {
+    if (pendingRef.current !== cmdId) return;
+    pendingRef.current = null;
+    setPendingCommandId(null);
+    const requested = confirmingRef.current;
+    if (status !== "acked" || requested === null) {
+      confirmingRef.current = null;
+      setStatus(
+        status === "expired"
+          ? {
+              tone: "err",
+              title: "명령 만료",
+              detail: `HMI가 ${pendingExpiry?.ttl ?? "유효시간"} 안에 명령을 가져가지 않았습니다. HMI 통신 상태를 확인한 뒤 다시 적용하세요.`,
+            }
+          : status === "cancelled"
+            ? { tone: "err", title: "명령 취소됨" }
+            : {
+                tone: "err",
+                title: "적용 실패",
+                detail: `${ackMessage ? `HMI 응답: ${ackMessage}. ` : "HMI가 명령을 거절했거나 실행에 실패했습니다. "}HMI 펌웨어 2.5.2 미만은 이 설정을 지원하지 않습니다.`,
+              },
+      );
+      return;
+    }
+    setStatus({
+      tone: "pending",
+      title: "HMI 적용 완료",
+      detail: "설정 스냅샷의 보고값 확인 중…",
+    });
+    const token = ++confirmTokenRef.current;
+    void confirmAfterAck(requested, token);
+  };
+
+  useCommandWatch(pendingCommandId, pendingExpiry?.deadline ?? null, (status, ackMessage) => {
+    if (pendingCommandId) onCommandDone(pendingCommandId, status, ackMessage);
   });
 
   const currentPeriod = load.status === "ready" ? load.period : null;
@@ -220,7 +243,7 @@ export default function DeviceLteSettingsPanel({
       const data = (await res.json().catch(() => ({}))) as {
         message?: string;
         code?: string;
-        command?: { id: string };
+        command?: { id: string; createdAt?: string; expiresAt?: string | null };
       };
       if (!res.ok) {
         setStatus({
@@ -234,12 +257,14 @@ export default function DeviceLteSettingsPanel({
         return;
       }
       const id = data.command?.id ?? "";
+      const ttl = commandTtlText(data.command?.createdAt, data.command?.expiresAt);
       confirmingRef.current = requested;
+      setPendingExpiry({ deadline: commandDeadlineMs(data.command?.expiresAt), ttl });
       setPendingCommandId(id || null);
       setStatus({
         tone: "pending",
         title: "적용 대기 중",
-        detail: `전송 주기 ${requested}분 · HMI가 다음 명령 조회(폴링) 시 적용합니다.`,
+        detail: `전송 주기 ${requested}분 · HMI가 다음 명령 조회(폴링) 시 적용합니다(명령 유효 ${ttl}).`,
         commandId: id || undefined,
       });
     } catch {

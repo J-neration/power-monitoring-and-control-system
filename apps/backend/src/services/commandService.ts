@@ -757,6 +757,35 @@ export const createCommandService = (
     },
 
     /**
+     * One command's state for a screen waiting on it. The live command_acked event
+     * comes only from the server that got the ACK (and is lost while the tab's
+     * socket is down), so screens also ask here. Expired commands are settled first.
+     */
+    async get(idRaw: string) {
+      const id = idRaw?.trim();
+      if (!id) {
+        throw new CommandError(400, "INVALID_COMMAND_ID", "id is required");
+      }
+      await repo.expireCommands(new Date());
+      const cmd = await repo.findById(id);
+      if (!cmd) {
+        throw new CommandError(404, "COMMAND_NOT_FOUND", "command not found");
+      }
+      return {
+        id: cmd.id,
+        installationId: cmd.installationId,
+        module: cmd.module,
+        power: cmd.power,
+        status: cmd.status,
+        createdAt: cmd.createdAt,
+        sentAt: cmd.sentAt,
+        ackedAt: cmd.ackedAt,
+        ackMessage: cmd.ackMessage,
+        expiresAt: cmd.expiresAt,
+      };
+    },
+
+    /**
      * Admin cancels a command the HMI has not answered yet: pending (not taken)
      * or sent (taken, no ACK and no status report yet; #171 would hand it out
      * again). A sent command may already be on the HMI, which then still runs it.

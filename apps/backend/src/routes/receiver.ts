@@ -903,6 +903,24 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
     },
   );
 
+  // Web/Admin -> one command's state (screens waiting on an ACK, see commandService.get)
+  server.get(
+    "/commands/:id",
+    { preHandler: requireAdmin },
+    async (request, reply) => {
+      const { id } = request.params as { id?: string };
+      try {
+        return reply.send({ command: await commandService.get(id ?? "") });
+      } catch (error) {
+        if (error instanceof CommandError) {
+          return reply.status(error.httpStatus).send({ code: error.code, message: error.message });
+        }
+        server.log.error({ error, id }, "Failed to read command");
+        return reply.status(500).send({ message: "Failed to read command" });
+      }
+    },
+  );
+
   // Device polling -> oldest pending command
   server.get("/commands", async (request, reply) => {
     if (!hasValidApiKey(request)) {

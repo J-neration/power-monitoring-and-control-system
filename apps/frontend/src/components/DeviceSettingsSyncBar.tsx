@@ -8,6 +8,7 @@ import {
   type ModuleType,
 } from "../lib/deviceSettingsFields";
 import { useWsEvents } from "../hooks/useWsEvents";
+import { commandDeadlineMs, commandTtlText, useCommandWatch } from "../lib/commandExpiry";
 
 type Props = {
   installationId: string;
@@ -71,6 +72,8 @@ export default function DeviceSettingsSyncBar({
   const [meta, setMeta] = useState<Meta>({ status: "loading" });
   const [busy, setBusy] = useState(false);
   const [pendingCommandId, setPendingCommandId] = useState<string | null>(null);
+  /** 대기 중인 명령의 만료 판단 시각과 유효시간 문구 */
+  const [pendingExpiry, setPendingExpiry] = useState<{ deadline: number; ttl: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -209,29 +212,50 @@ export default function DeviceSettingsSyncBar({
       pendingRef.current &&
       msg.commandId === pendingRef.current
     ) {
-      const cmdId = msg.commandId;
-      const since = baselineAtCommandRef.current;
-      setPendingCommandId(null);
-      setBusy(false);
-      if (msg.status !== "acked") {
-        settledOkRef.current = false;
-        refreshInFlightRef.current = false;
-        setBanner({
-          tone: "err",
-          title: "설정값 갱신 실패",
-          detail: "HMI가 명령을 거절했거나 실행에 실패했습니다.",
-        });
-        return;
-      }
-      if (settledOkRef.current) return;
-      const token = ++syncTokenRef.current;
-      setBanner({
-        tone: "pending",
-        title: "설정값 갱신 완료",
-        detail: "HMI 스냅샷·모듈 상태 동기화 중…",
-      });
-      void syncAfterAck({ commandId: cmdId, since, token });
+      onCommandDone(msg.commandId, msg.status, null);
     }
+  });
+
+  /** 대기 중 명령이 끝남: 실시간 알림(command_acked) 또는 직접 확인(useCommandWatch) */
+  const onCommandDone = (cmdId: string, status: string, ackMessage: string | null) => {
+    if (pendingRef.current !== cmdId) return;
+    pendingRef.current = null;
+    const since = baselineAtCommandRef.current;
+    setPendingCommandId(null);
+    setBusy(false);
+    if (status !== "acked") {
+      settledOkRef.current = false;
+      refreshInFlightRef.current = false;
+      syncTokenRef.current += 1;
+      setBanner(
+        status === "expired"
+          ? {
+              tone: "err",
+              title: "설정값 갱신 만료",
+              detail: `HMI가 ${pendingExpiry?.ttl ?? "유효시간"} 안에 명령을 가져가지 않았습니다. HMI 통신 상태를 확인한 뒤 다시 누르세요.`,
+            }
+          : {
+              tone: "err",
+              title: status === "cancelled" ? "설정값 갱신 취소됨" : "설정값 갱신 실패",
+              detail: ackMessage
+                ? `HMI 응답: ${ackMessage}`
+                : "HMI가 명령을 거절했거나 실행에 실패했습니다.",
+            },
+      );
+      return;
+    }
+    if (settledOkRef.current) return;
+    const token = ++syncTokenRef.current;
+    setBanner({
+      tone: "pending",
+      title: "설정값 갱신 완료",
+      detail: "HMI 스냅샷·모듈 상태 동기화 중…",
+    });
+    void syncAfterAck({ commandId: cmdId, since, token });
+  };
+
+  useCommandWatch(pendingCommandId, pendingExpiry?.deadline ?? null, (status, ackMessage) => {
+    if (pendingCommandId) onCommandDone(pendingCommandId, status, ackMessage);
   });
 
   const requestRefresh = async () => {
@@ -257,7 +281,7 @@ export default function DeviceSettingsSyncBar({
       const data = (await res.json().catch(() => ({}))) as {
         message?: string;
         code?: string;
-        command?: { id: string };
+        command?: { id: string; createdAt?: string; expiresAt?: string | null };
       };
       if (!res.ok) {
         setBusy(false);
@@ -270,11 +294,13 @@ export default function DeviceSettingsSyncBar({
         return;
       }
       const id = data.command?.id ?? "";
+      const ttl = commandTtlText(data.command?.createdAt, data.command?.expiresAt);
+      setPendingExpiry({ deadline: commandDeadlineMs(data.command?.expiresAt), ttl });
       setPendingCommandId(id || null);
       setBanner({
         tone: "pending",
         title: "설정값 갱신 대기 중",
-        detail: "HMI가 설정 스냅샷과 모듈 상태를 올립니다.",
+        detail: `HMI가 다음 보고 때 명령을 받아 설정 스냅샷과 모듈 상태를 올립니다(명령 유효 ${ttl}).`,
       });
     } catch {
       setBusy(false);
