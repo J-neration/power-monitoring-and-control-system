@@ -1,5 +1,5 @@
 import type { DeviceStatus, Site } from "../types/site";
-import { isCommLost } from "./commStatus";
+import { isDeviceCommLost } from "./commStatus";
 
 export const STATUS_PRIORITY: Record<DeviceStatus, number> = {
   fault: 4,
@@ -61,17 +61,23 @@ function isStandbyStatus(status: DeviceStatus): boolean {
   return status === "standby" || status === "start";
 }
 
+/** 설치지점이 하나라도 있는 현장. 없는 현장은 지도·관제 순환에서 빼고, 목록에는 "설치지점 없음"으로 보인다. */
+export function siteHasInstallations(site: Site): boolean {
+  return site.installations.length > 0;
+}
+
 export function siteMatchesFilter(
   site: Site,
   filter: StatusFilter,
 ): boolean {
+  // 전체 보기에서는 설치지점이 없는 현장도 목록에 보인다 ("설치지점이 없습니다")
   if (filter === "all") return true;
   for (const inst of site.installations) {
     const s = inst.device?.status ?? "offline";
     if (filter === "standby" && isStandbyStatus(s)) return true;
     if (filter === "fault" && s === "fault") return true;
     if (filter === "offline" && s === "offline") return true;
-    if (filter === "comm_lost" && isCommLost(inst.device?.lastSeenAt)) return true;
+    if (filter === "comm_lost" && isDeviceCommLost(inst.device)) return true;
   }
   return false;
 }
@@ -90,5 +96,5 @@ export function installationMatchesFilter(
 }
 
 export function siteHasCommLost(site: Site): boolean {
-  return site.installations.some((inst) => isCommLost(inst.device?.lastSeenAt));
+  return site.installations.some((inst) => isDeviceCommLost(inst.device));
 }

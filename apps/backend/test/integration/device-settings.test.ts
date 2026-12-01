@@ -111,3 +111,145 @@ describe("setBasic command uses the snapshot's module type", () => {
     assert.deepEqual(polled.fields, { tpf: 0.97 });
   });
 });
+
+describe("LTE settings (firmware 2.5.2+)", () => {
+  it("stores lte from the snapshot and serves it to the settings tab", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const upload = await hmi(t.app).post("/receiver/settings", v3v4Snapshot({ lte: { postPeriodMin: 30 } }));
+    assert.equal(upload.statusCode, 200);
+
+    const { settings } = (await http(t.app).get(`/devices/${IDS.lotteInst}/settings`, { token: tokens.admin })).json();
+    assert.deepEqual(settings.lte, { postPeriodMin: 30 });
+  });
+
+  it("returns lte: null when the firmware never reported it", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    const { settings } = (await http(t.app).get(`/devices/${IDS.lotteInst}/settings`, { token: tokens.admin })).json();
+    assert.equal(settings.lte, null);
+  });
+
+  it("keeps the stored lte when a later snapshot omits it", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot({ lte: { postPeriodMin: 60 } }));
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    const { settings } = (await http(t.app).get(`/devices/${IDS.lotteInst}/settings`, { token: tokens.admin })).json();
+    assert.deepEqual(settings.lte, { postPeriodMin: 60 });
+  });
+
+  it("ignores an invalid lte but still saves the snapshot", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot({ lte: { postPeriodMin: 10 } }));
+    const upload = await hmi(t.app).post(
+      "/receiver/settings",
+      v3v4Snapshot({ numOfMods: 1, settings: { basic: [{ mod: 0, tpf: 0.9 }] }, lte: { postPeriodMin: 15 } }),
+    );
+    assert.equal(upload.statusCode, 200);
+    const { settings } = (await http(t.app).get(`/devices/${IDS.lotteInst}/settings`, { token: tokens.admin })).json();
+    assert.equal(settings.numOfMods, 1);
+    assert.deepEqual(settings.lte, { postPeriodMin: 10 });
+  });
+});
+
+describe("setLte command", () => {
+  const createSetLte = async (token: string, body: Record<string, unknown>) =>
+    http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, module: 0, power: "setLte", ...body },
+      { token },
+    );
+
+  it("is handed to the HMI with its fields", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const res = await createSetLte(tokens.admin, { fields: { postPeriodMin: 30 } });
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.json().command.power, "setLte");
+    assert.deepEqual(res.json().command.fields, { postPeriodMin: 30 });
+
+    const polled = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
+    assert.equal(polled.power, "setLte");
+    assert.equal(polled.module, 0);
+    assert.deepEqual(polled.fields, { postPeriodMin: 30 });
+  });
+
+  it("rejects a period other than 10, 30 or 60", async () => {
+    const { tokens } = await seedWorld(t.app);
+    for (const fields of [{ postPeriodMin: 15 }, { postPeriodMin: "30" }, {}]) {
+      const res = await createSetLte(tokens.admin, { fields });
+      assert.equal(res.statusCode, 400);
+      assert.equal(res.json().code, "INVALID_FIELDS");
+    }
+  });
+
+  it("only targets module 0", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const res = await createSetLte(tokens.admin, { module: 1, fields: { postPeriodMin: 10 } });
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.json().code, "INVALID_MODULE");
+  });
+
+  it("is serialized with other module-0 commands", async () => {
+    const { tokens } = await seedWorld(t.app);
+    assert.equal((await createSetLte(tokens.admin, { fields: { postPeriodMin: 10 } })).statusCode, 201);
+    const second = await createSetLte(tokens.admin, { fields: { postPeriodMin: 60 } });
+    assert.equal(second.statusCode, 409);
+    assert.equal(second.json().code, "ACTIVE_COMMAND_EXISTS");
+  });
+});
+
+describe("remote commands on a 30/60-min telemetry period (lib/remoteReach.ts)", () => {
+  const MIN = 60_000;
+  const createRefresh = (token: string) =>
+    http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, module: 0, power: "refreshHarmonics" },
+      { token },
+    );
+
+  it("keeps the command and the remote window open for one period + 5 min", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot({ lte: { postPeriodMin: 60 } }));
+    const before = Date.now();
+    const res = await createRefresh(tokens.admin);
+    assert.equal(res.statusCode, 201);
+    const { command, remoteWindowUntil } = res.json();
+    assert.ok(new Date(command.expiresAt).getTime() - before >= 65 * MIN - 1000, "command lives 65 min");
+    assert.ok(new Date(remoteWindowUntil).getTime() - before >= 65 * MIN - 1000, "window open 65 min");
+  });
+
+  it("keeps the plain 15-min limits on a 10-min device", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot({ lte: { postPeriodMin: 10 } }));
+    const before = Date.now();
+    const { command, remoteWindowUntil } = (await createRefresh(tokens.admin)).json();
+    assert.ok(new Date(command.expiresAt).getTime() - before <= 16 * MIN);
+    assert.ok(new Date(remoteWindowUntil).getTime() - before <= 16 * MIN);
+  });
+
+  it("tells the polling HMI whether to keep polling, and shortens the long window once it polls", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot({ lte: { postPeriodMin: 60 } }));
+    await createRefresh(tokens.admin);
+
+    const polled = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
+    assert.equal(polled.power, "refreshHarmonics");
+    assert.equal(polled.adminSessionActive, true);
+
+    const inst = await prisma.installation.findUniqueOrThrow({
+      where: { id: IDS.lotteInst },
+      select: { adminSessionHeartbeatAt: true },
+    });
+    const until = inst.adminSessionHeartbeatAt!.getTime() + 65 * MIN;
+    assert.ok(until - Date.now() <= 15 * MIN + 1000, "window now ends 15 min after the first poll");
+
+    // window closed and nothing pending → the HMI is told to stop
+    await prisma.installation.update({
+      where: { id: IDS.lotteInst },
+      data: { adminSessionActive: false, adminSessionHeartbeatAt: null },
+    });
+    await prisma.deviceCommand.updateMany({ data: { status: "acked" } });
+    const idle = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
+    assert.equal(idle.id, "");
+    assert.equal(idle.adminSessionActive, false);
+  });
+});

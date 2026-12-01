@@ -2,7 +2,7 @@
 
 import type { DeviceWithInstallation, TelemetryReading } from "../types/site";
 import { TEMP_THRESHOLDS, isAreaTempDisconnected } from "../lib/chartTheme";
-import { isCommLost } from "../lib/commStatus";
+import { isDeviceCommLost } from "../lib/commStatus";
 import { formatKstMonthDayTime } from "../lib/kstTime";
 
 type Props = {
@@ -223,7 +223,7 @@ export default function ThermalSummaryPanel({ device, readings = [] }: Props) {
   );
   const module = seriesStats(device.moduleTemp, readings, (r) => r.moduleTemp);
   const fan = seriesStats(device.fanSpeed, readings, (r) => r.fanSpeed);
-  const commLost = isCommLost(device.lastSeenAt);
+  const commLost = isDeviceCommLost(device);
   const historyLabel = windowLabel(readings);
 
   return (

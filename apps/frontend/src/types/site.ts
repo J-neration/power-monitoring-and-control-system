@@ -10,8 +10,10 @@ export type DeviceStatus =
 export type Device = {
   installationId: string;
   status: DeviceStatus;
-  /** 마지막 수신 후 30분 이상 미수신. 모듈 status와 별개 */
+  /** 마지막 수신 후 전송 주기 × 2 + 10분 (기본 30분) 이상 미수신. 모듈 status와 별개 */
   commLost?: boolean;
+  /** HMI 가 보고한 텔레메트리 전송 주기(분): 10 | 30 | 60. 보고 전이면 null (= 10분) */
+  postPeriodMin?: number | null;
   /** HMI 모듈 버전: v1v2 | v3v4 | v5 */
   moduleType?: string | null;
   model?: string;

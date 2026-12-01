@@ -19,7 +19,7 @@ import {
   STATUS_LABEL,
   type StatusFilter,
 } from "../../lib/deviceStatus";
-import { isCommLost } from "../../lib/commStatus";
+import { isDeviceCommLost } from "../../lib/commStatus";
 import { deviceModelVersionSpec } from "../../lib/deviceSettingsFields";
 
 const FILTER_OPTIONS: { id: StatusFilter; label: string }[] = [
@@ -42,7 +42,7 @@ function countStatuses(installations: { device: Device | null }[]) {
     else if (s === "fault") fault++;
     else if (s === "standby" || s === "start") standby++;
     else offline++;
-    if (isCommLost(inst.device?.lastSeenAt)) commLost++;
+    if (isDeviceCommLost(inst.device)) commLost++;
   }
   return { total: installations.length, running, standby, fault, offline, commLost };
 }
@@ -79,7 +79,7 @@ export default function SitePageView({ site }: { site: Site }) {
       installationMatchesFilter(
         (inst.device?.status as DeviceStatus) ?? "offline",
         statusFilter,
-        isCommLost(inst.device?.lastSeenAt),
+        isDeviceCommLost(inst.device),
       ),
     );
     return sortByLabel(filtered);
@@ -170,7 +170,7 @@ export default function SitePageView({ site }: { site: Site }) {
           installations.map((inst) => {
             const d = inst.device;
             const instStatus = (d?.status as DeviceStatus) ?? "offline";
-            const commLost = isCommLost(d?.lastSeenAt);
+            const commLost = isDeviceCommLost(d);
             const spec = deviceModelVersionSpec(d);
 
             return (

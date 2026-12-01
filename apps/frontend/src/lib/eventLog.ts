@@ -1,6 +1,6 @@
 import type { DeviceStatus, Site } from "../types/site";
 import { STATUS_LABEL } from "./deviceStatus";
-import { isCommLost } from "./commStatus";
+import { isDeviceCommLost } from "./commStatus";
 
 export type EventLogKind = "degraded" | "recovered" | "changed";
 
@@ -53,7 +53,7 @@ function buildSnapshot(sites: Site[]): StatusSnapshot {
     for (const inst of site.installations) {
       snap[inst.id] = {
         status: (inst.device?.status as DeviceStatus) ?? "offline",
-        commLost: isCommLost(inst.device?.lastSeenAt),
+        commLost: isDeviceCommLost(inst.device),
         siteName: site.name,
         instLabel: inst.label,
       };

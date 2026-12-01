@@ -12,7 +12,7 @@ import type { MouseEvent } from "react";
 import type { Site } from "../../types/site";
 import type { DeviceStatus } from "../../types/site";
 import { STATUS_LABEL, STATUS_PRIORITY } from "../../lib/deviceStatus";
-import { isCommLost } from "../../lib/commStatus";
+import { isDeviceCommLost } from "../../lib/commStatus";
 
 const GEO_URL = "/korea-provinces.json";
 
@@ -460,7 +460,7 @@ export default function KoreaMap({
         if (!coords) return null;
         const status = deriveSiteStatus(site);
         const commLost = site.installations.some((inst) =>
-          isCommLost(inst.device?.lastSeenAt),
+          isDeviceCommLost(inst.device),
         );
         return {
           siteId: site.id,

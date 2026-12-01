@@ -54,6 +54,8 @@ type OtaCommand = {
   sentAt: string | null;
   ackedAt: string | null;
   ackMessage: string | null;
+  /** 서버가 정한 만료 시각. 30/60분 주기 장비는 15분보다 길다 (backend lib/remoteReach.ts) */
+  expiresAt?: string | null;
   retryCount: number;
   maxRedeliveries?: number;
   version: string | null;
@@ -89,8 +91,18 @@ type Props = {
 const POLL_MS = 15_000;
 /** 진행 중에는 더 자주 본다 */
 const POLL_ACTIVE_MS = 5_000;
-/** 서버 명령 TTL(COMMAND_TTL_SECONDS 기본 900 s). 이보다 오래 받지 않으면 만료 */
+/** 서버 명령 TTL 기본값(COMMAND_TTL_SECONDS 900 s). 명령에 expiresAt 이 없을 때만 쓴다 */
 const COMMAND_TTL_MS = 15 * 60_000;
+
+/** 이 명령의 유효시간(ms). 서버가 장비 전송 주기에 맞춰 늘린 값(expiresAt - createdAt) */
+function commandTtlMs(c: Pick<OtaCommand, "createdAt" | "expiresAt"> | null | undefined): number {
+  if (!c?.expiresAt) return COMMAND_TTL_MS;
+  const ms = new Date(c.expiresAt).getTime() - new Date(c.createdAt).getTime();
+  return Number.isFinite(ms) && ms > 0 ? ms : COMMAND_TTL_MS;
+}
+
+const ttlMinText = (c: Pick<OtaCommand, "createdAt" | "expiresAt"> | null | undefined): string =>
+  `${Math.round(commandTtlMs(c) / 60_000)}분`;
 /** 진행 보고가 이보다 오래 없으면 멈춘 것으로 보고 다시 보낼 수 있게 한다 */
 const STALE_MS = 30 * 60_000;
 /** 진행 단계에서 이보다 오래 다음 보고가 없으면 경고 */
@@ -118,7 +130,7 @@ const SCREEN_STEPS: { key: Stage; label: string }[] = [
 ];
 
 const STAGE_HINT: Record<Stage, string> = {
-  queued: "HMI가 다음 보고 때 명령을 받습니다(최대 약 10분).",
+  queued: "HMI가 다음 보고 때 명령을 받습니다(최대 텔레메트리 전송 주기(10·30·60분)).",
   backup:
     "되돌리기에 쓸 지금 화면 데이터(보관본)를 받는 중입니다(처음 한 번만, 약 6분). 받는 동안 화면은 정상이고, 외부 플래시에 기록할 때 약 10초 멈춥니다.",
   screen:
@@ -243,7 +255,7 @@ function commandReason(c: OtaCommand): string {
     c.retryCount > 0 ? ` · 응답이 없어 다시 내려줌 ${c.retryCount}/${c.maxRedeliveries ?? 3}회` : "";
   switch (c.status) {
     case "pending":
-      return `HMI가 가져가기를 기다리는 중(다음 보고 때, 최대 약 10분)${redelivered}`;
+      return `HMI가 가져가기를 기다리는 중(다음 보고 때, 최대 텔레메트리 전송 주기(10·30·60분))${redelivered}`;
     case "sent":
       return `HMI가 ${c.sentAt ? fmtTime(c.sentAt) : "?"}에 가져감, 응답 기다리는 중${redelivered}`;
     case "acked": {
@@ -263,8 +275,8 @@ function commandReason(c: OtaCommand): string {
     }
     case "expired":
       return c.sentAt
-        ? `HMI가 가져갔지만 응답이 없어 15분 뒤 만료${c.retryCount > 0 ? `(다시 내려준 횟수 ${c.retryCount})` : ""}`
-        : "15분 안에 HMI가 가져가지 않아 만료(HMI 통신·LTE 확인)";
+        ? `HMI가 가져갔지만 응답이 없어 ${ttlMinText(c)} 뒤 만료${c.retryCount > 0 ? `(다시 내려준 횟수 ${c.retryCount})` : ""}`
+        : `${ttlMinText(c)} 안에 HMI가 가져가지 않아 만료(HMI 통신·LTE 확인)`;
     case "cancelled": {
       const who = /^cancelled by (.+)$/.exec(msg)?.[1];
       return `${who ? `${who}이(가) ` : ""}취소${c.sentAt ? " (HMI가 이미 가져간 뒤)" : ""}`;
@@ -329,7 +341,7 @@ function ProgressCard({
   const steps = withScreen ? SCREEN_STEPS : STEPS;
   const idx = steps.findIndex((s) => s.key === stage);
   const elapsed = now - since;
-  const slow = elapsed > (stage === "queued" ? COMMAND_TTL_MS : SLOW_MS);
+  const slow = elapsed > (stage === "queued" ? commandTtlMs(command) : SLOW_MS);
   return (
     <div className="device-firmware-progress" role="status" aria-live="polite" aria-busy="true">
       <div className="device-firmware-progress-head">
@@ -374,7 +386,7 @@ function ProgressCard({
       <p className="device-firmware-hint">
         {slow
           ? stage === "queued"
-            ? "15분 동안 HMI가 명령을 받지 않았습니다. 명령이 만료되었을 수 있으니 HMI 통신 상태를 확인한 뒤 다시 보내세요."
+            ? `${ttlMinText(command)} 동안 HMI가 명령을 받지 않았습니다. 명령이 만료되었을 수 있으니 HMI 통신 상태를 확인한 뒤 다시 보내세요.`
             : "10분 넘게 새 보고가 없습니다. HMI 통신 상태를 확인하세요."
           : withScreen && stage === "confirming"
             ? SCREEN_CONFIRM_HINT
@@ -466,7 +478,7 @@ export default function DeviceFirmwarePanel({
         sent.commandId ? e.commandId === sent.commandId : new Date(e.createdAt).getTime() >= sent.at,
       )
     : false;
-  const queuedBySent = sent !== null && !sentHasEvent && !sentEnded && now - sent.at < COMMAND_TTL_MS + SLOW_MS;
+  const queuedBySent = sent !== null && !sentHasEvent && !sentEnded && now - sent.at < commandTtlMs(sentCmd) + SLOW_MS;
   const queuedByServer = activeCmd !== null && !activeCmdHasEvent;
   const queued = queuedByServer || queuedBySent;
   /** "명령 전달" 단계에 보여 줄 명령: 서버 것이 있으면 그것 */

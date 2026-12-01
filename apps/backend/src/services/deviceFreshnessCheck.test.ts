@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COMM_LOST_AFTER_MS } from "../lib/commStatus.js";
-import { findStaleDevices, freshnessConfigFrom, planCommLostMails } from "./deviceFreshnessCheck.js";
+import {
+  classifyDevices,
+  findStaleDevices,
+  freshnessConfigFrom,
+  planCommLostMails,
+  staleAfterMsFor,
+} from "./deviceFreshnessCheck.js";
 
 test("freshness check stays on unless turned off", () => {
   assert.equal(freshnessConfigFrom({}).enabled, true);
@@ -32,6 +38,31 @@ test("only devices past the threshold are stale", () => {
     30 * 60_000,
   );
   assert.deepEqual(report, { active: 4, stale: 2, staleIds: ["A", "B"] });
+});
+
+test("the threshold follows each device's POST period (× 2 + 10 min)", () => {
+  const now = Date.parse("2026-11-30T00:00:00Z");
+  const ago = (min: number) => new Date(now - min * 60_000);
+  const { report, hits } = classifyDevices(
+    [
+      { installationId: "p10", lastSeenAt: ago(31), postPeriodMin: 10 },
+      { installationId: "p30-ok", lastSeenAt: ago(62), postPeriodMin: 30 },
+      { installationId: "p30-lost", lastSeenAt: ago(71), postPeriodMin: 30 },
+      { installationId: "p60-ok", lastSeenAt: ago(125), postPeriodMin: 60 },
+      { installationId: "p60-lost", lastSeenAt: ago(131), postPeriodMin: 60 },
+      { installationId: "unknown", lastSeenAt: ago(31), postPeriodMin: null },
+    ],
+    now,
+    30 * 60_000,
+  );
+  assert.deepEqual(report.staleIds, ["p10", "p30-lost", "p60-lost", "unknown"]);
+  const minutes = Object.fromEntries(hits.map((h) => [h.installationId, (h.staleAfterMs ?? 0) / 60_000]));
+  assert.deepEqual(minutes, { p10: 30, "p30-lost": 70, "p60-lost": 130, unknown: 30 });
+});
+
+test("DEVICE_STALE_AFTER_MINUTES still wins when it is longer", () => {
+  assert.equal(staleAfterMsFor(10, 45 * 60_000), 45 * 60_000);
+  assert.equal(staleAfterMsFor(30, 45 * 60_000), 70 * 60_000);
 });
 
 test("comm lost mail includes devices already stale, once per gap", () => {

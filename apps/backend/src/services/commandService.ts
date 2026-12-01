@@ -13,6 +13,8 @@ import {
 } from "../lib/deviceSettingsKeys.js";
 import { prisma } from "../lib/prisma.js";
 import { otaDownloadPath } from "./otaService.js";
+import { isLtePostPeriod } from "./settingsService.js";
+import { devicePostPeriodMin, remoteReachMs } from "../lib/remoteReach.js";
 
 export const NO_COMMAND = { id: "", module: -1, power: "" } as const;
 
@@ -32,7 +34,7 @@ type OtaPollPayload = {
   /** package of the HMI's current screen data (rollback copy) */
   burl?: string;
   bsize?: number;
-  /** never: only setBasic carries fields */
+  /** never: only setBasic / setLte carry fields */
   fields?: undefined;
 };
 
@@ -54,7 +56,7 @@ type CreateInput = {
   power: string;
   requestedBy?: string | null;
   expiresAt?: Date | null;
-  /** setBasic partial field map */
+  /** setBasic partial field map; setLte { postPeriodMin } */
   fields?: Record<string, number | string | boolean | null> | null;
   /** Settings form moduleType; used when the stored snapshot type is stale. */
   moduleType?: string | null;
@@ -75,6 +77,12 @@ type CommandRepository = {
   installationExists(installationId: string): Promise<boolean>;
   /** Latest settings moduleType for setBasic key filtering; null if unknown. */
   getModuleType(installationId: string): Promise<string | null>;
+  /**
+   * Telemetry POST period the HMI reported (min, default 10). A command must stay
+   * valid at least that long plus a margin, or a 30/60-min device never sees it
+   * (lib/remoteReach.ts). Optional: test repos without it keep the plain TTL.
+   */
+  getPostPeriodMin?(installationId: string): Promise<number>;
   expireCommands(now: Date): Promise<number>;
   findActiveByInstallationModule(
     installationId: string,
@@ -144,6 +152,10 @@ class PrismaCommandRepository implements CommandRepository {
       select: { moduleType: true },
     });
     return row?.moduleType ?? null;
+  }
+
+  getPostPeriodMin(installationId: string): Promise<number> {
+    return devicePostPeriodMin(installationId);
   }
 
   async expireCommands(now: Date): Promise<number> {
@@ -345,6 +357,7 @@ const parsePower = (power: string): DeviceCommandPower | null => {
   if (normalized === "setBasic") return "setBasic";
   if (normalized === "refreshSettings") return "refreshSettings";
   if (normalized === "refreshHarmonics") return "refreshHarmonics";
+  if (normalized === "setLte") return "setLte";
   const lower = normalized.toLowerCase() as DeviceCommandPower;
   if (lower === "on" || lower === "off" || lower === "refresh" || lower === "ota") return lower;
   return null;
@@ -431,13 +444,31 @@ export const createCommandService = (
         throw new CommandError(
           400,
           "INVALID_POWER",
-          "power must be 'on', 'off', 'refresh', 'refreshSettings', 'setBasic', 'refreshHarmonics', or 'ota'",
+          "power must be 'on', 'off', 'refresh', 'refreshSettings', 'setBasic', 'refreshHarmonics', 'setLte', or 'ota'",
         );
       }
 
       // refreshHarmonics: the HMI itself (module 0) posts /receiver/harmonics, 200A only.
       if (power === "refreshHarmonics" && input.module !== 0) {
         throw new CommandError(400, "INVALID_MODULE", "refreshHarmonics uses module 0 (the HMI itself)");
+      }
+
+      // setLte: the HMI itself (module 0) changes its LTE telemetry POST period,
+      // then posts /receiver/settings (with lte) and ACKs.
+      let lteFields: Prisma.InputJsonValue | null = null;
+      if (power === "setLte") {
+        if (input.module !== 0) {
+          throw new CommandError(400, "INVALID_MODULE", "setLte uses module 0 (the HMI itself)");
+        }
+        const period = input.fields?.postPeriodMin;
+        if (!isLtePostPeriod(period)) {
+          throw new CommandError(
+            400,
+            "INVALID_FIELDS",
+            "setLte requires fields.postPeriodMin of 10, 30 or 60",
+          );
+        }
+        lteFields = { postPeriodMin: period };
       }
 
       // ota: HMI itself (module 0), fields = { fileId } of an uploaded code package.
@@ -538,7 +569,9 @@ export const createCommandService = (
       const fields =
         power === "setBasic"
           ? sanitizeFields(input.fields ?? null, moduleType)
-          : otaFields;
+          : power === "setLte"
+            ? lteFields
+            : otaFields;
       if (power === "setBasic" && !fields) {
         const submitted = Object.keys(input.fields ?? {}).filter(
           (key) => key !== "mod",
@@ -564,7 +597,12 @@ export const createCommandService = (
       }
 
       const now = new Date();
-      const expiresAt = input.expiresAt ?? new Date(now.getTime() + ttlSeconds * 1000);
+      // At least one telemetry period of this device + margin (lib/remoteReach.ts)
+      const reachMs = repo.getPostPeriodMin
+        ? remoteReachMs(await repo.getPostPeriodMin(installationId))
+        : 0;
+      const expiresAt =
+        input.expiresAt ?? new Date(now.getTime() + Math.max(ttlSeconds * 1000, reachMs));
       return repo.createCommand({
         id: makeCommandId(),
         installationId,
@@ -652,7 +690,7 @@ export const createCommandService = (
         power: sent.power,
       };
       if (
-        sent.power === "setBasic" &&
+        (sent.power === "setBasic" || sent.power === "setLte") &&
         sent.fields &&
         typeof sent.fields === "object" &&
         !Array.isArray(sent.fields)
@@ -716,6 +754,35 @@ export const createCommandService = (
       }
       const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
       return repo.listHistory(installationId, limit);
+    },
+
+    /**
+     * One command's state for a screen waiting on it. The live command_acked event
+     * comes only from the server that got the ACK (and is lost while the tab's
+     * socket is down), so screens also ask here. Expired commands are settled first.
+     */
+    async get(idRaw: string) {
+      const id = idRaw?.trim();
+      if (!id) {
+        throw new CommandError(400, "INVALID_COMMAND_ID", "id is required");
+      }
+      await repo.expireCommands(new Date());
+      const cmd = await repo.findById(id);
+      if (!cmd) {
+        throw new CommandError(404, "COMMAND_NOT_FOUND", "command not found");
+      }
+      return {
+        id: cmd.id,
+        installationId: cmd.installationId,
+        module: cmd.module,
+        power: cmd.power,
+        status: cmd.status,
+        createdAt: cmd.createdAt,
+        sentAt: cmd.sentAt,
+        ackedAt: cmd.ackedAt,
+        ackMessage: cmd.ackMessage,
+        expiresAt: cmd.expiresAt,
+      };
     },
 
     /**

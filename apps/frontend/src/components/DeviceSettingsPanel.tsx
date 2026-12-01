@@ -15,6 +15,7 @@ import {
 } from "../lib/deviceSettingsFields";
 import { useWsEvents } from "../hooks/useWsEvents";
 import ModuleSlotGrid, { hasVisibleModuleSlots } from "./ModuleSlotGrid";
+import { commandDeadlineMs, commandTtlText, useCommandWatch } from "../lib/commandExpiry";
 
 type Props = {
   installationId: string;
@@ -32,7 +33,7 @@ type LoadState =
 
 type StatusTone = "pending" | "ok" | "err" | "info";
 
-type StatusBanner = {
+export type StatusBanner = {
   tone: StatusTone;
   title: string;
   detail?: string;
@@ -131,7 +132,7 @@ function formatSnapshotRelative(iso: string, nowMs: number): string {
   return `${day}일 전`;
 }
 
-function StatusCard({ status }: { status: StatusBanner }) {
+export function StatusCard({ status }: { status: StatusBanner }) {
   return (
     <div
       className={`device-settings-status device-settings-status--${status.tone}`}
@@ -266,6 +267,8 @@ export default function DeviceSettingsPanel({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<StatusBanner | null>(null);
   const [pendingCommandId, setPendingCommandId] = useState<string | null>(null);
+  /** 대기 중인 명령의 만료 판단 시각과 유효시간 문구 */
+  const [pendingExpiry, setPendingExpiry] = useState<{ deadline: number; ttl: string } | null>(null);
 
   const moduleType: ModuleType | null =
     load.status === "ready" && isModuleType(load.snapshot.moduleType)
@@ -427,34 +430,56 @@ export default function DeviceSettingsPanel({
       pendingCommandIdRef.current &&
       msg.commandId === pendingCommandIdRef.current
     ) {
-      const cmdId = msg.commandId;
-      const since = baselineAtCommandRef.current;
-      setPendingCommandId(null);
-      if (msg.status !== "acked") {
-        syncInFlightRef.current = false;
-        settledOkRef.current = false;
-        setStatus({
-          tone: "err",
-          title: "설정 적용 실패",
-          detail: "HMI가 명령을 거절했거나 실행에 실패했습니다.",
-          commandId: cmdId,
-        });
-        return;
-      }
-      if (settledOkRef.current) return;
-      const token = ++syncTokenRef.current;
-      setStatus({
-        tone: "pending",
-        title: "설정 적용 완료",
-        detail: "HMI 스냅샷 동기화 중…",
-        commandId: cmdId,
-      });
-      void syncSnapshotAfterCommand({
-        commandId: cmdId,
-        sinceUpdatedAt: since,
-        token,
-      });
+      onCommandDone(msg.commandId, msg.status, null);
     }
+  });
+
+  /** 대기 중 명령이 끝남: 실시간 알림(command_acked) 또는 직접 확인(useCommandWatch) */
+  const onCommandDone = (cmdId: string, status: string, ackMessage: string | null) => {
+    if (pendingCommandIdRef.current !== cmdId) return;
+    pendingCommandIdRef.current = null;
+    const since = baselineAtCommandRef.current;
+    setPendingCommandId(null);
+    if (status !== "acked") {
+      syncInFlightRef.current = false;
+      settledOkRef.current = false;
+      syncTokenRef.current += 1;
+      setStatus(
+        status === "expired"
+          ? {
+              tone: "err",
+              title: "설정 적용 만료",
+              detail: `HMI가 ${pendingExpiry?.ttl ?? "유효시간"} 안에 명령을 가져가지 않았습니다. HMI 통신 상태를 확인한 뒤 다시 적용하세요.`,
+              commandId: cmdId,
+            }
+          : {
+              tone: "err",
+              title: status === "cancelled" ? "설정 적용 취소됨" : "설정 적용 실패",
+              detail: ackMessage
+                ? `HMI 응답: ${ackMessage}`
+                : "HMI가 명령을 거절했거나 실행에 실패했습니다.",
+              commandId: cmdId,
+            },
+      );
+      return;
+    }
+    if (settledOkRef.current) return;
+    const token = ++syncTokenRef.current;
+    setStatus({
+      tone: "pending",
+      title: "설정 적용 완료",
+      detail: "HMI 스냅샷 동기화 중…",
+      commandId: cmdId,
+    });
+    void syncSnapshotAfterCommand({
+      commandId: cmdId,
+      sinceUpdatedAt: since,
+      token,
+    });
+  };
+
+  useCommandWatch(pendingCommandId, pendingExpiry?.deadline ?? null, (status, ackMessage) => {
+    if (pendingCommandId) onCommandDone(pendingCommandId, status, ackMessage);
   });
 
   const currentRow = rows.find((r) => Number(r.mod) === selectedMod) ?? rows[0];
@@ -500,7 +525,7 @@ export default function DeviceSettingsPanel({
       const data = (await res.json().catch(() => ({}))) as {
         message?: string;
         code?: string;
-        command?: { id: string };
+        command?: { id: string; createdAt?: string; expiresAt?: string | null };
       };
       if (!res.ok) {
         syncInFlightRef.current = false;
@@ -512,11 +537,13 @@ export default function DeviceSettingsPanel({
         return;
       }
       const id = data.command?.id ?? "";
+      const ttl = commandTtlText(data.command?.createdAt, data.command?.expiresAt);
+      setPendingExpiry({ deadline: commandDeadlineMs(data.command?.expiresAt), ttl });
       setPendingCommandId(id || null);
       setStatus({
         tone: "pending",
         title: "설정 적용 대기 중",
-        detail: `전송 ${Object.keys(fields).join(", ")} · HMI가 다음 폴링에서 적용합니다.`,
+        detail: `전송 ${Object.keys(fields).join(", ")} · HMI가 다음 폴링에서 적용합니다(명령 유효 ${ttl}).`,
         commandId: id || undefined,
       });
     } catch {

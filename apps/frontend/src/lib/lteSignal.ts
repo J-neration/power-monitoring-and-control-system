@@ -1,7 +1,7 @@
 import { isCommLost } from "./commStatus";
 
 /**
- * none       — 통신 자체가 없음 (한 번도 못 받았거나 30분 넘게 끊김)
+ * none       — 통신 자체가 없음 (한 번도 못 받았거나 전송 주기 × 2 + 10분 넘게 끊김, 기본 30분)
  * unmeasured — 데이터는 받았지만 신호 값이 없음 (CSQ 99 = 모뎀이 아직 못 잼 등)
  */
 export type LteSignalGrade =
@@ -79,12 +79,16 @@ export function getLteSignalInfo(
 }
 
 /**
- * LTE 표시에서 "통신 없음"으로 볼지. 마지막 수신 시각만 본다.
+ * LTE 표시에서 "통신 없음"으로 볼지. 마지막 수신 시각과 장비 전송 주기(postPeriodMin)만 본다.
  * 모듈 상태(전부 꺼짐/미설치 → 장비 상태 offline)는 통신과 무관하므로 보지 않는다.
  */
-export function isLteOffline(lastSeenAt?: string | null, now = Date.now()): boolean {
+export function isLteOffline(
+  lastSeenAt?: string | null,
+  now = Date.now(),
+  postPeriodMin?: number | null,
+): boolean {
   if (!lastSeenAt) return true;
-  return isCommLost(lastSeenAt, now);
+  return isCommLost(lastSeenAt, now, postPeriodMin);
 }
 
 export function formatLteSignalDetail(info: LteSignalInfo): string | null {
