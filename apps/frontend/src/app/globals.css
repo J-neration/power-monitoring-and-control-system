@@ -14434,6 +14434,93 @@ body.pmcs-control-room .global-header:hover {
   color: #86efac;
 }
 
+button.device-harm-onoff {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+button.device-harm-onoff:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* 고친 칸: 노란 테두리 · 잘못된 칸: 빨간 테두리 */
+.device-harm-onoff.changed,
+.device-harm-input.changed {
+  border-color: rgba(250, 204, 21, 0.85);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35);
+}
+
+.device-harm-input {
+  width: 84px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.device-harm-input:focus {
+  outline: none;
+  border-color: rgba(45, 212, 191, 0.7);
+}
+
+.device-harm-input.invalid {
+  border-color: rgba(248, 113, 113, 0.9);
+  box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.4);
+  background: rgba(248, 113, 113, 0.08);
+}
+
+.device-harm-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.device-harm-table td:has(.device-harm-input) {
+  padding: 3px 6px;
+}
+
+.device-harm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.device-harm-secondary {
+  height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(240, 253, 250, 0.88);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.device-harm-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.device-harm-reset {
+  margin-left: auto;
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.device-harm-error-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fca5a5;
+}
+
 .device-settings-switch {
   align-self: flex-start;
   min-width: 52px;

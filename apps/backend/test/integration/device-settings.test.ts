@@ -296,6 +296,57 @@ describe("200A harmonic settings (settings.harmonic, refreshHarmonicSettings)", 
   });
 });
 
+describe("setHarmonic command (200A harmonic settings change)", () => {
+  const createSetHarmonic = async (token: string, body: Record<string, unknown>) =>
+    http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, power: "setHarmonic", ...body },
+      { token },
+    );
+
+  it("is handed to the HMI for the target module with its fields", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    const res = await createSetHarmonic(tokens.admin, {
+      module: 1,
+      fields: { en6: 1, ord6: 13, amp6: 0.75, deg6: -45.5, kcmp6: 4096 },
+    });
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.json().command.power, "setHarmonic");
+
+    const polled = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
+    assert.equal(polled.power, "setHarmonic");
+    assert.equal(polled.module, 1);
+    assert.deepEqual(polled.fields, { en6: 1, ord6: 13, amp6: 0.75, deg6: -45.5, kcmp6: 4096 });
+  });
+
+  it("hands out the default reset", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    assert.equal((await createSetHarmonic(tokens.admin, { module: 0, fields: { reset: 1 } })).statusCode, 201);
+    const polled = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
+    assert.deepEqual(polled.fields, { reset: 1 });
+  });
+
+  it("rejects bad fields and non-200A devices", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    for (const fields of [{}, { amp1: 1.6 }, { ord1: 1 }, { tpf: 0.9 }, { reset: 1, en1: 1 }]) {
+      const res = await createSetHarmonic(tokens.admin, { module: 0, fields });
+      assert.equal(res.statusCode, 400, JSON.stringify(fields));
+      assert.equal(res.json().code, "INVALID_FIELDS");
+    }
+
+    await hmi(t.app).post(
+      "/receiver/settings",
+      v3v4Snapshot({ moduleType: "v5", settings: { basic: [{ mod: 0, tpf: 0.9 }] } }),
+    );
+    const res = await createSetHarmonic(tokens.admin, { module: 0, fields: { amp1: 0.5 } });
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.json().code, "NOT_SUPPORTED");
+  });
+});
+
 describe("remote commands on a 30/60-min telemetry period (lib/remoteReach.ts)", () => {
   const MIN = 60_000;
   const createRefresh = (token: string) =>

@@ -485,6 +485,71 @@ test("refreshHarmonicSettings: module 0 only, refused for a known non-200A devic
   assert.equal(polled.fields, undefined);
 });
 
+test("setHarmonic: 200A only, target module, checked fields go out in the poll", async () => {
+  const repo = new InMemoryRepo();
+  const service = createCommandService(repo, { maxModules: 6, ttlSeconds: 60 });
+  const rejects = (input: Parameters<typeof service.create>[0], code: string) =>
+    assert.rejects(
+      () => service.create(input),
+      (err: unknown) => err instanceof CommandError && err.code === code && err.httpStatus === 400,
+    );
+
+  await rejects({ installationId: "PSVG-RNDTEST5", module: 1, power: "setHarmonic" }, "INVALID_FIELDS");
+  await rejects(
+    { installationId: "PSVG-RNDTEST5", module: 1, power: "setHarmonic", fields: { amp1: 2 } },
+    "INVALID_FIELDS",
+  );
+  await rejects(
+    { installationId: "PSVG-RNDTEST5", module: 6, power: "setHarmonic", fields: { amp1: 0.5 } },
+    "INVALID_MODULE",
+  );
+
+  repo.moduleTypes.set("PSVG-RNDTEST5", "v5");
+  await rejects(
+    { installationId: "PSVG-RNDTEST5", module: 1, power: "setHarmonic", fields: { amp1: 0.5 } },
+    "NOT_SUPPORTED",
+  );
+
+  repo.moduleTypes.set("PSVG-RNDTEST5", "v3v4");
+  const cmd = await service.create({
+    installationId: "PSVG-RNDTEST5",
+    module: 1,
+    power: "setHarmonic",
+    fields: { en2: true, amp3: 0.123456, deg4: -12.5 },
+  });
+  assert.equal(cmd.power, "setHarmonic");
+  assert.equal(cmd.module, 1);
+  assert.deepEqual(cmd.fields, { en2: 1, amp3: 0.1235, deg4: -12.5 });
+
+  const polled = await service.poll("PSVG-RNDTEST5");
+  assert.equal(polled.power, "setHarmonic");
+  assert.equal(polled.module, 1);
+  assert.deepEqual(polled.fields, { en2: 1, amp3: 0.1235, deg4: -12.5 });
+});
+
+test("setHarmonic: reset goes alone", async () => {
+  const repo = new InMemoryRepo();
+  const service = createCommandService(repo, { maxModules: 6, ttlSeconds: 60 });
+  repo.moduleTypes.set("PSVG-RNDTEST5", "v3v4");
+  await assert.rejects(
+    () =>
+      service.create({
+        installationId: "PSVG-RNDTEST5",
+        module: 0,
+        power: "setHarmonic",
+        fields: { reset: 1, ord1: 3 },
+      }),
+    (err: unknown) => err instanceof CommandError && err.code === "INVALID_FIELDS",
+  );
+  const cmd = await service.create({
+    installationId: "PSVG-RNDTEST5",
+    module: 0,
+    power: "setHarmonic",
+    fields: { reset: 1 },
+  });
+  assert.deepEqual(cmd.fields, { reset: 1 });
+});
+
 test("refreshHarmonics: unknown device type is let through (the HMI answers)", async () => {
   const repo = new InMemoryRepo();
   const service = createCommandService(repo, { maxModules: 6, ttlSeconds: 60 });
