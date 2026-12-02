@@ -17,6 +17,9 @@ import type { UserContext } from "../modules/auth/auth.types.js";
  * 검사가 끝나면 ICCID 를 해제(PATCH iccid=null)하고, 관리자가 실제 현장 설치지점에 다시 등록한다.
  */
 
+/** HMI 가 미등록 ICCID 로 접속하면 서버가 자동으로 만드는 현장 (deviceService.ensureInstallationForIccid) */
+const UNKNOWN_SITE_ID = "unknown";
+
 /** ICCID: 숫자 18–20자리 (+ 끝 F 허용). 바코드·수기 입력 오타를 걸러낸다. */
 const ICCID_RE = /^\d{18,20}F?$/i;
 
@@ -56,10 +59,12 @@ export const inspectionRoutes: FastifyPluginAsync = async (server) => {
     const { iccid, label, moduleName } = parsed.data;
     const siteId = inspectorSiteId(request.user);
 
-    const conflict = await prisma.installation.findFirst({
+    const conflicts = await prisma.installation.findMany({
       where: iccidConflictWhere(iccid),
-      select: { id: true, siteId: true },
+      select: { id: true, siteId: true, iccid: true },
     });
+    // Unknown(자동 생성) 은 충돌로 보지 않는다 — 아래에서 검사 현장으로 옮긴다.
+    const conflict = conflicts.find((c) => c.siteId !== UNKNOWN_SITE_ID);
     if (conflict) {
       // 다른 현장 설치지점 이름은 알려주지 않는다.
       return reply.status(409).send({
@@ -73,6 +78,32 @@ export const inspectionRoutes: FastifyPluginAsync = async (server) => {
 
     // 같은 USIM 을 다시 검사할 수 있으므로 시각을 붙여 id 를 유일하게 만든다.
     const id = `insp-${iccid}-${Date.now().toString(36)}`;
+
+    /*
+     * 보드가 켜지자마자 설정값을 보내면, 검사원이 등록하기 전에 서버가 Unknown 현장에
+     * lte-{ICCID} 를 자동으로 만든다. 그 장비를 검사 현장으로 옮겨(이미 받은 데이터 유지) 등록한다.
+     * id 를 바꿔도 이력·고장·명령 등은 FK ON UPDATE CASCADE 로 함께 따라온다.
+     */
+    const [auto, ...extra] = conflicts;
+    if (auto) {
+      const moved = await prisma.$transaction(async (tx) => {
+        // 19/20자리 차이로 Unknown 에 같은 USIM 이 두 줄 생긴 경우 — 하나만 남긴다.
+        if (extra.length > 0) {
+          await tx.installation.deleteMany({ where: { id: { in: extra.map((e) => e.id) } } });
+        }
+        return tx.installation.update({
+          where: { id: auto.id },
+          data: {
+            id,
+            siteId,
+            label: label || `ICCID …${iccid.slice(-4)}`,
+            moduleName: moduleName || null,
+          },
+        });
+      });
+      request.log.info({ from: auto.id, to: id, siteId }, "inspection took over auto-created installation");
+      return reply.status(201).send({ installation: { ...moved, iccid: moved.iccid ?? iccid } });
+    }
     try {
       const installation = await siteService.createInstallation({
         id,
