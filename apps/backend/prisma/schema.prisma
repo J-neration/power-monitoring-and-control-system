@@ -38,6 +38,10 @@ enum DeviceCommandPower {
   /// 모듈 고조파 설정(HMI harm_setting_200 화면 값)을 읽어 달라는 요청 (200A만). module 0.
   /// HMI 는 POST /receiver/settings (settings.harmonic 포함) 후 ACK
   refreshHarmonicSettings
+  /// 모듈 하나의 고조파 설정 변경 (200A만). module = 대상 모듈.
+  /// fields = { enN, ordN, ampN, degN, kcmpN (N 1..13) } 또는 { reset: 1 } (HMI 화면의 기본값 복원).
+  /// HMI 는 적용 후 POST /receiver/settings (settings.harmonic 포함) 를 보내고 ACK
+  setHarmonic
 }
 
 enum DeviceCommandStatus {

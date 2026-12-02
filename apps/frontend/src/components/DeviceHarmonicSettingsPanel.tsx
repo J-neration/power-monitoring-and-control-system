@@ -8,6 +8,12 @@ import {
   type HarmonicSettingRow,
   type ModuleType,
 } from "../lib/deviceSettingsFields";
+import {
+  HARMONIC_FIELD_RULES,
+  isValidHarmonicValue,
+  parseHarmonicFieldKey,
+  type HarmonicFieldKind,
+} from "../lib/harmonicSettingFields";
 import { StatusCard, type StatusBanner } from "./DeviceSettingsPanel";
 import ModuleSlotGrid, { hasVisibleModuleSlots } from "./ModuleSlotGrid";
 import { commandDeadlineMs, commandTtlText, useCommandWatch } from "../lib/commandExpiry";
@@ -33,6 +39,39 @@ type LoadState =
       harmonicUpdatedAt: string | null;
     };
 
+type Fetched = { harmonic: HarmonicSettingRow[] | null } | undefined;
+
+/** HMI 응답을 기다리는 명령 */
+type Pending =
+  | { kind: "load"; id: string }
+  | { kind: "apply"; id: string; mod: number; sent: Record<string, number> }
+  | { kind: "reset"; id: string; mod: number };
+
+/** 숫자 칸 (사용 ON/OFF 는 토글) */
+type NumKind = Exclude<HarmonicFieldKind, "en">;
+const NUM_COLUMNS: { kind: NumKind; label: string }[] = [
+  { kind: "ord", label: "차수" },
+  { kind: "amp", label: "크기 (0~1.5)" },
+  { kind: "deg", label: "위상 (°)" },
+  { kind: "kcmp", label: "c_kcmp" },
+];
+
+/**
+ * 적용 후 HMI 가 다시 읽어 보낸 값과 비교할 때의 허용 오차.
+ * HMI 스냅샷은 크기·위상을 소수 둘째 자리로 보낸다 (장비 단위: 크기 1/4096, 위상 180/12868°).
+ */
+const READBACK_TOLERANCE: Record<HarmonicFieldKind, number> = {
+  en: 0,
+  ord: 0,
+  amp: 0.006,
+  deg: 0.02,
+  kcmp: 0,
+};
+
+const SLOT_INDEXES = Array.from({ length: HARMONIC_SETTING_SLOTS }, (_, i) => i);
+
+const fieldKey = (kind: HarmonicFieldKind, slot: number) => `${kind}${slot + 1}`;
+
 function formatKst(iso: string): string {
   return new Date(iso).toLocaleString("ko-KR", {
     timeZone: "Asia/Seoul",
@@ -46,13 +85,33 @@ function formatKst(iso: string): string {
   });
 }
 
-const SLOT_INDEXES = Array.from({ length: HARMONIC_SETTING_SLOTS }, (_, i) => i);
+/** 저장된(HMI 가 보낸) 값 */
+function baseNumber(row: HarmonicSettingRow, kind: NumKind, slot: number): number {
+  return row[kind][slot];
+}
+
+/** 입력칸에 처음 보이는 글자 */
+function formatBase(kind: NumKind, value: number): string {
+  return kind === "amp" || kind === "deg" ? value.toFixed(2) : String(value);
+}
+
+function rangeText(kind: HarmonicFieldKind): string {
+  const r = HARMONIC_FIELD_RULES[kind];
+  return `${r.min}~${r.max}${r.integer ? " 정수" : ""}`;
+}
+
+/** 입력 글자 → 숫자. 비었거나 숫자가 아니면 NaN */
+function parseInput(text: string): number {
+  const t = text.trim();
+  return t === "" ? Number.NaN : Number(t);
+}
 
 /**
- * 설정 탭 > 모듈 고조파 설정: HMI 고조파 설정 화면(harm_setting_200, 200A 전용) 값.
- * 불러오기 = refreshHarmonicSettings 명령(module 0). HMI 는 모든 모듈의 고조파 설정
- * 레지스터를 읽어 설정 스냅샷(settings.harmonic 포함)을 올리고 ACK 한다.
- * 평소 스냅샷(갱신·기본 설정 적용)에는 고조파 값이 없으므로, 화면은 마지막으로 불러온 값을 보여 준다.
+ * 설정 탭 > 모듈 고조파 설정: HMI 고조파 설정 화면(harm_setting_200, 200A 전용).
+ * - 불러오기 = refreshHarmonicSettings(module 0). HMI 가 모든 모듈 값을 읽어 스냅샷(settings.harmonic)을 올린다.
+ * - 적용 = setHarmonic(module = 선택 모듈), 바뀐 값만. HMI 는 적용 뒤 다시 읽은 값을 올리고 ACK 한다.
+ * - 기본값 복원 = setHarmonic { reset: 1 } (HMI 화면의 기본값 복원과 같음).
+ * 평소 스냅샷(갱신·기본 설정 적용)에는 고조파 값이 없으므로, 화면은 마지막으로 받은 값을 보여 준다.
  */
 export default function DeviceHarmonicSettingsPanel({
   installationId,
@@ -64,15 +123,17 @@ export default function DeviceHarmonicSettingsPanel({
 }: Props) {
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [selectedMod, setSelectedMod] = useState(0);
+  /** 선택 모듈의 고친 칸: "amp3" → 입력 글자, "en3" → 켬/끔 */
+  const [edits, setEdits] = useState<Record<string, string | boolean>>({});
   const [busy, setBusy] = useState(false);
-  const [pendingCommandId, setPendingCommandId] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
   const [pendingExpiry, setPendingExpiry] = useState<{ deadline: number; ttl: string } | null>(null);
   const [status, setStatus] = useState<StatusBanner | null>(null);
 
-  const pendingRef = useRef<string | null>(null);
-  pendingRef.current = pendingCommandId;
+  const pendingRef = useRef<Pending | null>(null);
+  pendingRef.current = pending;
 
-  const fetchSettings = useCallback(async (): Promise<string | null | undefined> => {
+  const fetchSettings = useCallback(async (): Promise<Fetched> => {
     try {
       const res = await fetch(
         `/api/devices/${encodeURIComponent(installationId)}/settings?t=${Date.now()}`,
@@ -99,14 +160,14 @@ export default function DeviceHarmonicSettingsPanel({
         setLoad({ status: "empty" });
         return undefined;
       }
-      const harmonicUpdatedAt = data.settings.harmonicUpdatedAt ?? null;
+      const harmonic = data.settings.harmonic ?? null;
       setLoad({
         status: "ready",
         moduleType: data.settings.moduleType,
-        harmonic: data.settings.harmonic ?? null,
-        harmonicUpdatedAt,
+        harmonic,
+        harmonicUpdatedAt: data.settings.harmonicUpdatedAt ?? null,
       });
-      return harmonicUpdatedAt;
+      return { harmonic };
     } catch {
       setLoad({ status: "empty" });
       setStatus({
@@ -131,54 +192,191 @@ export default function DeviceHarmonicSettingsPanel({
       msg.type === "command_acked" &&
       msg.installationId === installationId &&
       pendingRef.current &&
-      msg.commandId === pendingRef.current
+      msg.commandId === pendingRef.current.id
     ) {
       onCommandDone(msg.commandId, msg.status, null);
     }
   });
 
+  /** 적용한 값과 HMI 가 다시 읽어 보낸 값이 다른 칸 */
+  const readbackMismatches = (row: HarmonicSettingRow | undefined, sent: Record<string, number>) => {
+    const out: string[] = [];
+    for (const [key, want] of Object.entries(sent)) {
+      const parsed = parseHarmonicFieldKey(key);
+      if (!parsed) continue;
+      const slot = parsed.slot - 1;
+      if (!row) {
+        out.push(key);
+        continue;
+      }
+      const got = parsed.kind === "en" ? (row.on[slot] ? 1 : 0) : row[parsed.kind][slot];
+      if (Math.abs(got - want) > READBACK_TOLERANCE[parsed.kind] + 1e-9) {
+        out.push(`${key}(요청 ${want}, HMI ${got})`);
+      }
+    }
+    return out;
+  };
+
   /** 대기 중 명령이 끝남: 실시간 알림(command_acked) 또는 직접 확인(useCommandWatch) */
   const onCommandDone = (cmdId: string, done: string, ackMessage: string | null) => {
-    if (pendingRef.current !== cmdId) return;
+    const cur = pendingRef.current;
+    if (!cur || cur.id !== cmdId) return;
     pendingRef.current = null;
-    setPendingCommandId(null);
+    setPending(null);
+
+    const what = cur.kind === "load" ? "불러오기" : cur.kind === "reset" ? "기본값 복원" : "적용";
     if (done !== "acked") {
       setStatus(
         done === "expired"
           ? {
               tone: "err",
               title: "명령 만료",
-              detail: `HMI가 ${pendingExpiry?.ttl ?? "유효시간"} 안에 명령을 가져가지 않았습니다. HMI 통신 상태를 확인한 뒤 다시 불러오세요.`,
+              detail: `HMI가 ${pendingExpiry?.ttl ?? "유효시간"} 안에 명령을 가져가지 않았습니다. HMI 통신 상태를 확인한 뒤 다시 시도하세요.`,
             }
           : done === "cancelled"
             ? { tone: "err", title: "명령 취소됨" }
             : {
                 tone: "err",
-                title: "불러오기 실패",
-                detail: `${ackMessage ? `HMI 응답: ${ackMessage}. ` : "HMI가 명령을 거절했거나 실행에 실패했습니다. "}모듈이 오프라인이면 값을 읽지 못합니다. 이 기능을 지원하지 않는 HMI 펌웨어일 수도 있습니다.`,
+                title: `${what} 실패`,
+                detail: `${ackMessage ? `HMI 응답: ${ackMessage}. ` : "HMI가 명령을 거절했거나 실행에 실패했습니다. "}${
+                  cur.kind === "load"
+                    ? "모듈이 오프라인이면 값을 읽지 못합니다."
+                    : "값이 일부 적용됐을 수 있으니 「불러오기」로 현재 값을 확인하세요."
+                } 이 기능을 지원하지 않는 HMI 펌웨어일 수도 있습니다.`,
               },
       );
       return;
     }
-    // 스냅샷(POST /receiver/settings)은 ACK 보다 먼저 오므로 바로 다시 읽는다.
-    void fetchSettings().then(() => {
-      setStatus({
-        tone: "ok",
-        title: "불러오기 완료",
-        detail: "HMI 고조파 설정 값을 받았습니다.",
-      });
+
+    // HMI 는 스냅샷(POST /receiver/settings)을 올린 뒤 ACK 하므로 바로 다시 읽는다.
+    void fetchSettings().then((fetched) => {
+      if (cur.kind === "load") {
+        setStatus({ tone: "ok", title: "불러오기 완료", detail: "HMI 고조파 설정 값을 받았습니다." });
+        return;
+      }
+      setEdits({});
+      if (cur.kind === "reset") {
+        setStatus({
+          tone: "ok",
+          title: "기본값 복원 완료",
+          detail: `M${cur.mod + 1} · HMI가 다시 읽은 값을 표시합니다.`,
+        });
+        return;
+      }
+      const row = fetched?.harmonic?.find((r) => r.mod === cur.mod);
+      const bad = readbackMismatches(row, cur.sent);
+      setStatus(
+        bad.length === 0
+          ? {
+              tone: "ok",
+              title: "적용 완료",
+              detail: `M${cur.mod + 1} · ${Object.keys(cur.sent).length}개 값 · HMI가 다시 읽은 값으로 확인했습니다.`,
+            }
+          : {
+              tone: "err",
+              title: "일부 값이 요청과 다릅니다",
+              detail: `M${cur.mod + 1} · ${bad.join(", ")}. 모듈이 값을 받아들이지 않았을 수 있습니다.`,
+            },
+      );
     });
   };
 
-  useCommandWatch(pendingCommandId, pendingExpiry?.deadline ?? null, (done, ackMessage) => {
-    if (pendingCommandId) onCommandDone(pendingCommandId, done, ackMessage);
+  useCommandWatch(pending?.id ?? null, pendingExpiry?.deadline ?? null, (done, ackMessage) => {
+    if (pending) onCommandDone(pending.id, done, ackMessage);
   });
 
-  const locked = busy || pendingCommandId !== null;
+  const harmonic = load.status === "ready" ? load.harmonic : null;
+  const row = harmonic?.find((r) => r.mod === selectedMod) ?? null;
   const supported = load.status !== "ready" || load.moduleType === "v3v4";
+  const locked = busy || pending !== null;
 
-  const requestLoad = async () => {
-    if (locked) return;
+  // ---- 고친 칸 상태 -------------------------------------------------------
+
+  /** 숫자 칸: 바뀐 값(유효), 오류 문구 */
+  const numCell = (kind: NumKind, slot: number) => {
+    if (!row) return { text: "", changed: false, error: null as string | null, value: Number.NaN };
+    const key = fieldKey(kind, slot);
+    const base = baseNumber(row, kind, slot);
+    const edit = edits[key];
+    if (typeof edit !== "string") {
+      return { text: formatBase(kind, base), changed: false, error: null, value: base };
+    }
+    const v = parseInput(edit);
+    if (!isValidHarmonicValue(kind, v)) {
+      return { text: edit, changed: true, error: `${rangeText(kind)} 범위로 입력하세요`, value: v };
+    }
+    return { text: edit, changed: Math.abs(v - base) > 1e-9, error: null, value: v };
+  };
+
+  const onCell = (slot: number) => {
+    if (!row) return false;
+    const edit = edits[fieldKey("en", slot)];
+    return typeof edit === "boolean" ? edit : row.on[slot];
+  };
+
+  /** 크기를 바꾸면 그 슬롯에 차수가 있어야 한다 (HMI 화면과 같음) */
+  const ampNeedsOrder = (slot: number) => {
+    const amp = numCell("amp", slot);
+    if (!amp.changed || amp.error) return false;
+    const ord = numCell("ord", slot);
+    return !(ord.value >= 2 && ord.value <= 50) || ord.error !== null;
+  };
+
+  /** 보낼 값 (유효한 변경만), 오류 칸 수 */
+  const collectChanges = () => {
+    const fields: Record<string, number> = {};
+    let errors = 0;
+    if (!row) return { fields, errors };
+    for (const slot of SLOT_INDEXES) {
+      const on = onCell(slot);
+      if (on !== row.on[slot]) fields[fieldKey("en", slot)] = on ? 1 : 0;
+      for (const { kind } of NUM_COLUMNS) {
+        const cell = numCell(kind, slot);
+        if (cell.error) errors++;
+        else if (cell.changed) fields[fieldKey(kind, slot)] = cell.value;
+      }
+      if (ampNeedsOrder(slot)) errors++;
+    }
+    return { fields, errors };
+  };
+
+  const { fields: changes, errors: errorCount } = collectChanges();
+  const changeCount = Object.keys(changes).length;
+  const dirty = changeCount > 0 || errorCount > 0;
+
+  const setNumEdit = (kind: NumKind, slot: number, text: string) => {
+    setEdits((prev) => ({ ...prev, [fieldKey(kind, slot)]: text }));
+  };
+
+  const toggleOn = (slot: number) => {
+    if (!row) return;
+    const key = fieldKey("en", slot);
+    setEdits((prev) => {
+      const next = { ...prev };
+      const cur = typeof prev[key] === "boolean" ? (prev[key] as boolean) : row.on[slot];
+      if (!cur === row.on[slot]) delete next[key];
+      else next[key] = !cur;
+      return next;
+    });
+  };
+
+  const selectMod = (mod: number) => {
+    if (mod === selectedMod) return;
+    if (dirty && !window.confirm(`M${selectedMod + 1}에서 적용하지 않은 변경이 있습니다. 버리고 이동할까요?`)) {
+      return;
+    }
+    setEdits({});
+    setSelectedMod(mod);
+  };
+
+  // ---- 명령 -----------------------------------------------------------------
+
+  const sendCommand = async (
+    body: Record<string, unknown>,
+    makePending: (id: string) => Pending,
+    waitingTitle: string,
+    waitingDetail: (ttl: string) => string,
+  ) => {
     setBusy(true);
     setStatus(null);
     try {
@@ -188,8 +386,7 @@ export default function DeviceHarmonicSettingsPanel({
         credentials: "same-origin",
         body: JSON.stringify({
           installationId,
-          module: 0,
-          power: "refreshHarmonicSettings",
+          ...body,
           ...(requestedBy ? { requestedBy } : {}),
         }),
       });
@@ -204,7 +401,7 @@ export default function DeviceHarmonicSettingsPanel({
           title: "명령 등록 실패",
           detail:
             data.code === "ACTIVE_COMMAND_EXISTS"
-              ? "HMI가 처리 중인 다른 명령이 있습니다. 해당 명령의 응답을 받은 뒤 다시 불러오세요."
+              ? "HMI가 처리 중인 다른 명령이 있습니다. 해당 명령의 응답을 받은 뒤 다시 시도하세요."
               : data.code === "NOT_SUPPORTED"
                 ? "200A 모델만 고조파 설정을 지원합니다."
                 : (data.message ?? data.code ?? `HTTP ${res.status}`),
@@ -214,11 +411,11 @@ export default function DeviceHarmonicSettingsPanel({
       const id = data.command?.id ?? "";
       const ttl = commandTtlText(data.command?.createdAt, data.command?.expiresAt);
       setPendingExpiry({ deadline: commandDeadlineMs(data.command?.expiresAt), ttl });
-      setPendingCommandId(id || null);
+      if (id) setPending(makePending(id));
       setStatus({
         tone: "pending",
-        title: "불러오기 대기 중",
-        detail: `HMI가 다음 명령 조회(폴링) 때 모든 모듈의 고조파 설정을 읽어 올립니다(명령 유효 ${ttl}).`,
+        title: waitingTitle,
+        detail: waitingDetail(ttl),
         commandId: id || undefined,
       });
     } catch {
@@ -228,10 +425,73 @@ export default function DeviceHarmonicSettingsPanel({
     }
   };
 
-  const harmonic = load.status === "ready" ? load.harmonic : null;
-  const row = harmonic?.find((r) => r.mod === selectedMod) ?? null;
+  const requestLoad = () => {
+    if (locked) return;
+    if (dirty && !window.confirm("적용하지 않은 변경이 있습니다. 불러온 값으로 덮어쓸까요?")) return;
+    setEdits({});
+    void sendCommand(
+      { module: 0, power: "refreshHarmonicSettings" },
+      (id) => ({ kind: "load", id }),
+      "불러오기 대기 중",
+      (ttl) =>
+        `HMI가 다음 명령 조회(폴링) 때 모든 모듈의 고조파 설정을 읽어 올립니다(명령 유효 ${ttl}).`,
+    );
+  };
+
+  const apply = () => {
+    if (locked || !row) return;
+    if (errorCount > 0) {
+      setStatus({
+        tone: "err",
+        title: "입력값을 확인하세요",
+        detail: "빨간 칸의 값이 범위를 벗어났거나, 차수가 없는 슬롯의 크기를 바꿨습니다.",
+      });
+      return;
+    }
+    if (changeCount === 0) {
+      setStatus({ tone: "info", title: "바뀐 값이 없습니다." });
+      return;
+    }
+    const mod = selectedMod;
+    const sent = { ...changes };
+    void sendCommand(
+      { module: mod, power: "setHarmonic", fields: sent },
+      (id) => ({ kind: "apply", id, mod, sent }),
+      "적용 대기 중",
+      (ttl) =>
+        `M${mod + 1} · ${Object.keys(sent).length}개 값 · HMI가 다음 명령 조회(폴링) 때 적용하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
+    );
+  };
+
+  const requestReset = () => {
+    if (locked || !row) return;
+    const mod = selectedMod;
+    if (
+      !window.confirm(
+        `M${mod + 1} 모듈의 고조파 설정을 기본값으로 복원할까요?\n\n` +
+          "차수 3, 5, 7 … 27 · 슬롯 1~5만 사용 · 크기·위상은 HMI 기본 표 값 · c_kcmp 5120\n" +
+          "(HMI 고조파 설정 화면의 기본값 복원과 같습니다. 고친 값은 버립니다.)",
+      )
+    ) {
+      return;
+    }
+    setEdits({});
+    void sendCommand(
+      { module: mod, power: "setHarmonic", fields: { reset: 1 } },
+      (id) => ({ kind: "reset", id, mod }),
+      "기본값 복원 대기 중",
+      (ttl) =>
+        `M${mod + 1} · HMI가 다음 명령 조회(폴링) 때 기본값으로 복원하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
+    );
+  };
+
+  // ---- 화면 -------------------------------------------------------------------
+
   const useSlotPicker = hasVisibleModuleSlots(moduleStatus, numOfMods);
-  const loadLabel = busy ? "등록 중…" : pendingCommandId ? "HMI 응답 대기 중…" : "불러오기";
+  const loadLabel =
+    busy && !pending ? "등록 중…" : pending?.kind === "load" ? "HMI 응답 대기 중…" : "불러오기";
+  const applyLabel =
+    pending?.kind === "apply" ? "HMI 응답 대기 중…" : changeCount > 0 ? `적용 (${changeCount})` : "적용";
 
   return (
     <section className="device-settings-section">
@@ -248,7 +508,7 @@ export default function DeviceHarmonicSettingsPanel({
                 moduleCapacity={moduleCapacity}
                 capUnit={capUnit}
                 selectedIndex={selectedMod}
-                onSelect={setSelectedMod}
+                onSelect={selectMod}
               />
             ) : (
               <div className="device-settings-mod-tabs" role="tablist">
@@ -259,7 +519,7 @@ export default function DeviceHarmonicSettingsPanel({
                     role="tab"
                     aria-selected={r.mod === selectedMod}
                     className={`device-settings-mod-tab${r.mod === selectedMod ? " active" : ""}`}
-                    onClick={() => setSelectedMod(r.mod)}
+                    onClick={() => selectMod(r.mod)}
                   >
                     M{r.mod + 1}
                   </button>
@@ -272,72 +532,132 @@ export default function DeviceHarmonicSettingsPanel({
         {status ? <StatusCard status={status} /> : null}
 
         {!supported ? (
-          <p className="device-settings-empty">
-            고조파 설정은 200A 모델에서만 지원합니다.
-          </p>
+          <p className="device-settings-empty">고조파 설정은 200A 모델에서만 지원합니다.</p>
         ) : (
           <div className="device-harm-settings">
             <div className="device-harm-toolbar">
               <button
                 type="button"
-                className="device-settings-save"
+                className="device-settings-save device-harm-load"
                 disabled={locked}
-                aria-busy={locked}
-                onClick={() => void requestLoad()}
+                aria-busy={pending?.kind === "load"}
+                onClick={requestLoad}
               >
                 {loadLabel}
               </button>
               <span className="device-harm-loaded-at">
-                {load.status === "loading"
-                  ? "불러오는 중…"
-                  : load.status === "ready" && load.harmonicUpdatedAt
-                    ? (
-                        <>
-                          마지막 불러온 시각{" "}
-                          <time dateTime={load.harmonicUpdatedAt}>
-                            {formatKst(load.harmonicUpdatedAt)}
-                          </time>
-                        </>
-                      )
-                    : "아직 불러온 값이 없습니다. 「불러오기」를 누르세요."}
+                {load.status === "loading" ? (
+                  "불러오는 중…"
+                ) : load.status === "ready" && load.harmonicUpdatedAt ? (
+                  <>
+                    마지막 불러온 시각{" "}
+                    <time dateTime={load.harmonicUpdatedAt}>{formatKst(load.harmonicUpdatedAt)}</time>
+                  </>
+                ) : (
+                  "아직 불러온 값이 없습니다. 「불러오기」를 누르세요."
+                )}
               </span>
             </div>
 
             {harmonic ? (
               row ? (
-                <div className="device-harm-table-wrap">
-                  <table className="device-harm-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">슬롯</th>
-                        <th scope="col">사용</th>
-                        <th scope="col">차수</th>
-                        <th scope="col">크기 (0~1.5)</th>
-                        <th scope="col">위상 (°)</th>
-                        <th scope="col">c_kcmp</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {SLOT_INDEXES.map((i) => {
-                        const on = row.on[i];
-                        return (
-                          <tr key={i} className={on ? undefined : "device-harm-row--off"}>
-                            <th scope="row">{i + 1}</th>
-                            <td>
-                              <span className={`device-harm-onoff${on ? " on" : ""}`}>
-                                {on ? "ON" : "OFF"}
-                              </span>
-                            </td>
-                            <td>{row.ord[i] > 0 ? row.ord[i] : "—"}</td>
-                            <td>{row.amp[i].toFixed(2)}</td>
-                            <td>{row.deg[i].toFixed(2)}</td>
-                            <td>{row.kcmp[i]}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <>
+                  <div className="device-harm-table-wrap">
+                    <table className="device-harm-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">슬롯</th>
+                          <th scope="col">사용</th>
+                          {NUM_COLUMNS.map((c) => (
+                            <th key={c.kind} scope="col">
+                              {c.label}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {SLOT_INDEXES.map((slot) => {
+                          const on = onCell(slot);
+                          const onChanged = on !== row.on[slot];
+                          return (
+                            <tr key={slot} className={on ? undefined : "device-harm-row--off"}>
+                              <th scope="row">{slot + 1}</th>
+                              <td>
+                                <button
+                                  type="button"
+                                  className={`device-harm-onoff${on ? " on" : ""}${onChanged ? " changed" : ""}`}
+                                  aria-pressed={on}
+                                  aria-label={`슬롯 ${slot + 1} 사용`}
+                                  disabled={locked}
+                                  onClick={() => toggleOn(slot)}
+                                >
+                                  {on ? "ON" : "OFF"}
+                                </button>
+                              </td>
+                              {NUM_COLUMNS.map(({ kind, label }) => {
+                                const cell = numCell(kind, slot);
+                                const needOrder = kind === "amp" && ampNeedsOrder(slot);
+                                const error = cell.error ?? (needOrder ? "이 슬롯에 차수를 먼저 설정하세요" : null);
+                                return (
+                                  <td key={kind}>
+                                    <input
+                                      type="text"
+                                      inputMode={kind === "deg" ? "text" : "decimal"}
+                                      className={`device-harm-input${cell.changed ? " changed" : ""}${error ? " invalid" : ""}`}
+                                      value={cell.text}
+                                      aria-label={`슬롯 ${slot + 1} ${label}`}
+                                      aria-invalid={error ? true : undefined}
+                                      title={error ?? rangeText(kind)}
+                                      disabled={locked}
+                                      onChange={(e) => setNumEdit(kind, slot, e.target.value)}
+                                    />
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="device-harm-actions">
+                    <button
+                      type="button"
+                      className="device-settings-save"
+                      disabled={locked || !dirty}
+                      aria-busy={pending?.kind === "apply"}
+                      onClick={apply}
+                    >
+                      {applyLabel}
+                    </button>
+                    <button
+                      type="button"
+                      className="device-harm-secondary"
+                      disabled={locked || !dirty}
+                      onClick={() => {
+                        setEdits({});
+                        setStatus(null);
+                      }}
+                    >
+                      되돌리기
+                    </button>
+                    {errorCount > 0 ? (
+                      <span className="device-harm-error-count" role="alert">
+                        입력 오류 {errorCount}칸
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="device-harm-secondary device-harm-reset"
+                      disabled={locked}
+                      aria-busy={pending?.kind === "reset"}
+                      onClick={requestReset}
+                    >
+                      {pending?.kind === "reset" ? "HMI 응답 대기 중…" : "기본값 복원"}
+                    </button>
+                  </div>
+                </>
               ) : (
                 <p className="device-settings-empty">
                   M{selectedMod + 1} 모듈의 고조파 설정 값이 없습니다. 모듈이 오프라인이었을 수
@@ -349,13 +669,20 @@ export default function DeviceHarmonicSettingsPanel({
             <ul className="device-lte-help">
               <li>
                 HMI의 고조파 파라미터 설정 화면과 같은 값입니다. 모듈마다 13개 슬롯의 사용 여부·차수·크기·위상·c_kcmp를
-                보여 줍니다.
+                바꿀 수 있습니다.
+              </li>
+              <li>
+                칸을 고치면 노란 테두리로 표시되고, 「적용」을 누르면 선택한 모듈에 <strong>바뀐 값만</strong> 보냅니다.
+                HMI가 적용한 뒤 다시 읽은 값으로 표가 바뀝니다.
+              </li>
+              <li>
+                크기는 그 슬롯에 차수가 있어야 바꿀 수 있습니다(HMI 화면과 같음). 크기는 소수 넷째 자리, 위상은 소수 둘째
+                자리까지 보냅니다.
               </li>
               <li>
                 「불러오기」를 누르면 HMI가 모든 모듈의 값을 읽어 올립니다. 설정 탭의 「갱신」으로는 고조파 값이
                 갱신되지 않습니다.
               </li>
-              <li>차수 「—」는 HMI에 차수가 설정되지 않은(또는 읽지 못한) 슬롯입니다.</li>
             </ul>
           </div>
         )}

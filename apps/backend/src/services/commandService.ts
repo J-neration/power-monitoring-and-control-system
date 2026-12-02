@@ -13,6 +13,7 @@ import {
 } from "../lib/deviceSettingsKeys.js";
 import { prisma } from "../lib/prisma.js";
 import { otaDownloadPath } from "./otaService.js";
+import { sanitizeHarmonicFields } from "../lib/harmonicSettingFields.js";
 import { isLtePostPeriod } from "./settingsService.js";
 import { devicePostPeriodMin, remoteReachMs } from "../lib/remoteReach.js";
 
@@ -34,7 +35,7 @@ type OtaPollPayload = {
   /** package of the HMI's current screen data (rollback copy) */
   burl?: string;
   bsize?: number;
-  /** never: only setBasic / setLte carry fields */
+  /** never: only setBasic / setLte / setHarmonic carry fields */
   fields?: undefined;
 };
 
@@ -56,7 +57,7 @@ type CreateInput = {
   power: string;
   requestedBy?: string | null;
   expiresAt?: Date | null;
-  /** setBasic partial field map; setLte { postPeriodMin } */
+  /** setBasic partial field map; setLte { postPeriodMin }; setHarmonic { enN, ordN, ampN, degN, kcmpN } or { reset: 1 } */
   fields?: Record<string, number | string | boolean | null> | null;
   /** Settings form moduleType; used when the stored snapshot type is stale. */
   moduleType?: string | null;
@@ -358,6 +359,7 @@ const parsePower = (power: string): DeviceCommandPower | null => {
   if (normalized === "refreshSettings") return "refreshSettings";
   if (normalized === "refreshHarmonics") return "refreshHarmonics";
   if (normalized === "refreshHarmonicSettings") return "refreshHarmonicSettings";
+  if (normalized === "setHarmonic") return "setHarmonic";
   if (normalized === "setLte") return "setLte";
   const lower = normalized.toLowerCase() as DeviceCommandPower;
   if (lower === "on" || lower === "off" || lower === "refresh" || lower === "ota") return lower;
@@ -445,8 +447,19 @@ export const createCommandService = (
         throw new CommandError(
           400,
           "INVALID_POWER",
-          "power must be 'on', 'off', 'refresh', 'refreshSettings', 'setBasic', 'refreshHarmonics', 'refreshHarmonicSettings', 'setLte', or 'ota'",
+          "power must be 'on', 'off', 'refresh', 'refreshSettings', 'setBasic', 'refreshHarmonics', 'refreshHarmonicSettings', 'setHarmonic', 'setLte', or 'ota'",
         );
+      }
+
+      // setHarmonic: harm_setting_200 values of one 200A module (input.module = target
+      // module). HMI applies, posts /receiver/settings with settings.harmonic, then ACKs.
+      let harmonicFields: Prisma.InputJsonValue | null = null;
+      if (power === "setHarmonic") {
+        const checked = sanitizeHarmonicFields(input.fields ?? null);
+        if (!checked.ok) {
+          throw new CommandError(400, "INVALID_FIELDS", checked.error);
+        }
+        harmonicFields = checked.fields;
       }
 
       // refreshHarmonics: the HMI itself (module 0) posts /receiver/harmonics, 200A only.
@@ -554,7 +567,11 @@ export const createCommandService = (
         throw new CommandError(404, "INSTALLATION_NOT_FOUND", "installationId not found");
       }
 
-      if (power === "refreshHarmonics" || power === "refreshHarmonicSettings") {
+      if (
+        power === "refreshHarmonics" ||
+        power === "refreshHarmonicSettings" ||
+        power === "setHarmonic"
+      ) {
         // Unknown type (settings never fetched) is let through; the HMI ACKs "not supported".
         const storedType = await repo.getModuleType(installationId);
         if (storedType && storedType !== "v3v4") {
@@ -581,7 +598,9 @@ export const createCommandService = (
           ? sanitizeFields(input.fields ?? null, moduleType)
           : power === "setLte"
             ? lteFields
-            : otaFields;
+            : power === "setHarmonic"
+              ? harmonicFields
+              : otaFields;
       if (power === "setBasic" && !fields) {
         const submitted = Object.keys(input.fields ?? {}).filter(
           (key) => key !== "mod",
@@ -700,7 +719,7 @@ export const createCommandService = (
         power: sent.power,
       };
       if (
-        (sent.power === "setBasic" || sent.power === "setLte") &&
+        (sent.power === "setBasic" || sent.power === "setLte" || sent.power === "setHarmonic") &&
         sent.fields &&
         typeof sent.fields === "object" &&
         !Array.isArray(sent.fields)
