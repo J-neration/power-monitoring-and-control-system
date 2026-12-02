@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { prisma } from "../../src/lib/prisma.js";
 import { hmi, http, useTestApp } from "./helpers/app.js";
 import { IDS, INSPECTION, seedInspection, telemetryPayload } from "./helpers/fixtures.js";
 
@@ -82,6 +83,42 @@ describe("INSPECTOR (출고검사) account", () => {
     const res = await register(inspectorToken, { iccid: IDS.lotteIccid });
     assert.equal(res.statusCode, 409);
     assert.doesNotMatch(res.body, new RegExp(`${IDS.lotteInst}|${IDS.lotteSite}`));
+  });
+
+  it("takes over a device the HMI auto-created in Unknown before the ICCID was registered", async () => {
+    const { inspectorToken } = await seedInspection(t.app);
+    const api = http(t.app);
+
+    // 보드가 켜지자마자 보낸 데이터 → 서버가 Unknown 에 lte-{ICCID} 를 먼저 만든다
+    const early = await hmi(t.app).post("/receiver/faults", {
+      iccid: INSPECTION.iccid,
+      faults: [{ faultCode: 1, event: "RAISE" }],
+    });
+    assert.equal(early.statusCode, 201, early.body);
+    const autoId = `lte-${INSPECTION.iccid}`;
+    assert.equal((await prisma.installation.findUniqueOrThrow({ where: { id: autoId } })).siteId, "unknown");
+
+    const res = await register(inspectorToken, { iccid: INSPECTION.iccid, label: "S/N 002", moduleName: "PAF 400Y" });
+    assert.equal(res.statusCode, 201, res.body);
+    const id = res.json().installation.id as string;
+    assert.match(id, /^insp-/);
+    assert.equal(res.json().installation.iccid, INSPECTION.iccid);
+
+    // Unknown 에서는 사라지고, 먼저 받은 고장 기록은 옮긴 장비에 남아 있다
+    assert.equal(await prisma.installation.count({ where: { id: autoId } }), 0);
+    const inst = await prisma.installation.findUniqueOrThrow({ where: { id } });
+    assert.equal(inst.siteId, INSPECTION.site);
+    assert.equal(inst.label, "S/N 002");
+    assert.equal(inst.moduleName, "PAF 400Y");
+    assert.ok(await prisma.device.findUnique({ where: { installationId: id } }), "device row follows the rename");
+    assert.ok((await prisma.moduleFaultState.count({ where: { installationId: id } })) > 0, "early faults are kept");
+
+    // 이후 수신도 옮긴 장비로 들어온다
+    const posted = await hmi(t.app).post("/receiver", telemetryPayload({ iccid: INSPECTION.iccid }));
+    assert.equal(posted.statusCode, 200, posted.body);
+    const site = (await api.get(`/sites/${INSPECTION.site}`, { token: inspectorToken })).json().site;
+    assert.equal(site.installations.length, 1);
+    assert.ok(site.installations[0].device.lastSeenAt);
   });
 
   it("refuses a duplicate in its own list", async () => {
