@@ -16029,8 +16029,9 @@ button.device-harm-onoff:disabled {
   text-underline-offset: 3px;
 }
 
+/* 현재 페이지: 흰색 (링크=청록, 구분 기호=회색과 구분) */
 .pmcs-crumb--current {
-  color: var(--pmcs-text-muted);
+  color: var(--pmcs-text);
 }
 
 .pmcs-crumb-sep {
