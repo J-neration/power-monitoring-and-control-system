@@ -5,6 +5,7 @@ import { fetchDevice, fetchOpsSamples, fetchReadings, fetchFaults } from "../../
 import { getSessionUser } from "../../../../lib/auth-server";
 import DeviceDetailTabs from "../../../../components/DeviceDetailTabs";
 import PageLiveRefresh from "../../../../components/PageLiveRefresh";
+import PageBreadcrumb from "../../../../components/PageBreadcrumb";
 import type { DeviceWithInstallation } from "../../../../types/site";
 type Props = {
   params: { id: string };
@@ -60,26 +61,22 @@ export default async function DeviceDetailPage({ params, searchParams }: Props) 
 
       <section className="device-detail-header device-detail-header--compact device-detail-header--crumb scada-panel">
         <div className="device-detail-header-inner">
-          <nav className="device-breadcrumb page-breadcrumb">
-            <Link href="/" className="breadcrumb-item">
-              대시보드
-            </Link>
-            <span className="breadcrumb-sep">/</span>
-            {siteId ? (
-              <Link
-                href={`/sites/${encodeURIComponent(siteId)}`}
-                className="breadcrumb-item"
-              >
-                {site?.name ?? "현장"}
-              </Link>
-            ) : (
-              <span className="breadcrumb-item breadcrumb-current">현장</span>
-            )}
-            <span className="breadcrumb-sep">/</span>
-            <span className="breadcrumb-item breadcrumb-current">
-              {deviceLabel}
-            </span>
-          </nav>
+          <PageBreadcrumb
+            className="device-breadcrumb"
+            back={
+              siteId
+                ? { href: `/sites/${encodeURIComponent(siteId)}`, label: site?.name ?? "현장" }
+                : { href: "/", label: "대시보드" }
+            }
+            items={[
+              { label: "대시보드", href: "/" },
+              {
+                label: site?.name ?? "현장",
+                href: siteId ? `/sites/${encodeURIComponent(siteId)}` : undefined,
+              },
+              { label: deviceLabel },
+            ]}
+          />
           <div className="device-header-actions">
             {isAdmin && (
               <Link

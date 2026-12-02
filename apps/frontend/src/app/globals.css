@@ -15958,3 +15958,82 @@ button.device-harm-onoff:disabled {
   border-color: var(--pmcs-accent-border);
   background: var(--pmcs-accent-dim);
 }
+
+/* ── Page breadcrumb + 뒤로가기 (PageBreadcrumb) ─────────────────── */
+.pmcs-crumbbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 28px;
+}
+
+/* 예전 .device-breadcrumb 의 margin-bottom 이 남아 세로 정렬을 깨뜨리지 않게 */
+.pmcs-crumbbar.device-breadcrumb {
+  margin-bottom: 0;
+}
+
+.pmcs-back-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--pmcs-panel-border);
+  border-radius: 6px;
+  color: var(--pmcs-text);
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.pmcs-back-btn:hover,
+.pmcs-back-btn:focus-visible {
+  background: var(--pmcs-accent-dim);
+  border-color: var(--pmcs-accent-border);
+}
+
+.pmcs-crumbs {
+  min-width: 0;
+}
+
+.pmcs-crumbs ol {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.pmcs-crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.pmcs-crumb {
+  text-decoration: none;
+}
+
+.pmcs-crumb--link {
+  color: var(--pmcs-accent-bright);
+}
+
+.pmcs-crumb--link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pmcs-crumb--current {
+  color: var(--pmcs-text-muted);
+}
+
+.pmcs-crumb-sep {
+  color: var(--pmcs-text-muted);
+  user-select: none;
+}
