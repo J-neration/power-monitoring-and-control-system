@@ -39,13 +39,22 @@ type LoadState =
       harmonicUpdatedAt: string | null;
     };
 
-type Fetched = { harmonic: HarmonicSettingRow[] | null } | undefined;
+type Fetched =
+  | { harmonic: HarmonicSettingRow[] | null; harmonicUpdatedAt: string | null }
+  | undefined;
 
-/** HMI 응답을 기다리는 명령 */
-type Pending =
-  | { kind: "load"; id: string }
-  | { kind: "apply"; id: string; mod: number; sent: Record<string, number> }
-  | { kind: "reset"; id: string; mod: number };
+/**
+ * HMI 응답을 기다리는 명령. prevUpdatedAt = 보낼 때의 harmonicUpdatedAt:
+ * ACK 뒤 이 값이 바뀐 스냅샷을 받아야 화면이 새 값을 보여 준다.
+ */
+type Pending = { id: string; prevUpdatedAt: string | null } & (
+  | { kind: "load" }
+  | { kind: "apply"; mod: number; sent: Record<string, number> }
+  | { kind: "reset"; mod: number }
+);
+
+/** ACK 뒤 새 스냅샷을 다시 읽는 시점(ms). DeviceLteSettingsPanel 과 같음 */
+const CONFIRM_DELAYS_MS = [0, 1000, 3000, 6000];
 
 /** 숫자 칸 (사용 ON/OFF 는 토글) */
 type NumKind = Exclude<HarmonicFieldKind, "en">;
@@ -161,13 +170,14 @@ export default function DeviceHarmonicSettingsPanel({
         return undefined;
       }
       const harmonic = data.settings.harmonic ?? null;
+      const harmonicUpdatedAt = data.settings.harmonicUpdatedAt ?? null;
       setLoad({
         status: "ready",
         moduleType: data.settings.moduleType,
         harmonic,
-        harmonicUpdatedAt: data.settings.harmonicUpdatedAt ?? null,
+        harmonicUpdatedAt,
       });
-      return { harmonic };
+      return { harmonic, harmonicUpdatedAt };
     } catch {
       setLoad({ status: "empty" });
       setStatus({
@@ -197,6 +207,26 @@ export default function DeviceHarmonicSettingsPanel({
       onCommandDone(msg.commandId, msg.status, null);
     }
   });
+
+  /**
+   * HMI 는 스냅샷(settings.harmonic)을 올린 뒤 ACK 하지만, ACK 직후 한 번 읽은 응답에 새 값이
+   * 없을 수 있다(조회 실패·순서 어긋남). harmonicUpdatedAt 이 보낼 때와 달라질 때까지 몇 번 다시 읽는다.
+   * 끝내 못 받으면 undefined.
+   */
+  const waitForNewSnapshot = async (prevUpdatedAt: string | null): Promise<Fetched> => {
+    let elapsed = 0;
+    for (const at of CONFIRM_DELAYS_MS) {
+      if (at > elapsed) {
+        await new Promise((r) => window.setTimeout(r, at - elapsed));
+        elapsed = at;
+      }
+      const fetched = await fetchSettings();
+      if (fetched?.harmonic && fetched.harmonicUpdatedAt && fetched.harmonicUpdatedAt !== prevUpdatedAt) {
+        return fetched;
+      }
+    }
+    return undefined;
+  };
 
   /** 적용한 값과 HMI 가 다시 읽어 보낸 값이 다른 칸 */
   const readbackMismatches = (row: HarmonicSettingRow | undefined, sent: Record<string, number>) => {
@@ -248,8 +278,16 @@ export default function DeviceHarmonicSettingsPanel({
       return;
     }
 
-    // HMI 는 스냅샷(POST /receiver/settings)을 올린 뒤 ACK 하므로 바로 다시 읽는다.
-    void fetchSettings().then((fetched) => {
+    setStatus({ tone: "pending", title: `HMI ${what} 완료`, detail: "새 값을 받는 중…" });
+    void waitForNewSnapshot(cur.prevUpdatedAt).then((fetched) => {
+      if (!fetched) {
+        setStatus({
+          tone: "err",
+          title: "새 값 미수신",
+          detail: `HMI는 ${what}을(를) 마쳤지만 화면이 새 고조파 값을 받지 못했습니다. 페이지를 새로고침하거나 「불러오기」로 다시 받으세요.`,
+        });
+        return;
+      }
       if (cur.kind === "load") {
         setStatus({ tone: "ok", title: "불러오기 완료", detail: "HMI 고조파 설정 값을 받았습니다." });
         return;
@@ -263,7 +301,7 @@ export default function DeviceHarmonicSettingsPanel({
         });
         return;
       }
-      const row = fetched?.harmonic?.find((r) => r.mod === cur.mod);
+      const row = fetched.harmonic?.find((r) => r.mod === cur.mod);
       const bad = readbackMismatches(row, cur.sent);
       setStatus(
         bad.length === 0
@@ -373,10 +411,12 @@ export default function DeviceHarmonicSettingsPanel({
 
   const sendCommand = async (
     body: Record<string, unknown>,
-    makePending: (id: string) => Pending,
+    makePending: (id: string, prevUpdatedAt: string | null) => Pending,
     waitingTitle: string,
     waitingDetail: (ttl: string) => string,
   ) => {
+    // 보내기 전의 마지막 수신 시각. ACK 뒤 이 값이 바뀐 스냅샷을 기다린다.
+    const prevUpdatedAt = load.status === "ready" ? load.harmonicUpdatedAt : null;
     setBusy(true);
     setStatus(null);
     try {
@@ -411,7 +451,7 @@ export default function DeviceHarmonicSettingsPanel({
       const id = data.command?.id ?? "";
       const ttl = commandTtlText(data.command?.createdAt, data.command?.expiresAt);
       setPendingExpiry({ deadline: commandDeadlineMs(data.command?.expiresAt), ttl });
-      if (id) setPending(makePending(id));
+      if (id) setPending(makePending(id, prevUpdatedAt));
       setStatus({
         tone: "pending",
         title: waitingTitle,
@@ -431,7 +471,7 @@ export default function DeviceHarmonicSettingsPanel({
     setEdits({});
     void sendCommand(
       { module: 0, power: "refreshHarmonicSettings" },
-      (id) => ({ kind: "load", id }),
+      (id, prevUpdatedAt) => ({ kind: "load", id, prevUpdatedAt }),
       "불러오기 대기 중",
       (ttl) =>
         `HMI가 다음 명령 조회(폴링) 때 모든 모듈의 고조파 설정을 읽어 올립니다(명령 유효 ${ttl}).`,
@@ -456,7 +496,7 @@ export default function DeviceHarmonicSettingsPanel({
     const sent = { ...changes };
     void sendCommand(
       { module: mod, power: "setHarmonic", fields: sent },
-      (id) => ({ kind: "apply", id, mod, sent }),
+      (id, prevUpdatedAt) => ({ kind: "apply", id, prevUpdatedAt, mod, sent }),
       "적용 대기 중",
       (ttl) =>
         `M${mod + 1} · ${Object.keys(sent).length}개 값 · HMI가 다음 명령 조회(폴링) 때 적용하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
@@ -478,7 +518,7 @@ export default function DeviceHarmonicSettingsPanel({
     setEdits({});
     void sendCommand(
       { module: mod, power: "setHarmonic", fields: { reset: 1 } },
-      (id) => ({ kind: "reset", id, mod }),
+      (id, prevUpdatedAt) => ({ kind: "reset", id, prevUpdatedAt, mod }),
       "기본값 복원 대기 중",
       (ttl) =>
         `M${mod + 1} · HMI가 다음 명령 조회(폴링) 때 기본값으로 복원하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
@@ -494,7 +534,7 @@ export default function DeviceHarmonicSettingsPanel({
     pending?.kind === "apply" ? "HMI 응답 대기 중…" : changeCount > 0 ? `적용 (${changeCount})` : "적용";
 
   return (
-    <section className="device-settings-section">
+    <section className="device-settings-section device-settings-section--fill">
       <div className="chart-card chart-card-wide device-settings-panel">
         <div className="device-settings-panel-head">
           <h3 className="chart-title">모듈 고조파 설정</h3>
@@ -562,6 +602,44 @@ export default function DeviceHarmonicSettingsPanel({
             {harmonic ? (
               row ? (
                 <>
+                  {/* 표 위에 두어 표가 길어도(상태 문구가 떠도) 항상 보이게 한다 */}
+                  <div className="device-harm-actions">
+                    <button
+                      type="button"
+                      className="device-settings-save"
+                      disabled={locked || !dirty}
+                      aria-busy={pending?.kind === "apply"}
+                      onClick={apply}
+                    >
+                      {applyLabel}
+                    </button>
+                    <button
+                      type="button"
+                      className="device-harm-secondary"
+                      disabled={locked || !dirty}
+                      onClick={() => {
+                        setEdits({});
+                        setStatus(null);
+                      }}
+                    >
+                      되돌리기
+                    </button>
+                    {errorCount > 0 ? (
+                      <span className="device-harm-error-count" role="alert">
+                        입력 오류 {errorCount}칸
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="device-harm-secondary device-harm-reset"
+                      disabled={locked}
+                      aria-busy={pending?.kind === "reset"}
+                      onClick={requestReset}
+                    >
+                      {pending?.kind === "reset" ? "HMI 응답 대기 중…" : "기본값 복원"}
+                    </button>
+                  </div>
+
                   <div className="device-harm-table-wrap">
                     <table className="device-harm-table">
                       <thead>
@@ -619,43 +697,6 @@ export default function DeviceHarmonicSettingsPanel({
                         })}
                       </tbody>
                     </table>
-                  </div>
-
-                  <div className="device-harm-actions">
-                    <button
-                      type="button"
-                      className="device-settings-save"
-                      disabled={locked || !dirty}
-                      aria-busy={pending?.kind === "apply"}
-                      onClick={apply}
-                    >
-                      {applyLabel}
-                    </button>
-                    <button
-                      type="button"
-                      className="device-harm-secondary"
-                      disabled={locked || !dirty}
-                      onClick={() => {
-                        setEdits({});
-                        setStatus(null);
-                      }}
-                    >
-                      되돌리기
-                    </button>
-                    {errorCount > 0 ? (
-                      <span className="device-harm-error-count" role="alert">
-                        입력 오류 {errorCount}칸
-                      </span>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="device-harm-secondary device-harm-reset"
-                      disabled={locked}
-                      aria-busy={pending?.kind === "reset"}
-                      onClick={requestReset}
-                    >
-                      {pending?.kind === "reset" ? "HMI 응답 대기 중…" : "기본값 복원"}
-                    </button>
                   </div>
                 </>
               ) : (
