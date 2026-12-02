@@ -10,6 +10,7 @@ import SiteInstTrends from "../SiteInstTrends";
 import LteSignalIndicator from "../LteSignalIndicator";
 import CommLostBadge from "../CommLostBadge";
 import PageLiveRefresh from "../PageLiveRefresh";
+import PageBreadcrumb from "../PageBreadcrumb";
 import ModuleSlotGrid from "../ModuleSlotGrid";
 import { useHasMounted } from "../../hooks/useHasMounted";
 import {
@@ -87,13 +88,10 @@ export default function SitePageView({ site }: { site: Site }) {
 
   return (
     <main className={`site-page site-page--${siteStatus}`}>
-      <nav className="site-nav page-breadcrumb">
-        <Link href="/" className="site-nav-link">
-          대시보드
-        </Link>
-        <span className="site-nav-sep">/</span>
-        <span className="site-nav-current">{site.name}</span>
-      </nav>
+      <PageBreadcrumb
+        back={{ href: "/", label: "대시보드" }}
+        items={[{ label: "대시보드", href: "/" }, { label: site.name }]}
+      />
 
       <header className="site-header scada-panel">
         <div className="site-header-left">
