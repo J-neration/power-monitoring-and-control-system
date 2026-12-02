@@ -14339,7 +14339,15 @@ body.pmcs-control-room .global-header:hover {
   color: rgba(255, 255, 255, 0.55);
 }
 
-/* 모듈 고조파 설정 card (DeviceHarmonicSettingsPanel) */
+/* 모듈 고조파 설정 card (DeviceHarmonicSettingsPanel)
+ * 패널이 혼자인 layout 에서는 :first-child 규칙(flex 0 0 auto)에 걸려 줄어들지 않아,
+ * 내용이 길면 탭 본문(overflow hidden)에 아래가 잘린다. 줄어들고 패널 안에서 스크롤되게 한다. */
+.device-settings-layout > .device-settings-section.device-settings-section--fill {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .device-harm-settings {
   display: flex;
   flex-direction: column;
