@@ -40,6 +40,7 @@ export type InstallationDeviceSettingsMinAggregateOutputType = {
   installationId: string | null
   moduleType: string | null
   numOfMods: number | null
+  harmonicUpdatedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -48,6 +49,7 @@ export type InstallationDeviceSettingsMaxAggregateOutputType = {
   installationId: string | null
   moduleType: string | null
   numOfMods: number | null
+  harmonicUpdatedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -58,6 +60,8 @@ export type InstallationDeviceSettingsCountAggregateOutputType = {
   numOfMods: number
   basic: number
   lte: number
+  harmonic: number
+  harmonicUpdatedAt: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -76,6 +80,7 @@ export type InstallationDeviceSettingsMinAggregateInputType = {
   installationId?: true
   moduleType?: true
   numOfMods?: true
+  harmonicUpdatedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -84,6 +89,7 @@ export type InstallationDeviceSettingsMaxAggregateInputType = {
   installationId?: true
   moduleType?: true
   numOfMods?: true
+  harmonicUpdatedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -94,6 +100,8 @@ export type InstallationDeviceSettingsCountAggregateInputType = {
   numOfMods?: true
   basic?: true
   lte?: true
+  harmonic?: true
+  harmonicUpdatedAt?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -191,6 +199,8 @@ export type InstallationDeviceSettingsGroupByOutputType = {
   numOfMods: number
   basic: runtime.JsonValue
   lte: runtime.JsonValue | null
+  harmonic: runtime.JsonValue | null
+  harmonicUpdatedAt: Date | null
   createdAt: Date
   updatedAt: Date
   _count: InstallationDeviceSettingsCountAggregateOutputType | null
@@ -224,6 +234,8 @@ export type InstallationDeviceSettingsWhereInput = {
   numOfMods?: Prisma.IntFilter<"InstallationDeviceSettings"> | number
   basic?: Prisma.JsonFilter<"InstallationDeviceSettings">
   lte?: Prisma.JsonNullableFilter<"InstallationDeviceSettings">
+  harmonic?: Prisma.JsonNullableFilter<"InstallationDeviceSettings">
+  harmonicUpdatedAt?: Prisma.DateTimeNullableFilter<"InstallationDeviceSettings"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"InstallationDeviceSettings"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"InstallationDeviceSettings"> | Date | string
   installation?: Prisma.XOR<Prisma.InstallationScalarRelationFilter, Prisma.InstallationWhereInput>
@@ -235,6 +247,8 @@ export type InstallationDeviceSettingsOrderByWithRelationInput = {
   numOfMods?: Prisma.SortOrder
   basic?: Prisma.SortOrder
   lte?: Prisma.SortOrderInput | Prisma.SortOrder
+  harmonic?: Prisma.SortOrderInput | Prisma.SortOrder
+  harmonicUpdatedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   installation?: Prisma.InstallationOrderByWithRelationInput
@@ -249,6 +263,8 @@ export type InstallationDeviceSettingsWhereUniqueInput = Prisma.AtLeast<{
   numOfMods?: Prisma.IntFilter<"InstallationDeviceSettings"> | number
   basic?: Prisma.JsonFilter<"InstallationDeviceSettings">
   lte?: Prisma.JsonNullableFilter<"InstallationDeviceSettings">
+  harmonic?: Prisma.JsonNullableFilter<"InstallationDeviceSettings">
+  harmonicUpdatedAt?: Prisma.DateTimeNullableFilter<"InstallationDeviceSettings"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"InstallationDeviceSettings"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"InstallationDeviceSettings"> | Date | string
   installation?: Prisma.XOR<Prisma.InstallationScalarRelationFilter, Prisma.InstallationWhereInput>
@@ -260,6 +276,8 @@ export type InstallationDeviceSettingsOrderByWithAggregationInput = {
   numOfMods?: Prisma.SortOrder
   basic?: Prisma.SortOrder
   lte?: Prisma.SortOrderInput | Prisma.SortOrder
+  harmonic?: Prisma.SortOrderInput | Prisma.SortOrder
+  harmonicUpdatedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.InstallationDeviceSettingsCountOrderByAggregateInput
@@ -278,6 +296,8 @@ export type InstallationDeviceSettingsScalarWhereWithAggregatesInput = {
   numOfMods?: Prisma.IntWithAggregatesFilter<"InstallationDeviceSettings"> | number
   basic?: Prisma.JsonWithAggregatesFilter<"InstallationDeviceSettings">
   lte?: Prisma.JsonNullableWithAggregatesFilter<"InstallationDeviceSettings">
+  harmonic?: Prisma.JsonNullableWithAggregatesFilter<"InstallationDeviceSettings">
+  harmonicUpdatedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"InstallationDeviceSettings"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"InstallationDeviceSettings"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"InstallationDeviceSettings"> | Date | string
 }
@@ -287,6 +307,8 @@ export type InstallationDeviceSettingsCreateInput = {
   numOfMods?: number
   basic: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   installation: Prisma.InstallationCreateNestedOneWithoutDeviceSettingsInput
@@ -298,6 +320,8 @@ export type InstallationDeviceSettingsUncheckedCreateInput = {
   numOfMods?: number
   basic: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -307,6 +331,8 @@ export type InstallationDeviceSettingsUpdateInput = {
   numOfMods?: Prisma.IntFieldUpdateOperationsInput | number
   basic?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   installation?: Prisma.InstallationUpdateOneRequiredWithoutDeviceSettingsNestedInput
@@ -318,6 +344,8 @@ export type InstallationDeviceSettingsUncheckedUpdateInput = {
   numOfMods?: Prisma.IntFieldUpdateOperationsInput | number
   basic?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -328,6 +356,8 @@ export type InstallationDeviceSettingsCreateManyInput = {
   numOfMods?: number
   basic: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -337,6 +367,8 @@ export type InstallationDeviceSettingsUpdateManyMutationInput = {
   numOfMods?: Prisma.IntFieldUpdateOperationsInput | number
   basic?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -347,6 +379,8 @@ export type InstallationDeviceSettingsUncheckedUpdateManyInput = {
   numOfMods?: Prisma.IntFieldUpdateOperationsInput | number
   basic?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -362,6 +396,8 @@ export type InstallationDeviceSettingsCountOrderByAggregateInput = {
   numOfMods?: Prisma.SortOrder
   basic?: Prisma.SortOrder
   lte?: Prisma.SortOrder
+  harmonic?: Prisma.SortOrder
+  harmonicUpdatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -374,6 +410,7 @@ export type InstallationDeviceSettingsMaxOrderByAggregateInput = {
   installationId?: Prisma.SortOrder
   moduleType?: Prisma.SortOrder
   numOfMods?: Prisma.SortOrder
+  harmonicUpdatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -382,6 +419,7 @@ export type InstallationDeviceSettingsMinOrderByAggregateInput = {
   installationId?: Prisma.SortOrder
   moduleType?: Prisma.SortOrder
   numOfMods?: Prisma.SortOrder
+  harmonicUpdatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -427,6 +465,8 @@ export type InstallationDeviceSettingsCreateWithoutInstallationInput = {
   numOfMods?: number
   basic: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -436,6 +476,8 @@ export type InstallationDeviceSettingsUncheckedCreateWithoutInstallationInput = 
   numOfMods?: number
   basic: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -461,6 +503,8 @@ export type InstallationDeviceSettingsUpdateWithoutInstallationInput = {
   numOfMods?: Prisma.IntFieldUpdateOperationsInput | number
   basic?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -470,6 +514,8 @@ export type InstallationDeviceSettingsUncheckedUpdateWithoutInstallationInput = 
   numOfMods?: Prisma.IntFieldUpdateOperationsInput | number
   basic?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lte?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonic?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  harmonicUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -482,6 +528,8 @@ export type InstallationDeviceSettingsSelect<ExtArgs extends runtime.Types.Exten
   numOfMods?: boolean
   basic?: boolean
   lte?: boolean
+  harmonic?: boolean
+  harmonicUpdatedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   installation?: boolean | Prisma.InstallationDefaultArgs<ExtArgs>
@@ -493,6 +541,8 @@ export type InstallationDeviceSettingsSelectCreateManyAndReturn<ExtArgs extends 
   numOfMods?: boolean
   basic?: boolean
   lte?: boolean
+  harmonic?: boolean
+  harmonicUpdatedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   installation?: boolean | Prisma.InstallationDefaultArgs<ExtArgs>
@@ -504,6 +554,8 @@ export type InstallationDeviceSettingsSelectUpdateManyAndReturn<ExtArgs extends 
   numOfMods?: boolean
   basic?: boolean
   lte?: boolean
+  harmonic?: boolean
+  harmonicUpdatedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   installation?: boolean | Prisma.InstallationDefaultArgs<ExtArgs>
@@ -515,11 +567,13 @@ export type InstallationDeviceSettingsSelectScalar = {
   numOfMods?: boolean
   basic?: boolean
   lte?: boolean
+  harmonic?: boolean
+  harmonicUpdatedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type InstallationDeviceSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"installationId" | "moduleType" | "numOfMods" | "basic" | "lte" | "createdAt" | "updatedAt", ExtArgs["result"]["installationDeviceSettings"]>
+export type InstallationDeviceSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"installationId" | "moduleType" | "numOfMods" | "basic" | "lte" | "harmonic" | "harmonicUpdatedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["installationDeviceSettings"]>
 export type InstallationDeviceSettingsInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   installation?: boolean | Prisma.InstallationDefaultArgs<ExtArgs>
 }
@@ -550,6 +604,15 @@ export type $InstallationDeviceSettingsPayload<ExtArgs extends runtime.Types.Ext
      * HMI 가 보고한 LTE 설정 { postPeriodMin: 10 | 30 | 60 }. 이 값을 보내지 않는 펌웨어면 null
      */
     lte: runtime.JsonValue | null
+    /**
+     * 200A 모듈 고조파 설정 [{ mod, on[13], ord[13], amp[13], deg[13], kcmp[13] }].
+     * refreshHarmonicSettings / setHarmonic 때만 HMI 가 보낸다. 없는 스냅샷은 이 값을 그대로 둔다
+     */
+    harmonic: runtime.JsonValue | null
+    /**
+     * harmonic 을 마지막으로 받은 시각
+     */
+    harmonicUpdatedAt: Date | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["installationDeviceSettings"]>
@@ -981,6 +1044,8 @@ export interface InstallationDeviceSettingsFieldRefs {
   readonly numOfMods: Prisma.FieldRef<"InstallationDeviceSettings", 'Int'>
   readonly basic: Prisma.FieldRef<"InstallationDeviceSettings", 'Json'>
   readonly lte: Prisma.FieldRef<"InstallationDeviceSettings", 'Json'>
+  readonly harmonic: Prisma.FieldRef<"InstallationDeviceSettings", 'Json'>
+  readonly harmonicUpdatedAt: Prisma.FieldRef<"InstallationDeviceSettings", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"InstallationDeviceSettings", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"InstallationDeviceSettings", 'DateTime'>
 }

@@ -35,6 +35,9 @@ enum DeviceCommandPower {
   /// LTE 텔레메트리 전송 주기 변경. module 0, fields = { postPeriodMin: 10 | 30 | 60 }.
   /// HMI 는 적용 후 POST /receiver/settings (lte 포함) 를 보내고 ACK
   setLte
+  /// 모듈 고조파 설정(HMI harm_setting_200 화면 값)을 읽어 달라는 요청 (200A만). module 0.
+  /// HMI 는 POST /receiver/settings (settings.harmonic 포함) 후 ACK
+  refreshHarmonicSettings
 }
 
 enum DeviceCommandStatus {
@@ -184,6 +187,12 @@ model InstallationDeviceSettings {
 
   /// HMI 가 보고한 LTE 설정 { postPeriodMin: 10 | 30 | 60 }. 이 값을 보내지 않는 펌웨어면 null
   lte            Json?
+
+  /// 200A 모듈 고조파 설정 [{ mod, on[13], ord[13], amp[13], deg[13], kcmp[13] }].
+  /// refreshHarmonicSettings / setHarmonic 때만 HMI 가 보낸다. 없는 스냅샷은 이 값을 그대로 둔다
+  harmonic          Json?
+  /// harmonic 을 마지막으로 받은 시각
+  harmonicUpdatedAt DateTime?
 
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt

@@ -11,11 +11,32 @@ export type DeviceSettingsSnapshot = {
   basic: BasicSettingRow[];
   /** LTE 설정 (HMI 펌웨어 2.5.2 이상이 보고). 보고하지 않는 펌웨어면 null */
   lte?: LteSettings | null;
+  /** 200A 모듈 고조파 설정. 한 번도 불러오지 않았으면 null */
+  harmonic?: HarmonicSettingRow[] | null;
+  /** harmonic 을 마지막으로 받은 시각(ISO). 없으면 null */
+  harmonicUpdatedAt?: string | null;
   updatedAt: string;
 };
 
 /** HMI LTE 설정. postPeriodMin = 텔레메트리 전송 주기(분) */
 export type LteSettings = { postPeriodMin: number };
+
+/** HMI 고조파 설정 화면(harm_setting_200)의 모듈당 슬롯 수 */
+export const HARMONIC_SETTING_SLOTS = 13;
+
+/**
+ * 200A 모듈 하나의 고조파 설정 (HMI harm_setting_200 화면). 배열은 슬롯 순서(13개).
+ * on: 사용 여부 · ord: 차수 2~50 (0 = 미설정) · amp: 크기 0~1.5 ·
+ * deg: 위상 -180~180° · kcmp: c_kcmp 원시값 0~65535
+ */
+export type HarmonicSettingRow = {
+  mod: number;
+  on: boolean[];
+  ord: number[];
+  amp: number[];
+  deg: number[];
+  kcmp: number[];
+};
 
 /** HMI 가 허용하는 텔레메트리 전송 주기(분) */
 export const LTE_POST_PERIODS_MIN = [10, 30, 60] as const;

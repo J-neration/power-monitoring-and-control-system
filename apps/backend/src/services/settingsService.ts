@@ -19,6 +19,23 @@ export const LTE_POST_PERIODS_MIN = [10, 30, 60] as const;
 
 export type LteSettings = { postPeriodMin: number };
 
+/** Slots per module on the HMI harm_setting_200 screen (200A). */
+export const HARMONIC_SETTING_SLOTS = 13;
+
+/**
+ * One 200A module of the HMI harmonic setting screen. Arrays are in slot order (13).
+ * on: slot enabled · ord: harmonic order 2..50 (0 = unset) · amp: 0..1.5 ·
+ * deg: phase -180..180 · kcmp: c_kcmp raw 0..65535.
+ */
+export type HarmonicSettingRow = {
+  mod: number;
+  on: boolean[];
+  ord: number[];
+  amp: number[];
+  deg: number[];
+  kcmp: number[];
+};
+
 export type DeviceSettingsSnapshot = {
   installationId: string;
   moduleType: ModuleType;
@@ -26,6 +43,10 @@ export type DeviceSettingsSnapshot = {
   basic: BasicSettingRow[];
   /** LTE settings reported by the HMI; null when the firmware never sent them. */
   lte: LteSettings | null;
+  /** 200A harmonic settings; null until the HMI was asked for them once. */
+  harmonic: HarmonicSettingRow[] | null;
+  /** When harmonic was last received (ISO); null if never. */
+  harmonicUpdatedAt: string | null;
   updatedAt: string;
 };
 
@@ -38,6 +59,58 @@ const readStoredLte = (raw: unknown): LteSettings | null => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const period = (raw as Record<string, unknown>).postPeriodMin;
   return isLtePostPeriod(period) ? { postPeriodMin: period } : null;
+};
+
+/** 13 finite numbers within [min, max] (integers when int), else null. */
+const readSlotNumbers = (
+  raw: unknown,
+  min: number,
+  max: number,
+  int: boolean,
+): number[] | null => {
+  if (!Array.isArray(raw) || raw.length !== HARMONIC_SETTING_SLOTS) return null;
+  const out: number[] = [];
+  for (const v of raw) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return null;
+    if (v < min || v > max) return null;
+    if (int && !Number.isInteger(v)) return null;
+    out.push(v);
+  }
+  return out;
+};
+
+/** One module as the HMI sends it (on as 0/1) or as stored (on as boolean); null when malformed. */
+export const normalizeHarmonicRow = (raw: unknown): HarmonicSettingRow | null => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const src = raw as Record<string, unknown>;
+  const mod = src.mod;
+  if (typeof mod !== "number" || !Number.isInteger(mod) || mod < 0 || mod >= 6) {
+    return null;
+  }
+  if (!Array.isArray(src.on) || src.on.length !== HARMONIC_SETTING_SLOTS) return null;
+  const on: boolean[] = [];
+  for (const v of src.on) {
+    if (v === true || v === 1) on.push(true);
+    else if (v === false || v === 0) on.push(false);
+    else return null;
+  }
+  const ord = readSlotNumbers(src.ord, 0, 50, true);
+  const amp = readSlotNumbers(src.amp, 0, 1.5, false);
+  const deg = readSlotNumbers(src.deg, -180, 180, false);
+  const kcmp = readSlotNumbers(src.kcmp, 0, 65535, true);
+  if (!ord || !amp || !deg || !kcmp) return null;
+  return { mod, on, ord, amp, deg, kcmp };
+};
+
+/** Valid rows only, one per mod (last wins), sorted by mod. */
+export const normalizeHarmonicRows = (raw: unknown): HarmonicSettingRow[] => {
+  if (!Array.isArray(raw)) return [];
+  const byMod = new Map<number, HarmonicSettingRow>();
+  for (const entry of raw) {
+    const row = normalizeHarmonicRow(entry);
+    if (row) byMod.set(row.mod, row);
+  }
+  return [...byMod.values()].sort((a, b) => a.mod - b.mod);
 };
 
 const MODULE_TYPES = new Set<string>(["v1v2", "v3v4", "v5"]);
@@ -208,6 +281,11 @@ export const settingsService = {
     basic: unknown[];
     /** Validated LTE settings; omitted keeps the stored value (older firmware). */
     lte?: LteSettings;
+    /**
+     * settings.harmonic[] (200A, only after refreshHarmonicSettings / setHarmonic).
+     * Omitted, or no valid module in it, keeps the stored value.
+     */
+    harmonic?: unknown[];
   }): Promise<{ installationId: string }> {
     const moduleType = input.moduleType.trim().toLowerCase();
     if (!MODULE_TYPES.has(moduleType)) {
@@ -246,6 +324,19 @@ export const settingsService = {
       ? ({ postPeriodMin: input.lte.postPeriodMin } as Prisma.InputJsonValue)
       : undefined;
 
+    // 200A only. Plain refresh / setBasic snapshots carry no harmonic and keep the stored one.
+    const harmonicRows =
+      moduleType === "v3v4" && input.harmonic
+        ? normalizeHarmonicRows(input.harmonic)
+        : [];
+    const harmonicData =
+      harmonicRows.length > 0
+        ? {
+            harmonic: harmonicRows as unknown as Prisma.InputJsonValue,
+            harmonicUpdatedAt: new Date(),
+          }
+        : {};
+
     await prisma.installationDeviceSettings.upsert({
       where: { installationId: identity.installationId },
       create: {
@@ -254,6 +345,7 @@ export const settingsService = {
         numOfMods,
         basic: storedBasic as Prisma.InputJsonValue,
         ...(lte !== undefined ? { lte } : {}),
+        ...harmonicData,
       },
       update: {
         moduleType,
@@ -261,6 +353,7 @@ export const settingsService = {
         basic: storedBasic as Prisma.InputJsonValue,
         // Absent lte (older firmware) leaves the stored value as is.
         ...(lte !== undefined ? { lte } : {}),
+        ...harmonicData,
       },
     });
 
@@ -290,6 +383,8 @@ export const settingsService = {
       numOfMods: row.numOfMods,
       basic: migrateStoredBasic(rawBasic, row.moduleType),
       lte: readStoredLte(row.lte),
+      harmonic: row.harmonic == null ? null : normalizeHarmonicRows(row.harmonic),
+      harmonicUpdatedAt: row.harmonicUpdatedAt?.toISOString() ?? null,
       updatedAt: row.updatedAt.toISOString(),
     };
   },

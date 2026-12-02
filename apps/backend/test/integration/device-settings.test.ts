@@ -197,6 +197,105 @@ describe("setLte command", () => {
   });
 });
 
+describe("200A harmonic settings (settings.harmonic, refreshHarmonicSettings)", () => {
+  /** One module as the HMI sends it (on as 0/1). */
+  const harmonicMod = (mod: number, overrides: Record<string, unknown> = {}) => ({
+    mod,
+    on: [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+    ord: [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27],
+    amp: [0.99, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5, 0.45, 0.4],
+    deg: [0, -12.5, 30, 45.25, -90, 180, -180, 0, 0, 0, 0, 0, 0],
+    kcmp: [5120, 5120, 5120, 5120, 5120, 5120, 5120, 5120, 5120, 5120, 5120, 5120, 65535],
+    ...overrides,
+  });
+  const withHarmonic = (harmonic: unknown) =>
+    v3v4Snapshot({ settings: { ...v3v4Snapshot().settings, harmonic } });
+  const getSettings = async (token: string) =>
+    (await http(t.app).get(`/devices/${IDS.lotteInst}/settings`, { token })).json().settings;
+
+  it("returns null until the HMI sends harmonic settings", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    const settings = await getSettings(tokens.admin);
+    assert.equal(settings.harmonic, null);
+    assert.equal(settings.harmonicUpdatedAt, null);
+  });
+
+  it("stores the harmonic block with on as booleans", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const upload = await hmi(t.app).post(
+      "/receiver/settings",
+      withHarmonic([harmonicMod(0), harmonicMod(1, { ord: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 0] })]),
+    );
+    assert.equal(upload.statusCode, 200);
+
+    const settings = await getSettings(tokens.admin);
+    assert.equal(settings.harmonic.length, 2);
+    assert.deepEqual(settings.harmonic[0].on.slice(0, 6), [true, true, true, true, true, false]);
+    assert.deepEqual(settings.harmonic[0].deg.slice(0, 2), [0, -12.5]);
+    assert.equal(settings.harmonic[0].kcmp[12], 65535);
+    assert.equal(settings.harmonic[1].ord[12], 0);
+    assert.equal(typeof settings.harmonicUpdatedAt, "string");
+  });
+
+  it("keeps the stored harmonic when a later snapshot omits it", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", withHarmonic([harmonicMod(0)]));
+    const before = await getSettings(tokens.admin);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    const after = await getSettings(tokens.admin);
+    assert.deepEqual(after.harmonic, before.harmonic);
+    assert.equal(after.harmonicUpdatedAt, before.harmonicUpdatedAt);
+  });
+
+  it("drops malformed modules but still saves the snapshot", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const upload = await hmi(t.app).post(
+      "/receiver/settings",
+      withHarmonic([
+        harmonicMod(0),
+        harmonicMod(1, { amp: [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }), // amp > 1.5
+        harmonicMod(2, { ord: [3, 5] }), // not 13 slots
+      ]),
+    );
+    assert.equal(upload.statusCode, 200);
+    const settings = await getSettings(tokens.admin);
+    assert.deepEqual(settings.harmonic.map((row: { mod: number }) => row.mod), [0]);
+  });
+
+  it("ignores a non-array harmonic", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", withHarmonic([harmonicMod(0)]));
+    const upload = await hmi(t.app).post("/receiver/settings", withHarmonic("oops"));
+    assert.equal(upload.statusCode, 200);
+    assert.equal((await getSettings(tokens.admin)).harmonic.length, 1);
+  });
+
+  it("ignores harmonic from a non-200A device", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post(
+      "/receiver/settings",
+      v3v4Snapshot({ moduleType: "v5", settings: { basic: [{ mod: 0, tpf: 0.9 }], harmonic: [harmonicMod(0)] } }),
+    );
+    assert.equal((await getSettings(tokens.admin)).harmonic, null);
+  });
+
+  it("refreshHarmonicSettings goes to the HMI on module 0 without fields", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    const res = await http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, module: 0, power: "refreshHarmonicSettings" },
+      { token: tokens.admin },
+    );
+    assert.equal(res.statusCode, 201);
+    const polled = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
+    assert.equal(polled.power, "refreshHarmonicSettings");
+    assert.equal(polled.module, 0);
+    assert.equal(polled.fields, undefined);
+  });
+});
+
 describe("remote commands on a 30/60-min telemetry period (lib/remoteReach.ts)", () => {
   const MIN = 60_000;
   const createRefresh = (token: string) =>

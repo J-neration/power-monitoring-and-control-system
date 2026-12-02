@@ -357,6 +357,7 @@ const parsePower = (power: string): DeviceCommandPower | null => {
   if (normalized === "setBasic") return "setBasic";
   if (normalized === "refreshSettings") return "refreshSettings";
   if (normalized === "refreshHarmonics") return "refreshHarmonics";
+  if (normalized === "refreshHarmonicSettings") return "refreshHarmonicSettings";
   if (normalized === "setLte") return "setLte";
   const lower = normalized.toLowerCase() as DeviceCommandPower;
   if (lower === "on" || lower === "off" || lower === "refresh" || lower === "ota") return lower;
@@ -444,13 +445,22 @@ export const createCommandService = (
         throw new CommandError(
           400,
           "INVALID_POWER",
-          "power must be 'on', 'off', 'refresh', 'refreshSettings', 'setBasic', 'refreshHarmonics', 'setLte', or 'ota'",
+          "power must be 'on', 'off', 'refresh', 'refreshSettings', 'setBasic', 'refreshHarmonics', 'refreshHarmonicSettings', 'setLte', or 'ota'",
         );
       }
 
       // refreshHarmonics: the HMI itself (module 0) posts /receiver/harmonics, 200A only.
       if (power === "refreshHarmonics" && input.module !== 0) {
         throw new CommandError(400, "INVALID_MODULE", "refreshHarmonics uses module 0 (the HMI itself)");
+      }
+      // refreshHarmonicSettings: the HMI itself (module 0) reads every module's harmonic
+      // setting registers and posts /receiver/settings with settings.harmonic, 200A only.
+      if (power === "refreshHarmonicSettings" && input.module !== 0) {
+        throw new CommandError(
+          400,
+          "INVALID_MODULE",
+          "refreshHarmonicSettings uses module 0 (the HMI itself)",
+        );
       }
 
       // setLte: the HMI itself (module 0) changes its LTE telemetry POST period,
@@ -544,14 +554,14 @@ export const createCommandService = (
         throw new CommandError(404, "INSTALLATION_NOT_FOUND", "installationId not found");
       }
 
-      if (power === "refreshHarmonics") {
+      if (power === "refreshHarmonics" || power === "refreshHarmonicSettings") {
         // Unknown type (settings never fetched) is let through; the HMI ACKs "not supported".
         const storedType = await repo.getModuleType(installationId);
         if (storedType && storedType !== "v3v4") {
           throw new CommandError(
             400,
             "NOT_SUPPORTED",
-            `refreshHarmonics is only for 200A (v3v4), this device is ${storedType}`,
+            `${power} is only for 200A (v3v4), this device is ${storedType}`,
           );
         }
       }

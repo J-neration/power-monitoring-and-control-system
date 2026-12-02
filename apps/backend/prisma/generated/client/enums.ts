@@ -28,7 +28,8 @@ export const DeviceCommandPower = {
   setBasic: 'setBasic',
   ota: 'ota',
   refreshHarmonics: 'refreshHarmonics',
-  setLte: 'setLte'
+  setLte: 'setLte',
+  refreshHarmonicSettings: 'refreshHarmonicSettings'
 } as const
 
 export type DeviceCommandPower = (typeof DeviceCommandPower)[keyof typeof DeviceCommandPower]
