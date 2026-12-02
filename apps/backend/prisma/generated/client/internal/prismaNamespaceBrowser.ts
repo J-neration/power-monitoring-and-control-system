@@ -174,6 +174,8 @@ export const InstallationDeviceSettingsScalarFieldEnum = {
   numOfMods: 'numOfMods',
   basic: 'basic',
   lte: 'lte',
+  harmonic: 'harmonic',
+  harmonicUpdatedAt: 'harmonicUpdatedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

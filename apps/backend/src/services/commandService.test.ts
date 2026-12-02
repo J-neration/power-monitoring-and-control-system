@@ -456,6 +456,35 @@ test("refreshHarmonics: module 0 only, refused for a known non-200A device", asy
   assert.equal(polled.power, "refreshHarmonics");
 });
 
+test("refreshHarmonicSettings: module 0 only, refused for a known non-200A device, no fields", async () => {
+  const repo = new InMemoryRepo();
+  const service = createCommandService(repo, { maxModules: 6, ttlSeconds: 60 });
+  const rejects = (input: Parameters<typeof service.create>[0], code: string) =>
+    assert.rejects(
+      () => service.create(input),
+      (err: unknown) => err instanceof CommandError && err.code === code && err.httpStatus === 400,
+    );
+
+  await rejects({ installationId: "PSVG-RNDTEST5", module: 2, power: "refreshHarmonicSettings" }, "INVALID_MODULE");
+
+  repo.moduleTypes.set("PSVG-RNDTEST5", "v1v2");
+  await rejects({ installationId: "PSVG-RNDTEST5", module: 0, power: "refreshHarmonicSettings" }, "NOT_SUPPORTED");
+
+  repo.moduleTypes.set("PSVG-RNDTEST5", "v3v4");
+  const cmd = await service.create({
+    installationId: "PSVG-RNDTEST5",
+    module: 0,
+    power: "refreshHarmonicSettings",
+    fields: { ignored: 1 },
+  });
+  assert.equal(cmd.power, "refreshHarmonicSettings");
+  assert.equal(cmd.fields, null);
+
+  const polled = await service.poll("PSVG-RNDTEST5");
+  assert.equal(polled.power, "refreshHarmonicSettings");
+  assert.equal(polled.fields, undefined);
+});
+
 test("refreshHarmonics: unknown device type is let through (the HMI answers)", async () => {
   const repo = new InMemoryRepo();
   const service = createCommandService(repo, { maxModules: 6, ttlSeconds: 60 });

@@ -184,6 +184,12 @@ const receiverSettingsSchema = z.object({
   moduleCapacity: z.unknown().optional(),
   settings: z.object({
     basic: z.array(z.record(z.string(), z.unknown())),
+    /**
+     * 200A harmonic settings, only after refreshHarmonicSettings / setHarmonic:
+     * [{ mod, on[13], ord[13], amp[13], deg[13], kcmp[13] }]. Rows are checked in
+     * settingsService; a non-array is dropped instead of rejecting the snapshot.
+     */
+    harmonic: z.array(z.unknown()).optional().catch(undefined),
   }),
   /**
    * LTE settings (firmware 2.5.2+): { postPeriodMin: 10 | 30 | 60 }.
@@ -744,6 +750,7 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
   /**
    * POST /receiver/settings — HMI basic-settings snapshot (on-demand).
    * Expected after `refreshSettings` / `setBasic` (not after monitor `refresh`).
+   * 200A adds settings.harmonic after `refreshHarmonicSettings`.
    * Auth: x-api-key (same as telemetry).
    */
   server.post("/settings", async (request, reply) => {
@@ -769,6 +776,7 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
         moduleCapacity: parsed.data.moduleCapacity,
         basic: parsed.data.settings.basic,
         lte: parsed.data.lte,
+        harmonic: parsed.data.settings.harmonic,
       });
       wsHub.broadcast({
         type: "settings_updated",
