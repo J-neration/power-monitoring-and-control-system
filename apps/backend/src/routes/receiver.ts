@@ -23,6 +23,7 @@ import {
   harmonicService,
   harmonicVoltRecordedAt,
 } from "../services/harmonicService.js";
+import { getInstallationInfo } from "../services/installationInfoService.js";
 import { wsHub } from "../lib/wsHub.js";
 import { retentionConfig } from "../lib/retentionConfig.js";
 import { bodyToText, pickIccid, receiverLogService } from "../services/receiverLogService.js";
@@ -722,9 +723,16 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
       });
     }
 
+    // HMI 메인화면 표시 정보(현장/지점/품목)의 버전만 싣는다. 내용은 HMI 가 저장값과 다를 때
+    // GET /receiver/info 로 받아간다. 설치지점 미매칭이면 "" (HMI 는 "미등록" 표시)
+    const info = identity.installationId
+      ? await getInstallationInfo(identity.installationId)
+      : null;
+
     return reply.send({
       ok: true,
       adminSessionActive,
+      infoVer: info?.infoVer ?? "",
       // Legacy — HMI must ignore. Never gate settings upload on this.
       webSettingsActive: false,
       received_at: new Date().toISOString(),
@@ -928,6 +936,32 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
       }
     },
   );
+
+  /**
+   * GET /receiver/info?iccid= — HMI 메인화면 표시 정보 (현장명 / 설치지점명 / 품목명).
+   * HMI 는 텔레메트리 ACK 의 infoVer 가 저장값과 다를 때만 호출한다.
+   * 미등록 ICCID 면 404 (HMI 는 "미등록" 유지).
+   */
+  server.get("/info", async (request, reply) => {
+    if (!hasValidApiKey(request)) {
+      return reply.status(401).send({ message: "Unauthorized" });
+    }
+    const q = request.query as { installationId?: string; iccid?: string };
+    const identity = await resolveInstallationIdForReceiver({
+      iccid: q.iccid,
+      installationId: q.installationId,
+    });
+    if (receiverRequireIccidOnly() && identity.resolvedVia !== "iccid") {
+      return reply.status(422).send({ ok: false, message: "?iccid= 사용 (RECEIVER_REQUIRE_ICCID)" });
+    }
+    const info = identity.installationId
+      ? await getInstallationInfo(identity.installationId)
+      : null;
+    if (!info) {
+      return reply.status(404).send({ ok: false, infoVer: "" });
+    }
+    return reply.send({ ok: true, ...info });
+  });
 
   // Device polling -> oldest pending command
   server.get("/commands", async (request, reply) => {
