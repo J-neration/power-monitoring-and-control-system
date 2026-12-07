@@ -519,12 +519,12 @@ test("setHarmonic: 200A only, target module, checked fields go out in the poll",
   });
   assert.equal(cmd.power, "setHarmonic");
   assert.equal(cmd.module, 1);
-  assert.deepEqual(cmd.fields, { en2: 1, amp3: 0.1235, deg4: -12.5 });
+  assert.deepEqual(cmd.fields, { en2: 1, amp3: 0.12, deg4: -12.5 });
 
   const polled = await service.poll("PSVG-RNDTEST5");
   assert.equal(polled.power, "setHarmonic");
   assert.equal(polled.module, 1);
-  assert.deepEqual(polled.fields, { en2: 1, amp3: 0.1235, deg4: -12.5 });
+  assert.deepEqual(polled.fields, { en2: 1, amp3: 0.12, deg4: -12.5 });
 });
 
 test("setHarmonic: reset goes alone", async () => {

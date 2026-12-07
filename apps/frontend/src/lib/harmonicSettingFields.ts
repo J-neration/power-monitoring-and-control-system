@@ -14,7 +14,8 @@ export type HarmonicFieldKind = "en" | "ord" | "amp" | "deg" | "kcmp";
 
 /**
  * decimals: values are rounded to this before they go to the HMI (keeps the command
- * small). amp 4 (device step 1/4096 ≈ 0.00024), deg 2 (device step 180/12868 ≈ 0.014°).
+ * small). amp 2, deg 2: the HMI reports both back with 2 decimals, so finer input could not
+ * be checked (device step: amp 1/4096 ≈ 0.00024, deg 180/12868 ≈ 0.014°).
  */
 export const HARMONIC_FIELD_RULES: Record<
   HarmonicFieldKind,
@@ -22,7 +23,7 @@ export const HARMONIC_FIELD_RULES: Record<
 > = {
   en: { min: 0, max: 1, integer: true, decimals: 0 },
   ord: { min: 2, max: 50, integer: true, decimals: 0 },
-  amp: { min: 0, max: 1.5, integer: false, decimals: 4 },
+  amp: { min: 0, max: 1.5, integer: false, decimals: 2 },
   deg: { min: -180, max: 180, integer: false, decimals: 2 },
   kcmp: { min: 0, max: 65535, integer: true, decimals: 0 },
 };

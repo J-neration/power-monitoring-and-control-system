@@ -115,6 +115,19 @@ function parseInput(text: string): number {
   return t === "" ? Number.NaN : Number(t);
 }
 
+/** 크기·위상은 소수 둘째 자리까지 (HMI 가 다시 읽어 보내는 자릿수와 같게) */
+const MAX_DECIMALS: Partial<Record<NumKind, number>> = { amp: 2, deg: 2 };
+
+function tooManyDecimals(kind: NumKind, text: string): boolean {
+  const max = MAX_DECIMALS[kind];
+  if (max === undefined) return false;
+  const m = /\.(\d+)$/.exec(text.trim());
+  return m !== null && m[1].length > max;
+}
+
+/** 차수가 정해진 슬롯인지 (2~50) */
+const hasOrder = (ord: number) => Number.isInteger(ord) && ord >= 2 && ord <= 50;
+
 /**
  * 설정 탭 > 모듈 고조파 설정: HMI 고조파 설정 화면(harm_setting_200, 200A 전용).
  * - 불러오기 = refreshHarmonicSettings(module 0). HMI 가 모든 모듈 값을 읽어 스냅샷(settings.harmonic)을 올린다.
@@ -254,7 +267,8 @@ export default function DeviceHarmonicSettingsPanel({
     pendingRef.current = null;
     setPending(null);
 
-    const what = cur.kind === "load" ? "불러오기" : cur.kind === "reset" ? "기본값 복원" : "적용";
+    const what =
+      cur.kind === "load" ? "설정값 불러오기" : cur.kind === "reset" ? "제조사 초기값 복원" : "변경사항 적용";
     if (done !== "acked") {
       setStatus(
         done === "expired"
@@ -271,7 +285,7 @@ export default function DeviceHarmonicSettingsPanel({
                 detail: `${ackMessage ? `HMI 응답: ${ackMessage}. ` : "HMI가 명령을 거절했거나 실행에 실패했습니다. "}${
                   cur.kind === "load"
                     ? "모듈이 오프라인이면 값을 읽지 못합니다."
-                    : "값이 일부 적용됐을 수 있으니 「불러오기」로 현재 값을 확인하세요."
+                    : "값이 일부 적용됐을 수 있으니 「설정값 불러오기」로 현재 값을 확인하세요."
                 } 이 기능을 지원하지 않는 HMI 펌웨어일 수도 있습니다.`,
               },
       );
@@ -284,19 +298,19 @@ export default function DeviceHarmonicSettingsPanel({
         setStatus({
           tone: "err",
           title: "새 값 미수신",
-          detail: `HMI는 ${what}을(를) 마쳤지만 화면이 새 고조파 값을 받지 못했습니다. 페이지를 새로고침하거나 「불러오기」로 다시 받으세요.`,
+          detail: `HMI는 ${what}을(를) 마쳤지만 화면이 새 고조파 값을 받지 못했습니다. 페이지를 새로고침하거나 「설정값 불러오기」로 다시 받으세요.`,
         });
         return;
       }
       if (cur.kind === "load") {
-        setStatus({ tone: "ok", title: "불러오기 완료", detail: "HMI 고조파 설정 값을 받았습니다." });
+        setStatus({ tone: "ok", title: "설정값 불러오기 완료", detail: "HMI 고조파 설정 값을 받았습니다." });
         return;
       }
       setEdits({});
       if (cur.kind === "reset") {
         setStatus({
           tone: "ok",
-          title: "기본값 복원 완료",
+          title: "제조사 초기값 복원 완료",
           detail: `M${cur.mod + 1} · HMI가 다시 읽은 값을 표시합니다.`,
         });
         return;
@@ -307,7 +321,7 @@ export default function DeviceHarmonicSettingsPanel({
         bad.length === 0
           ? {
               tone: "ok",
-              title: "적용 완료",
+              title: "변경사항 적용 완료",
               detail: `M${cur.mod + 1} · ${Object.keys(cur.sent).length}개 값 · HMI가 다시 읽은 값으로 확인했습니다.`,
             }
           : {
@@ -343,6 +357,9 @@ export default function DeviceHarmonicSettingsPanel({
     if (!isValidHarmonicValue(kind, v)) {
       return { text: edit, changed: true, error: `${rangeText(kind)} 범위로 입력하세요`, value: v };
     }
+    if (tooManyDecimals(kind, edit)) {
+      return { text: edit, changed: true, error: "소수 둘째 자리까지 입력하세요", value: v };
+    }
     return { text: edit, changed: Math.abs(v - base) > 1e-9, error: null, value: v };
   };
 
@@ -352,13 +369,22 @@ export default function DeviceHarmonicSettingsPanel({
     return typeof edit === "boolean" ? edit : row.on[slot];
   };
 
-  /** 크기를 바꾸면 그 슬롯에 차수가 있어야 한다 (HMI 화면과 같음) */
-  const ampNeedsOrder = (slot: number) => {
-    const amp = numCell("amp", slot);
-    if (!amp.changed || amp.error) return false;
+  /**
+   * 차수가 없는 슬롯은 크기를 바꾸거나 새로 켤 수 없다 (차수 0 = 미설정).
+   * 차수 칸 자체가 틀렸으면 그 칸에서 이미 오류로 세므로 여기서는 세지 않는다.
+   */
+  const needsOrder = (slot: number, what: "amp" | "on") => {
+    if (what === "amp") {
+      const amp = numCell("amp", slot);
+      if (!amp.changed || amp.error) return false;
+    } else if (!onCell(slot) || row?.on[slot]) {
+      return false; // 켜는 경우만 (원래 켜져 있던 슬롯은 그대로 둔다)
+    }
     const ord = numCell("ord", slot);
-    return !(ord.value >= 2 && ord.value <= 50) || ord.error !== null;
+    return ord.error === null && !hasOrder(ord.value);
   };
+  const ampNeedsOrder = (slot: number) => needsOrder(slot, "amp");
+  const onNeedsOrder = (slot: number) => needsOrder(slot, "on");
 
   /** 보낼 값 (유효한 변경만), 오류 칸 수 */
   const collectChanges = () => {
@@ -374,6 +400,7 @@ export default function DeviceHarmonicSettingsPanel({
         else if (cell.changed) fields[fieldKey(kind, slot)] = cell.value;
       }
       if (ampNeedsOrder(slot)) errors++;
+      if (onNeedsOrder(slot)) errors++;
     }
     return { fields, errors };
   };
@@ -472,7 +499,7 @@ export default function DeviceHarmonicSettingsPanel({
     void sendCommand(
       { module: 0, power: "refreshHarmonicSettings" },
       (id, prevUpdatedAt) => ({ kind: "load", id, prevUpdatedAt }),
-      "불러오기 대기 중",
+      "설정값 불러오기 대기 중",
       (ttl) =>
         `HMI가 다음 명령 조회(폴링) 때 모든 모듈의 고조파 설정을 읽어 올립니다(명령 유효 ${ttl}).`,
     );
@@ -484,7 +511,8 @@ export default function DeviceHarmonicSettingsPanel({
       setStatus({
         tone: "err",
         title: "입력값을 확인하세요",
-        detail: "빨간 칸의 값이 범위를 벗어났거나, 차수가 없는 슬롯의 크기를 바꿨습니다.",
+        detail:
+          "빨간 칸의 값이 범위를 벗어났거나 소수 셋째 자리 이상이거나, 차수가 없는 슬롯의 크기를 바꾸거나 켰습니다.",
       });
       return;
     }
@@ -497,7 +525,7 @@ export default function DeviceHarmonicSettingsPanel({
     void sendCommand(
       { module: mod, power: "setHarmonic", fields: sent },
       (id, prevUpdatedAt) => ({ kind: "apply", id, prevUpdatedAt, mod, sent }),
-      "적용 대기 중",
+      "변경사항 적용 대기 중",
       (ttl) =>
         `M${mod + 1} · ${Object.keys(sent).length}개 값 · HMI가 다음 명령 조회(폴링) 때 적용하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
     );
@@ -508,9 +536,10 @@ export default function DeviceHarmonicSettingsPanel({
     const mod = selectedMod;
     if (
       !window.confirm(
-        `M${mod + 1} 모듈의 고조파 설정을 기본값으로 복원할까요?\n\n` +
-          "차수 3, 5, 7 … 27 · 슬롯 1~5만 사용 · 크기·위상은 HMI 기본 표 값 · c_kcmp 5120\n" +
-          "(HMI 고조파 설정 화면의 기본값 복원과 같습니다. 고친 값은 버립니다.)",
+        `M${mod + 1} 모듈의 고조파 설정을 제조사 초기값으로 복원할까요?\n\n` +
+          "제조사가 정해 둔 고정값으로 모두 바뀝니다:\n" +
+          "차수 3, 5, 7 … 27 · 슬롯 1~5만 사용 · 크기·위상은 제조사 기본 표 값 · c_kcmp 5120\n" +
+          "(HMI 고조파 설정 화면의 Set Default와 같습니다. 지금 바꾼 값은 모두 사라집니다.)",
       )
     ) {
       return;
@@ -519,9 +548,9 @@ export default function DeviceHarmonicSettingsPanel({
     void sendCommand(
       { module: mod, power: "setHarmonic", fields: { reset: 1 } },
       (id, prevUpdatedAt) => ({ kind: "reset", id, prevUpdatedAt, mod }),
-      "기본값 복원 대기 중",
+      "제조사 초기값 복원 대기 중",
       (ttl) =>
-        `M${mod + 1} · HMI가 다음 명령 조회(폴링) 때 기본값으로 복원하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
+        `M${mod + 1} · HMI가 다음 명령 조회(폴링) 때 제조사 초기값으로 복원하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
     );
   };
 
@@ -529,9 +558,13 @@ export default function DeviceHarmonicSettingsPanel({
 
   const useSlotPicker = hasVisibleModuleSlots(moduleStatus, numOfMods);
   const loadLabel =
-    busy && !pending ? "등록 중…" : pending?.kind === "load" ? "HMI 응답 대기 중…" : "불러오기";
+    busy && !pending ? "등록 중…" : pending?.kind === "load" ? "HMI 응답 대기 중…" : "설정값 불러오기";
   const applyLabel =
-    pending?.kind === "apply" ? "HMI 응답 대기 중…" : changeCount > 0 ? `적용 (${changeCount})` : "적용";
+    pending?.kind === "apply"
+      ? "HMI 응답 대기 중…"
+      : changeCount > 0
+        ? `변경사항 적용 (${changeCount})`
+        : "변경사항 적용";
 
   return (
     <section className="device-settings-section device-settings-section--fill">
@@ -578,11 +611,18 @@ export default function DeviceHarmonicSettingsPanel({
             <div className="device-harm-toolbar">
               <button
                 type="button"
-                className="device-settings-save device-harm-load"
+                className="device-harm-load"
                 disabled={locked}
                 aria-busy={pending?.kind === "load"}
+                title="HMI에 저장된 모든 모듈의 고조파 설정을 읽어 옵니다 (장비 값은 바뀌지 않음)"
                 onClick={requestLoad}
               >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" />
+                  <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" />
+                  <path d="M21 3v5h-5" />
+                  <path d="M3 21v-5h5" />
+                </svg>
                 {loadLabel}
               </button>
               <span className="device-harm-loaded-at">
@@ -594,7 +634,7 @@ export default function DeviceHarmonicSettingsPanel({
                     <time dateTime={load.harmonicUpdatedAt}>{formatKst(load.harmonicUpdatedAt)}</time>
                   </>
                 ) : (
-                  "아직 불러온 값이 없습니다. 「불러오기」를 누르세요."
+                  "아직 불러온 값이 없습니다. 「설정값 불러오기」를 누르세요."
                 )}
               </span>
             </div>
@@ -606,23 +646,28 @@ export default function DeviceHarmonicSettingsPanel({
                   <div className="device-harm-actions">
                     <button
                       type="button"
-                      className="device-settings-save"
+                      className="device-settings-save device-harm-apply"
                       disabled={locked || !dirty}
                       aria-busy={pending?.kind === "apply"}
+                      title="노란 테두리로 바뀐 값만 선택한 모듈에 보냅니다"
                       onClick={apply}
                     >
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
                       {applyLabel}
                     </button>
                     <button
                       type="button"
                       className="device-harm-secondary"
                       disabled={locked || !dirty}
+                      title="표에서 고친 값을 버리고 마지막으로 불러온 값으로 되돌립니다 (HMI에는 보내지 않음)"
                       onClick={() => {
                         setEdits({});
                         setStatus(null);
                       }}
                     >
-                      되돌리기
+                      입력 취소
                     </button>
                     {errorCount > 0 ? (
                       <span className="device-harm-error-count" role="alert">
@@ -634,9 +679,10 @@ export default function DeviceHarmonicSettingsPanel({
                       className="device-harm-secondary device-harm-reset"
                       disabled={locked}
                       aria-busy={pending?.kind === "reset"}
+                      title="선택한 모듈을 제조사가 정해 둔 고정 초기값으로 바꿉니다"
                       onClick={requestReset}
                     >
-                      {pending?.kind === "reset" ? "HMI 응답 대기 중…" : "기본값 복원"}
+                      {pending?.kind === "reset" ? "HMI 응답 대기 중…" : "제조사 초기값 복원"}
                     </button>
                   </div>
 
@@ -657,14 +703,17 @@ export default function DeviceHarmonicSettingsPanel({
                         {SLOT_INDEXES.map((slot) => {
                           const on = onCell(slot);
                           const onChanged = on !== row.on[slot];
+                          const onError = onNeedsOrder(slot);
                           return (
                             <tr key={slot} className={on ? undefined : "device-harm-row--off"}>
                               <th scope="row">{slot + 1}</th>
                               <td>
                                 <button
                                   type="button"
-                                  className={`device-harm-onoff${on ? " on" : ""}${onChanged ? " changed" : ""}`}
+                                  className={`device-harm-onoff${on ? " on" : ""}${onChanged ? " changed" : ""}${onError ? " invalid" : ""}`}
                                   aria-pressed={on}
+                                  aria-invalid={onError ? true : undefined}
+                                  title={onError ? "차수가 없는 슬롯은 켤 수 없습니다. 차수를 먼저 설정하세요" : undefined}
                                   aria-label={`슬롯 ${slot + 1} 사용`}
                                   disabled={locked}
                                   onClick={() => toggleOn(slot)}
@@ -702,7 +751,7 @@ export default function DeviceHarmonicSettingsPanel({
               ) : (
                 <p className="device-settings-empty">
                   M{selectedMod + 1} 모듈의 고조파 설정 값이 없습니다. 모듈이 오프라인이었을 수
-                  있습니다. 「불러오기」로 다시 받으세요.
+                  있습니다. 「설정값 불러오기」로 다시 받으세요.
                 </p>
               )
             ) : null}
@@ -713,15 +762,19 @@ export default function DeviceHarmonicSettingsPanel({
                 바꿀 수 있습니다.
               </li>
               <li>
-                칸을 고치면 노란 테두리로 표시되고, 「적용」을 누르면 선택한 모듈에 <strong>바뀐 값만</strong> 보냅니다.
-                HMI가 적용한 뒤 다시 읽은 값으로 표가 바뀝니다.
+                칸을 고치면 노란 테두리로 표시되고, 「변경사항 적용」을 누르면 선택한 모듈에 <strong>바뀐 값만</strong>{" "}
+                보냅니다. HMI가 적용한 뒤 다시 읽은 값으로 표가 바뀝니다. 「입력 취소」는 고친 칸을 버리고 마지막으로
+                불러온 값으로 되돌립니다(HMI에는 보내지 않음).
               </li>
               <li>
-                크기는 그 슬롯에 차수가 있어야 바꿀 수 있습니다(HMI 화면과 같음). 크기는 소수 넷째 자리, 위상은 소수 둘째
-                자리까지 보냅니다.
+                차수가 없는 슬롯은 크기를 바꾸거나 새로 켤 수 없습니다. 크기·위상은 소수 둘째 자리까지 입력합니다(HMI가
+                다시 읽어 보내는 자릿수와 같음).
               </li>
               <li>
-                「불러오기」를 누르면 HMI가 모든 모듈의 값을 읽어 올립니다. 설정 탭의 「갱신」으로는 고조파 값이
+                「제조사 초기값 복원」은 선택한 모듈을 제조사가 정해 둔 고정 초기값으로 바꿉니다(HMI 화면의 Set Default).
+              </li>
+              <li>
+                「설정값 불러오기」를 누르면 HMI가 모든 모듈의 값을 읽어 올립니다. 설정 탭의 「갱신」으로는 고조파 값이
                 갱신되지 않습니다.
               </li>
             </ul>
