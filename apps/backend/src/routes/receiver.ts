@@ -5,6 +5,7 @@ import {
   ensureInstallationForIccid,
   getInstallationIdByIccid,
   resolveInstallationIdForReceiver,
+  type ReceiverIdentityResolution,
 } from "../services/deviceService.js";
 import { z } from "zod";
 import { requireAdmin } from "../middleware/authenticate.js";
@@ -277,7 +278,8 @@ const receiverRequireIccidOnly = () =>
   process.env.RECEIVER_REQUIRE_ICCID === "1" ||
   process.env.RECEIVER_REQUIRE_ICCID === "true";
 
-/** false 이면 POST /receiver/faults* 에서 미등록 ICCID → 404 (기본: 자동 Installation·Device 생성) */
+/** false 이면 미등록 ICCID 를 자동 생성하지 않는다 — POST /receiver/faults* 는 404,
+ *  텔레메트리·고조파는 저장 안 함 (기본: Unknown 현장에 lte-{ICCID} 자동 생성) */
 const receiverFaultsAutoProvision = () => {
   const v = process.env.RECEIVER_FAULTS_AUTO_PROVISION;
   if (v === "0" || v === "false") return false;
@@ -293,6 +295,27 @@ const resolveIccidToInstallationId = async (iccid: string) => {
     return { ok: false as const, error: "UNKNOWN_ICCID" as const };
   }
   return { ok: true as const, installationId: id, created: false };
+};
+
+/**
+ * 텔레메트리·고조파용 식별. 등록된 ICCID(또는 예전 device_id)로 못 찾으면
+ * 설정값·고장 수신과 같이 Unknown 현장에 lte-{ICCID} 를 만들어 거기에 저장한다.
+ * (예전에는 측정 데이터만 버려져, 출고검사 등록 전 Unknown 장비에 값이 비어 있었다.)
+ * 검사원이 ICCID 를 등록하면 이 설치지점이 데이터째 검사 현장으로 옮겨진다 (routes/inspection.ts).
+ */
+const resolveReceiverIdentity = async (input: {
+  iccid?: string | null;
+  device_id?: string | null;
+  installationId?: string | null;
+}): Promise<ReceiverIdentityResolution> => {
+  const identity = await resolveInstallationIdForReceiver(input);
+  if (identity.installationId || !input.iccid || !receiverFaultsAutoProvision()) {
+    return identity;
+  }
+  const created = await ensureInstallationForIccid(input.iccid);
+  return created.ok
+    ? { installationId: created.installationId, resolvedVia: "iccid" }
+    : identity;
 };
 
 export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
@@ -544,7 +567,7 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
     }
 
     server.log.info({ body }, "Received LTE payload");
-    const identity = await resolveInstallationIdForReceiver({
+    const identity = await resolveReceiverIdentity({
       iccid: body.iccid,
       device_id: body.device_id,
       installationId: body.installationId,
@@ -1136,7 +1159,7 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
       return reply.status(400).send({ message: "Invalid harmonics body", errors: parsed.error.flatten() });
     }
     const body = parsed.data;
-    const identity = await resolveInstallationIdForReceiver({ iccid: body.iccid });
+    const identity = await resolveReceiverIdentity({ iccid: body.iccid });
     if (!identity.installationId || (receiverRequireIccidOnly() && identity.resolvedVia !== "iccid")) {
       return reply.status(422).send({ ok: false, message: "unknown iccid" });
     }

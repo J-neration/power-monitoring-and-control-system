@@ -121,6 +121,24 @@ describe("INSPECTOR (출고검사) account", () => {
     assert.ok(site.installations[0].device.lastSeenAt);
   });
 
+  it("keeps telemetry received in Unknown before registration", async () => {
+    const { inspectorToken } = await seedInspection(t.app);
+
+    // 등록 전 측정 데이터 → Unknown 의 lte-{ICCID} 에 저장
+    const early = await hmi(t.app).post("/receiver", telemetryPayload({ iccid: INSPECTION.iccid }));
+    assert.equal(early.statusCode, 200, early.body);
+    const autoId = `lte-${INSPECTION.iccid}`;
+    assert.equal(await prisma.telemetryRecord.count({ where: { installationId: autoId } }), 1);
+
+    const res = await register(inspectorToken, { iccid: INSPECTION.iccid });
+    assert.equal(res.statusCode, 201, res.body);
+    const id = res.json().installation.id as string;
+
+    // 검사 현장으로 옮겨진 장비에 그 기록이 그대로 있다
+    assert.equal(await prisma.telemetryRecord.count({ where: { installationId: id } }), 1);
+    assert.ok((await prisma.device.findUniqueOrThrow({ where: { installationId: id } })).lastSeenAt);
+  });
+
   it("refuses a duplicate in its own list", async () => {
     const { inspectorToken } = await seedInspection(t.app);
     assert.equal((await register(inspectorToken, { iccid: INSPECTION.iccid })).statusCode, 201);
