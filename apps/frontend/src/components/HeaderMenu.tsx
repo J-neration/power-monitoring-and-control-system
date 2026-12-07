@@ -10,6 +10,7 @@ const ADMIN_LINKS = [
   { href: "/admin/sites", label: "현장 관리" },
   { href: "/admin/registry", label: "마스터 데이터" },
   { href: "/admin/users", label: "유저 관리" },
+  { href: "/inspection", label: "출고검사 ICCID 등록" },
   { href: "/admin/manual", label: "관리자 매뉴얼" },
 ];
 

@@ -8,9 +8,10 @@ import { prisma } from "../lib/prisma.js";
 import type { UserContext } from "../modules/auth/auth.types.js";
 
 /**
- * 출고검사 계정 전용 API.
+ * 출고검사 API (출고검사 계정 + 관리자).
  *
- * 검사 계정은 토큰의 siteId(검사 현장) 하나에만 묶여 있다. 그 현장 안에서
+ * 검사 계정은 토큰의 siteId(검사 현장) 하나에만 묶여 있고, 관리자는 출고검사 현장을 대상으로 한다.
+ * 그 현장 안에서
  * 장비마다 설치지점을 만들고 USIM ICCID 를 등록해 HMI 통신을 확인한다.
  * 목록·상세 조회는 기존 GET /sites/:siteId, /devices/:id 를 그대로 쓴다(범위·ICCID 노출은 서비스 계층 규칙).
  *
@@ -43,13 +44,26 @@ const setIccidSchema = z.object({
 const firstZodMessage = (error: z.ZodError) =>
   error.issues[0]?.message ?? "입력값이 올바르지 않습니다.";
 
-/** requireInspector 를 통과한 요청에서만 부른다. */
-const inspectorSiteId = (user: UserContext) => {
-  if (user.role !== "INSPECTOR") throw new Error("inspection route without INSPECTOR guard");
-  return user.siteId;
+/**
+ * requireInspector 를 통과한 요청에서만 부른다.
+ * 검사 계정 → 토큰의 현장, 관리자 → 출고검사 현장 (없으면 null).
+ */
+const inspectorSiteId = async (user: UserContext): Promise<string | null> => {
+  if (user.role === "INSPECTOR") return user.siteId;
+  if (user.role === "ADMIN") return siteService.findInspectionSiteId();
+  throw new Error("inspection route without INSPECTOR/ADMIN guard");
 };
 
+const NO_INSPECTION_SITE = { message: "출고검사 현장이 없습니다. 출고검사 계정을 먼저 만드세요." };
+
 export const inspectionRoutes: FastifyPluginAsync = async (server) => {
+  /* ── GET /inspection/site ── 출고검사 화면이 다룰 현장 id (관리자용) */
+  server.get("/site", { preHandler: requireInspector }, async (request, reply) => {
+    const siteId = await inspectorSiteId(request.user);
+    if (!siteId) return reply.status(404).send(NO_INSPECTION_SITE);
+    return { siteId };
+  });
+
   /* ── POST /inspection/installations ── 검사 장비 추가 + ICCID 등록 */
   server.post("/installations", { preHandler: requireInspector }, async (request, reply) => {
     const parsed = createSchema.safeParse(request.body);
@@ -57,7 +71,8 @@ export const inspectionRoutes: FastifyPluginAsync = async (server) => {
       return reply.status(400).send({ message: firstZodMessage(parsed.error) });
     }
     const { iccid, label, moduleName } = parsed.data;
-    const siteId = inspectorSiteId(request.user);
+    const siteId = await inspectorSiteId(request.user);
+    if (!siteId) return reply.status(404).send(NO_INSPECTION_SITE);
 
     const conflicts = await prisma.installation.findMany({
       where: iccidConflictWhere(iccid),
@@ -129,7 +144,8 @@ export const inspectionRoutes: FastifyPluginAsync = async (server) => {
   /* ── PATCH /inspection/installations/:id/iccid ── ICCID 변경·해제 */
   server.patch("/installations/:id/iccid", { preHandler: requireInspector }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    if (!(await siteService.installationBelongsTo(id, inspectorSiteId(request.user)))) {
+    const siteId = await inspectorSiteId(request.user);
+    if (!siteId || !(await siteService.installationBelongsTo(id, siteId))) {
       return reply.status(404).send({ message: "설치지점을 찾을 수 없습니다." });
     }
     const parsed = setIccidSchema.safeParse(request.body);
@@ -149,7 +165,8 @@ export const inspectionRoutes: FastifyPluginAsync = async (server) => {
   /* ── DELETE /inspection/installations/:id ── 검사 장비 삭제 (수신 이력도 함께 삭제) */
   server.delete("/installations/:id", { preHandler: requireInspector }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    if (!(await siteService.installationBelongsTo(id, inspectorSiteId(request.user)))) {
+    const siteId = await inspectorSiteId(request.user);
+    if (!siteId || !(await siteService.installationBelongsTo(id, siteId))) {
       return reply.status(404).send({ message: "설치지점을 찾을 수 없습니다." });
     }
     await siteService.deleteInstallation(id);

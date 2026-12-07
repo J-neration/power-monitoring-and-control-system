@@ -138,6 +138,28 @@ export function dedupeSamples(rows: RawSample[]): RawSample[] {
   );
 }
 
+/** 역률 크기의 물리적 상한(%). */
+export const PF_MAX_PERCENT = 100;
+
+/**
+ * |PF| 가 100%를 넘으면 100으로 맞춘다. 진상/지상 부호는 그대로 둔다(-105 → -100).
+ * DB 원본은 바꾸지 않고, 이력으로 내보낼 때만 적용한다.
+ */
+export function clampPowerFactor(value: number): number {
+  if (Math.abs(value) <= PF_MAX_PERCENT) return value;
+  return Math.sign(value) * PF_MAX_PERCENT;
+}
+
+function isPowerFactorMetric(key: ScalarMetric): boolean {
+  return PF_SIDE[key] != null;
+}
+
+/** 역률 항목이면 상한을 적용하고, 아니면 그대로 둔다. */
+function exportValue(key: ScalarMetric, value: number | null): number | null {
+  if (value == null || !isPowerFactorMetric(key)) return value;
+  return clampPowerFactor(value);
+}
+
 function powerWeight(sample: RawSample, side: "uncomp" | "comp"): number | undefined {
   const p = finite(side === "uncomp" ? sample.values.uncompP : sample.values.compP);
   if (p != null && Math.abs(p) > 0) return Math.abs(p);
@@ -278,7 +300,7 @@ export function aggregateSamples(
     const weights: Array<number | undefined> = [];
     const side = PF_SIDE[key];
     for (const sample of samples) {
-      const value = finite(sample.values[key]);
+      const value = exportValue(key, finite(sample.values[key]));
       if (value == null) continue;
       values.push(value);
       if (side) weights.push(powerWeight(sample, side));
@@ -401,9 +423,10 @@ function pointFromPayload(
   const metricMin: Record<string, number | Array<number | null> | null> = {};
   const metricMax: Record<string, number | Array<number | null> | null> = {};
   for (const key of SCALAR_METRICS) {
-    point[key] = pickStat(payload.metrics[key], aggregation);
-    const min = pickStat(payload.metrics[key], "min");
-    const max = pickStat(payload.metrics[key], "max");
+    // 상한 도입 전에 저장된 요약에도 105 같은 값이 남아 있어 읽을 때 한 번 더 맞춘다.
+    point[key] = exportValue(key, pickStat(payload.metrics[key], aggregation));
+    const min = exportValue(key, pickStat(payload.metrics[key], "min"));
+    const max = exportValue(key, pickStat(payload.metrics[key], "max"));
     if (min != null) metricMin[key] = min;
     if (max != null) metricMax[key] = max;
   }
@@ -531,7 +554,7 @@ export function buildHistoryFromSamples(args: {
           coverage: 1,
         };
         for (const key of SCALAR_METRICS) {
-          const value = finite(sample.values[key]);
+          const value = exportValue(key, finite(sample.values[key]));
           if (value != null) point[key] = value;
         }
         for (const key of ARRAY_METRICS) {

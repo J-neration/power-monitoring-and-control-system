@@ -170,6 +170,51 @@ describe("PATCH /admin/installations/:id/iccid", () => {
     assert.equal(nineteen.statusCode, 409);
   });
 
+  it("takes over the Unknown auto-created installation (with its data) when the target is empty", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const api = http(t.app);
+    const iccid = "89820000000000000099";
+
+    // 등록 전에 HMI 가 먼저 통신 → Unknown 에 lte-{ICCID} + 측정 기록
+    assert.equal((await hmi(t.app).post("/receiver", telemetryPayload({ iccid }))).statusCode, 200);
+    const autoId = `lte-${iccid}`;
+    assert.equal((await prisma.installation.findUniqueOrThrow({ where: { id: autoId } })).siteId, "unknown");
+
+    // 관리자가 빈 설치지점을 만들고 같은 ICCID 를 등록
+    await api.post(`/admin/sites/${IDS.gsSite}/installations`, { id: "TEST-GS-02", label: "101동" }, { token: tokens.admin });
+    const res = await api.patch(`/admin/installations/TEST-GS-02/iccid`, { iccid }, { token: tokens.admin });
+    assert.equal(res.statusCode, 200, res.body);
+
+    assert.equal(await prisma.installation.count({ where: { id: autoId } }), 0);
+    const inst = await prisma.installation.findUniqueOrThrow({ where: { id: "TEST-GS-02" } });
+    assert.equal(inst.siteId, IDS.gsSite);
+    assert.equal(inst.label, "101동");
+    assert.equal(inst.iccid, iccid);
+    assert.equal(await prisma.telemetryRecord.count({ where: { installationId: "TEST-GS-02" } }), 1, "early data kept");
+
+    // 이후 수신도 이 설치지점으로
+    await hmi(t.app).post("/receiver", telemetryPayload({ iccid }));
+    assert.equal(await prisma.telemetryRecord.count({ where: { installationId: "TEST-GS-02" } }), 2);
+  });
+
+  it("keeps the target's own history and drops the Unknown copy when the target already has data", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const iccid = "89820000000000000099";
+
+    // 기존 설치지점에 이력이 있다 (예: USIM 교체)
+    await hmi(t.app).post("/receiver", telemetryPayload({ iccid: IDS.gsIccid }));
+    const before = await prisma.telemetryRecord.count({ where: { installationId: IDS.gsInst } });
+    assert.ok(before > 0);
+    // 새 USIM 이 먼저 통신 → Unknown
+    await hmi(t.app).post("/receiver", telemetryPayload({ iccid }));
+
+    const res = await http(t.app).patch(`/admin/installations/${IDS.gsInst}/iccid`, { iccid }, { token: tokens.admin });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal(await prisma.installation.count({ where: { id: `lte-${iccid}` } }), 0);
+    assert.equal((await prisma.installation.findUniqueOrThrow({ where: { id: IDS.gsInst } })).iccid, iccid);
+    assert.equal(await prisma.telemetryRecord.count({ where: { installationId: IDS.gsInst } }), before);
+  });
+
   it("clears the mapping with null", async () => {
     const { tokens } = await seedWorld(t.app);
     const res = await http(t.app).patch(

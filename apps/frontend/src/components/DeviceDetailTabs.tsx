@@ -10,6 +10,7 @@ import DeviceSettingsPanel from "./DeviceSettingsPanel";
 import DeviceFirmwarePanel from "./DeviceFirmwarePanel";
 import DeviceSettingsSyncBar from "./DeviceSettingsSyncBar";
 import DeviceLteSettingsPanel from "./DeviceLteSettingsPanel";
+import DeviceHarmonicSettingsPanel from "./DeviceHarmonicSettingsPanel";
 import DeviceDataRefreshButton from "./DeviceDataRefreshButton";
 import DeviceFaultHistory from "./DeviceFaultHistory";
 import ViewingBanner from "./ViewingBanner";
@@ -29,7 +30,7 @@ import { useWsEvents } from "../hooks/useWsEvents";
 type Tab = "monitor" | "analytics" | "settings" | "firmware" | "faults";
 
 /** 설정 탭 안의 하위 탭 */
-type SettingsSubTab = "module" | "lte";
+type SettingsSubTab = "module" | "harmonic" | "lte";
 
 const TABS: readonly Tab[] = ["monitor", "analytics", "settings", "firmware", "faults"];
 
@@ -330,7 +331,16 @@ export default function DeviceDetailTabs({
               className={`monitor-view-chip${settingsSubTab === "module" ? " active" : ""}`}
               onClick={() => setSettingsSubTab("module")}
             >
-              모듈 설정
+              모듈 기본 설정
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settingsSubTab === "harmonic"}
+              className={`monitor-view-chip${settingsSubTab === "harmonic" ? " active" : ""}`}
+              onClick={() => setSettingsSubTab("harmonic")}
+            >
+              모듈 고조파 설정
             </button>
             <button
               type="button"
@@ -404,6 +414,24 @@ export default function DeviceDetailTabs({
               requestedBy={adminUsername}
             />
             <DeviceSettingsPanel
+              installationId={device.installationId}
+              requestedBy={adminUsername}
+              numOfMods={device.numOfMods}
+              moduleStatus={device.moduleStatus}
+              moduleCapacity={device.moduleCapacity}
+              capUnit={device.model === "paf" ? "A" : "kvar"}
+            />
+          </div>
+          </>
+          )}
+          {settingsSubTab === "harmonic" && (
+          <>
+          <DeviceSettingsSyncBar
+            installationId={device.installationId}
+            requestedBy={adminUsername}
+          />
+          <div className="device-settings-layout">
+            <DeviceHarmonicSettingsPanel
               installationId={device.installationId}
               requestedBy={adminUsername}
               numOfMods={device.numOfMods}

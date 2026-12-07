@@ -64,6 +64,26 @@ const findRegistryByDeviceId = (deviceId: string): RegistryHit | undefined => {
   return undefined;
 };
 
+/** HMI 가 미등록 ICCID 로 접속하면 자동으로 만드는 현장 */
+const UNKNOWN_SITE_ID = "unknown";
+
+/** 이 설치지점이 HMI 로부터 받은 데이터가 하나라도 있는지 (ICCID 등록 시 Unknown 인계 판단용) */
+const installationHasData = async (installationId: string) => {
+  const [device, telemetry, harmonics, faultLogs, faultStates, commands, settings] = await Promise.all([
+    prisma.device.findUnique({ where: { installationId }, select: { lastSeenAt: true } }),
+    prisma.telemetryRecord.count({ where: { installationId }, take: 1 }),
+    prisma.harmonicRecord.count({ where: { installationId }, take: 1 }),
+    prisma.moduleFaultLog.count({ where: { installationId }, take: 1 }),
+    prisma.moduleFaultState.count({ where: { installationId }, take: 1 }),
+    prisma.deviceCommand.count({ where: { installationId }, take: 1 }),
+    prisma.installationDeviceSettings.count({ where: { installationId }, take: 1 }),
+  ]);
+  return (
+    device?.lastSeenAt != null ||
+    telemetry + harmonics + faultLogs + faultStates + commands + settings > 0
+  );
+};
+
 const ensureUnknownSiteAndInstallation = async (deviceId: string) => {
   await prisma.site.upsert({
     where: { id: "unknown" },
@@ -759,12 +779,15 @@ export const deviceService = {
     installationId: string,
     iccid: string | null,
   ): Promise<
-    | { ok: true }
+    | {
+        ok: true;
+        /** Unknown 자동 생성분을 정리한 방법: moved = 그 데이터를 이 설치지점으로 가져옴, discarded = 지움 */
+        unknownTakeover?: "moved" | "discarded";
+      }
     | { ok: false; error: "NOT_FOUND" | "ICCID_IN_USE" }
   > => {
     const inst = await prisma.installation.findUnique({
       where: { id: installationId },
-      select: { id: true },
     });
     if (!inst) return { ok: false, error: "NOT_FOUND" };
 
@@ -780,20 +803,62 @@ export const deviceService = {
       return { ok: true };
     }
 
-    const conflict = await prisma.installation.findFirst({
+    const conflicts = await prisma.installation.findMany({
       where: {
         NOT: { id: installationId },
         ...iccidConflictWhere(norm),
       },
-      select: { id: true },
+      select: { id: true, siteId: true },
     });
-    if (conflict) return { ok: false, error: "ICCID_IN_USE" };
+    // 실제 현장(Unknown 아님)에 등록된 ICCID 는 지금처럼 거절한다.
+    if (conflicts.some((c) => c.siteId !== UNKNOWN_SITE_ID)) {
+      return { ok: false, error: "ICCID_IN_USE" };
+    }
 
-    await prisma.installation.update({
-      where: { id: installationId },
-      data: { iccid: norm },
+    if (conflicts.length === 0) {
+      await prisma.installation.update({
+        where: { id: installationId },
+        data: { iccid: norm },
+      });
+      return { ok: true };
+    }
+
+    /*
+     * 같은 ICCID 가 Unknown 자동 생성분(lte-…)에만 있다 = 등록 전에 HMI 가 먼저 통신한 경우.
+     * - 이 설치지점이 아직 빈 껍데기(받은 데이터 없음)면: Unknown 쪽 설치지점을 이 자리로 옮긴다.
+     *   (이 설치지점을 지우고, Unknown 행의 id·현장·이름 등을 이 설치지점 값으로 바꾼다.
+     *    이력·고장·고조파 등은 FK ON UPDATE CASCADE 로 함께 따라온다.)
+     * - 이 설치지점에 이미 데이터가 있으면: 그 이력을 지키고 Unknown 자동 생성분은 지운다.
+     */
+    const [auto, ...extra] = conflicts;
+    const hasData = await installationHasData(installationId);
+    await prisma.$transaction(async (tx) => {
+      if (hasData) {
+        await tx.installation.deleteMany({ where: { id: { in: conflicts.map((c) => c.id) } } });
+        await tx.installation.update({ where: { id: installationId }, data: { iccid: norm } });
+        return;
+      }
+      if (extra.length > 0) {
+        await tx.installation.deleteMany({ where: { id: { in: extra.map((e) => e.id) } } });
+      }
+      await tx.installation.delete({ where: { id: installationId } });
+      await tx.installation.update({
+        where: { id: auto.id },
+        data: {
+          id: inst.id,
+          siteId: inst.siteId,
+          label: inst.label,
+          moduleName: inst.moduleName,
+          historyVisible: inst.historyVisible,
+          maintenanceSince: inst.maintenanceSince,
+          maintenanceUntil: inst.maintenanceUntil,
+          maintenanceBy: inst.maintenanceBy,
+          maintenanceNote: inst.maintenanceNote,
+          iccid: norm,
+        },
+      });
     });
-    return { ok: true };
+    return { ok: true, unknownTakeover: hasData ? "discarded" : "moved" };
   },
 
   /* =====================================================

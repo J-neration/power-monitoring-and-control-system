@@ -5,6 +5,7 @@ import { fetchDevice, fetchOpsSamples, fetchReadings, fetchFaults } from "../../
 import { getSessionUser } from "../../../../lib/auth-server";
 import DeviceDetailTabs from "../../../../components/DeviceDetailTabs";
 import PageLiveRefresh from "../../../../components/PageLiveRefresh";
+import PageBreadcrumb from "../../../../components/PageBreadcrumb";
 import type { DeviceWithInstallation } from "../../../../types/site";
 type Props = {
   params: { id: string };
@@ -49,6 +50,41 @@ export default async function DeviceDetailPage({ params, searchParams }: Props) 
   const deviceLabel = device.installation?.label ?? "Installation";
 
   return (
+    <>
+    <PageBreadcrumb
+      back={
+        siteId
+          ? { href: `/sites/${encodeURIComponent(siteId)}`, label: site?.name ?? "현장" }
+          : { href: "/", label: "대시보드" }
+      }
+      items={[
+        { label: "대시보드", href: "/" },
+        {
+          label: site?.name ?? "현장",
+          href: siteId ? `/sites/${encodeURIComponent(siteId)}` : undefined,
+        },
+        { label: deviceLabel },
+      ]}
+      actions={
+        <>
+          {isAdmin && (
+            <Link
+              href={`/admin/comm-logs?installationId=${encodeURIComponent(device.installationId)}`}
+              className="device-commlog-link"
+              title="이 설비가 서버와 주고받은 원본 데이터(관리자 전용)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <polyline points="7 9 10 12 7 15" />
+                <line x1="12" y1="15" x2="17" y2="15" />
+              </svg>
+              통신 로그
+            </Link>
+          )}
+          <PageLiveRefresh installationIds={[device.installationId]} />
+        </>
+      }
+    />
     <main
       className={`device-detail-page device-detail-page--${device.status}`}
     >
@@ -57,48 +93,6 @@ export default async function DeviceDetailPage({ params, searchParams }: Props) 
           <strong>이상 상태</strong> — 장비 점검이 필요합니다
         </div>
       )}
-
-      <section className="device-detail-header device-detail-header--compact device-detail-header--crumb scada-panel">
-        <div className="device-detail-header-inner">
-          <nav className="device-breadcrumb page-breadcrumb">
-            <Link href="/" className="breadcrumb-item">
-              대시보드
-            </Link>
-            <span className="breadcrumb-sep">/</span>
-            {siteId ? (
-              <Link
-                href={`/sites/${encodeURIComponent(siteId)}`}
-                className="breadcrumb-item"
-              >
-                {site?.name ?? "현장"}
-              </Link>
-            ) : (
-              <span className="breadcrumb-item breadcrumb-current">현장</span>
-            )}
-            <span className="breadcrumb-sep">/</span>
-            <span className="breadcrumb-item breadcrumb-current">
-              {deviceLabel}
-            </span>
-          </nav>
-          <div className="device-header-actions">
-            {isAdmin && (
-              <Link
-                href={`/admin/comm-logs?installationId=${encodeURIComponent(device.installationId)}`}
-                className="device-commlog-link"
-                title="이 설비가 서버와 주고받은 원본 데이터(관리자 전용)"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="16" rx="2" />
-                  <polyline points="7 9 10 12 7 15" />
-                  <line x1="12" y1="15" x2="17" y2="15" />
-                </svg>
-                통신 로그
-              </Link>
-            )}
-            <PageLiveRefresh installationIds={[device.installationId]} />
-          </div>
-        </div>
-      </section>
 
       <DeviceDetailTabs
         device={device}
@@ -113,5 +107,6 @@ export default async function DeviceDetailPage({ params, searchParams }: Props) 
         initialTab={initialTab}
       />
     </main>
+    </>
   );
 }

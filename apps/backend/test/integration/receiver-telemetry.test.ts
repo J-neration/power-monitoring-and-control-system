@@ -8,6 +8,36 @@ const t = useTestApp();
 
 afterEach(() => {
   delete process.env.RECEIVER_REQUIRE_ICCID;
+  delete process.env.RECEIVER_FAULTS_AUTO_PROVISION;
+});
+
+describe("POST /receiver — unregistered ICCID", () => {
+  const iccid = "89820000000000000099";
+
+  it("auto-creates lte-{ICCID} in the 'unknown' site and stores the telemetry", async () => {
+    await seedWorld(t.app);
+    const res = await hmi(t.app).post("/receiver", telemetryPayload({ iccid }));
+    assert.equal(res.statusCode, 200, res.body);
+
+    const id = `lte-${iccid}`;
+    const inst = await prisma.installation.findUniqueOrThrow({ where: { id } });
+    assert.equal(inst.siteId, "unknown");
+    assert.equal(inst.iccid, iccid);
+    assert.ok((await prisma.device.findUniqueOrThrow({ where: { installationId: id } })).lastSeenAt);
+    assert.equal(await prisma.telemetryRecord.count({ where: { installationId: id } }), 1);
+
+    // 두 번째 수신도 같은 설치지점에 쌓인다 (새로 만들지 않음)
+    await hmi(t.app).post("/receiver", telemetryPayload({ iccid }));
+    assert.equal(await prisma.installation.count({ where: { iccid } }), 1);
+    assert.equal(await prisma.telemetryRecord.count({ where: { installationId: id } }), 2);
+  });
+
+  it("stores nothing when auto-provisioning is off", async () => {
+    await seedWorld(t.app);
+    process.env.RECEIVER_FAULTS_AUTO_PROVISION = "0";
+    await hmi(t.app).post("/receiver", telemetryPayload({ iccid }));
+    assert.equal(await prisma.installation.count({ where: { iccid } }), 0);
+  });
 });
 
 describe("POST /receiver — authentication", () => {

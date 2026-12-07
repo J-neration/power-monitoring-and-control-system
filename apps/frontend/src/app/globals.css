@@ -14267,7 +14267,7 @@ body.pmcs-control-room .global-header:hover {
   cursor: not-allowed;
 }
 
-/* Settings tab sub-tabs (모듈 설정 / LTE 통신 설정) — reuses .monitor-view-chips */
+/* Settings tab sub-tabs (모듈 기본 설정 / 모듈 고조파 설정 / LTE 통신 설정) — reuses .monitor-view-chips */
 .device-settings-subtabs {
   align-self: flex-start;
   flex: 0 0 auto;
@@ -14337,6 +14337,237 @@ body.pmcs-control-room .global-header:hover {
   font-size: 12px;
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.55);
+}
+
+/* 모듈 고조파 설정 card (DeviceHarmonicSettingsPanel)
+ * 패널이 혼자인 layout 에서는 :first-child 규칙(flex 0 0 auto)에 걸려 줄어들지 않아,
+ * 내용이 길면 탭 본문(overflow hidden)에 아래가 잘린다. 줄어들고 패널 안에서 스크롤되게 한다. */
+.device-settings-layout > .device-settings-section.device-settings-section--fill {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.device-harm-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 760px;
+}
+
+.device-harm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.device-harm-loaded-at {
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(226, 232, 240, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+.device-harm-table-wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--pmcs-radius);
+}
+
+.device-harm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.device-harm-table th,
+.device-harm-table td {
+  padding: 6px 10px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.device-harm-table thead th {
+  position: sticky;
+  top: 0;
+  background: rgba(15, 23, 42, 0.96);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(226, 232, 240, 0.72);
+}
+
+.device-harm-table tbody th {
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.6);
+}
+
+.device-harm-table th:nth-child(1),
+.device-harm-table td:nth-child(2),
+.device-harm-table th:nth-child(2) {
+  text-align: center;
+}
+
+.device-harm-table tbody tr:last-child th,
+.device-harm-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.device-harm-table td {
+  color: #f0fdfa;
+}
+
+.device-harm-row--off td {
+  color: rgba(226, 232, 240, 0.45);
+}
+
+.device-harm-onoff {
+  display: inline-block;
+  min-width: 38px;
+  padding: 2px 6px;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.device-harm-onoff.on {
+  border-color: rgba(34, 197, 94, 0.45);
+  background: rgba(34, 197, 94, 0.15);
+  color: #86efac;
+}
+
+button.device-harm-onoff {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+button.device-harm-onoff:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* 고친 칸: 노란 테두리 · 잘못된 칸: 빨간 테두리 */
+.device-harm-onoff.changed,
+.device-harm-input.changed {
+  border-color: rgba(250, 204, 21, 0.85);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35);
+}
+
+.device-harm-input {
+  width: 84px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.device-harm-input:focus {
+  outline: none;
+  border-color: rgba(45, 212, 191, 0.7);
+}
+
+.device-harm-input.invalid,
+.device-harm-onoff.invalid {
+  border-color: rgba(248, 113, 113, 0.9);
+  box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.4);
+  background: rgba(248, 113, 113, 0.08);
+}
+
+/* 설정값 불러오기: 읽기만 하는 동작 → 하늘색 테두리 버튼 (적용 = 청록 채움과 구분) */
+.device-harm-load {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  white-space: nowrap;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  background: transparent;
+  color: #7dd3fc;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.device-harm-load:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.device-harm-load:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 변경사항 적용: 장비 값을 바꾸는 주 동작 → 청록 채움 */
+.device-harm-apply {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(45, 212, 191, 0.38);
+  border-color: rgba(45, 212, 191, 0.85);
+}
+
+.device-harm-apply:hover:not(:disabled) {
+  background: rgba(45, 212, 191, 0.5);
+}
+
+.device-harm-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.device-harm-table td:has(.device-harm-input) {
+  padding: 3px 6px;
+}
+
+.device-harm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.device-harm-secondary {
+  height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(240, 253, 250, 0.88);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.device-harm-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.device-harm-reset {
+  margin-left: auto;
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.device-harm-error-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fca5a5;
 }
 
 .device-settings-switch {
@@ -15767,4 +15998,171 @@ body.pmcs-control-room .global-header:hover {
   color: var(--pmcs-accent-bright);
   border-color: var(--pmcs-accent-border);
   background: var(--pmcs-accent-dim);
+}
+
+/* ── Page breadcrumb + 뒤로가기 (PageBreadcrumb) ─────────────────── */
+/*
+ * 상단 띠는 페이지 <main> 밖(바로 위)에 있고, 위치·높이를 모든 페이지에서 똑같이 둔다.
+ * → 장비 → 현장 → 대시보드로 ← 를 연달아 눌러도 버튼이 같은 자리.
+ * 가로 위치는 장비 화면(.device-detail-page)의 여백 규칙과 같게 맞춘다 (아래 미디어 쿼리 포함).
+ */
+.pmcs-crumb-strip {
+  flex-shrink: 0;
+  margin-inline: clamp(16px, 2vw, 28px);
+  padding: 8px 16px 0;
+}
+
+.pmcs-crumb-strip-inner {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  /* 오른쪽 버튼(LIVE 32px)이 있든 없든 높이를 같게 → ← 버튼 세로 위치 고정 */
+  min-height: 42px;
+  padding: 4px 10px;
+  background: var(--pmcs-hmi-inset);
+  border: 1px solid var(--pmcs-panel-border);
+  border-radius: var(--pmcs-radius);
+}
+
+.pmcs-crumb-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+/*
+ * 현장 화면 본문 좌우를 띠와 같게 맞춘다 (= 장비 화면과 같은 폭).
+ * 띠가 위 여백을 대신하므로 위쪽 여백은 줄인다.
+ * 아래 미디어 쿼리에서 띠와 함께 바뀐다.
+ */
+.pmcs-crumb-strip + .site-page {
+  margin-inline: clamp(16px, 2vw, 28px);
+  padding: 12px 16px 24px;
+  max-width: none;
+  width: auto;
+}
+
+@media (min-width: 1025px) {
+  /* 띠를 뺀 나머지 높이를 채운다 (예전: 100dvh - 헤더 44px 고정) */
+  .device-detail-page {
+    flex: 1 1 0;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 1024px) {
+  .pmcs-crumb-strip,
+  .pmcs-crumb-strip + .site-page {
+    margin-inline: 12px;
+  }
+}
+
+@media (max-width: 900px) {
+  .pmcs-crumb-strip,
+  .pmcs-crumb-strip + .site-page {
+    margin-inline: 0;
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pmcs-crumb-strip,
+  .pmcs-crumb-strip + .site-page {
+    padding-inline: 10px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .pmcs-crumb-strip,
+  .pmcs-crumb-strip + .site-page {
+    margin-inline: 24px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .pmcs-crumb-strip,
+  .pmcs-crumb-strip + .site-page {
+    margin-inline: 28px;
+  }
+}
+
+.pmcs-crumbbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 28px;
+}
+
+.pmcs-back-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--pmcs-panel-border);
+  border-radius: 6px;
+  color: var(--pmcs-text);
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.pmcs-back-btn:hover,
+.pmcs-back-btn:focus-visible {
+  background: var(--pmcs-accent-dim);
+  border-color: var(--pmcs-accent-border);
+}
+
+.pmcs-crumbs {
+  min-width: 0;
+}
+
+.pmcs-crumbs ol {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.pmcs-crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.pmcs-crumb {
+  text-decoration: none;
+}
+
+.pmcs-crumb--link {
+  color: var(--pmcs-accent-bright);
+}
+
+.pmcs-crumb--link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 현재 페이지: 흰색 (링크=청록, 구분 기호=회색과 구분) */
+.pmcs-crumb--current {
+  color: var(--pmcs-text);
+}
+
+.pmcs-crumb-sep {
+  color: var(--pmcs-text-muted);
+  user-select: none;
 }

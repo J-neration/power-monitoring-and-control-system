@@ -119,7 +119,7 @@ describe("mirrored source files", () => {
   const frontendLib = path.resolve(__dirname);
   const backendLib = path.resolve(__dirname, "../../../backend/src/lib");
 
-  for (const file of ["watchAnomalies.ts", "watchFacts.ts"]) {
+  for (const file of ["watchAnomalies.ts", "watchFacts.ts", "harmonicSettingFields.ts"]) {
     it(`${file} is the same on both sides`, () => {
       const fe = normalize(readFileSync(path.join(frontendLib, file), "utf8"));
       const be = normalize(readFileSync(path.join(backendLib, file), "utf8"));
