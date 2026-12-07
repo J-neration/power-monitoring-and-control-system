@@ -212,6 +212,19 @@ export const siteService = {
     (await prisma.user.count({ where: { siteId, role: "INSPECTOR" } })) > 0,
 
   /**
+   * 출고검사 현장 id (관리자가 출고검사 화면을 쓸 때 대상). 운영상 검사 계정은 하나뿐이다.
+   * 혹시 여러 개면 가장 먼저 만든 검사 계정의 현장. 없으면 null.
+   */
+  findInspectionSiteId: async () =>
+    (
+      await prisma.user.findFirst({
+        where: { role: "INSPECTOR", siteId: { not: null } },
+        orderBy: { createdAt: "asc" },
+        select: { siteId: true },
+      })
+    )?.siteId ?? null,
+
+  /**
    * 현장의 설치지점 전부 삭제 (Device·이력·알람 cascade). 출고검사 현장 정리용 — 호출 전에 isInspectionSite 확인.
    * @returns 지운 개수
    */
