@@ -87,11 +87,12 @@ export default function SitePageView({ site }: { site: Site }) {
   }, [site.installations, statusFilter]);
 
   return (
+    <>
+    <PageBreadcrumb
+      back={{ href: "/", label: "대시보드" }}
+      items={[{ label: "대시보드", href: "/" }, { label: site.name }]}
+    />
     <main className={`site-page site-page--${siteStatus}`}>
-      <PageBreadcrumb
-        back={{ href: "/", label: "대시보드" }}
-        items={[{ label: "대시보드", href: "/" }, { label: site.name }]}
-      />
 
       <header className="site-header scada-panel">
         <div className="site-header-left">
@@ -255,5 +256,6 @@ export default function SitePageView({ site }: { site: Site }) {
         )}
       </section>
     </main>
+    </>
   );
 }
