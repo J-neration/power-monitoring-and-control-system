@@ -69,8 +69,9 @@ export const requireAlarmAcker = async (
 };
 
 /**
- * 출고검사 전용 API (/inspection/*). 관리자는 기존 /admin API 를 쓴다.
- * 범위는 토큰의 siteId(검사 현장) 하나로 고정된다.
+ * 출고검사 API (/inspection/*). 출고검사 계정과 관리자만.
+ * 검사 계정은 토큰의 siteId(검사 현장) 하나로 범위가 고정되고,
+ * 관리자는 출고검사 현장(검사 계정이 묶인 현장)을 대상으로 같은 기능을 쓴다.
  */
 export const requireInspector = async (
   request: FastifyRequest,
@@ -78,7 +79,7 @@ export const requireInspector = async (
 ) => {
   await authenticate(request, reply);
   if (reply.sent) return;
-  if (request.user.role !== "INSPECTOR") {
+  if (request.user.role !== "INSPECTOR" && request.user.role !== "ADMIN") {
     return reply.status(403).send({ message: "출고검사 권한이 필요합니다." });
   }
 };
