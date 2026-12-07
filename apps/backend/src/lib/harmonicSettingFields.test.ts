@@ -52,9 +52,9 @@ test("sanitizeHarmonicFields: refuses out-of-range, non-integer and unknown keys
   }
 });
 
-test("sanitizeHarmonicFields: rounds amp to 4 and deg to 2 decimals", () => {
+test("sanitizeHarmonicFields: rounds amp and deg to 2 decimals (what the HMI reports back)", () => {
   const res = sanitizeHarmonicFields({ amp1: 0.123456789012, deg1: -12.345678, deg2: -0.0001 });
-  assert.deepEqual(res, { ok: true, fields: { amp1: 0.1235, deg1: -12.35, deg2: 0 } });
+  assert.deepEqual(res, { ok: true, fields: { amp1: 0.12, deg1: -12.35, deg2: 0 } });
 });
 
 test("sanitizeHarmonicFields: reset only alone and only as 1", () => {

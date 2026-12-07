@@ -14477,10 +14477,51 @@ button.device-harm-onoff:disabled {
   border-color: rgba(45, 212, 191, 0.7);
 }
 
-.device-harm-input.invalid {
+.device-harm-input.invalid,
+.device-harm-onoff.invalid {
   border-color: rgba(248, 113, 113, 0.9);
   box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.4);
   background: rgba(248, 113, 113, 0.08);
+}
+
+/* 설정값 불러오기: 읽기만 하는 동작 → 하늘색 테두리 버튼 (적용 = 청록 채움과 구분) */
+.device-harm-load {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  white-space: nowrap;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  background: transparent;
+  color: #7dd3fc;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.device-harm-load:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.device-harm-load:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 변경사항 적용: 장비 값을 바꾸는 주 동작 → 청록 채움 */
+.device-harm-apply {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(45, 212, 191, 0.38);
+  border-color: rgba(45, 212, 191, 0.85);
+}
+
+.device-harm-apply:hover:not(:disabled) {
+  background: rgba(45, 212, 191, 0.5);
 }
 
 .device-harm-input:disabled {
