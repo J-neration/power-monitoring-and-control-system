@@ -52,6 +52,9 @@ type ChartSeries = {
   stackId?: string;
 };
 
+/** 역률 Y축: 최솟값은 데이터에 맞추고 최댓값은 물리적 상한 100%로 고정한다. */
+const PF_Y_DOMAIN: [number | string, number | string] = ["auto", 100];
+
 const PERIODS: { key: Period; label: string }[] = [
   { key: "day", label: "일간" },
   { key: "week", label: "주간" },
@@ -648,6 +651,7 @@ export default function DeviceHistoryCharts({
                 ]}
                 series={beforeAfter("tpfBefore", "tpfAfter", CHART_COLORS.gridMuted, CHART_COLORS.accent, "tpfB", "tpfA")}
                 yUnit="%"
+                yDomain={PF_Y_DOMAIN}
                 faults={faults}
               />
             </ChartCard>
@@ -660,6 +664,7 @@ export default function DeviceHistoryCharts({
                 ]}
                 series={beforeAfter("dpfBefore", "dpfAfter", CHART_COLORS.gridMuted, CHART_COLORS.purple, "dpfB", "dpfA")}
                 yUnit="%"
+                yDomain={PF_Y_DOMAIN}
                 faults={faults}
               />
             </ChartCard>
