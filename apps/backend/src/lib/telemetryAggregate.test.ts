@@ -6,6 +6,7 @@ import { retentionConfigFrom } from "./retentionConfig.js";
 import {
   aggregateSamples,
   buildHistoryFromSamples,
+  buildHistoryFromSummaries,
   dedupeSamples,
   estimateEnergy,
   hourEligibleForPurge,
@@ -124,6 +125,24 @@ describe("dedupe and stats", () => {
     assert.equal(plain?.metrics.tpf2?.avg, 80);
   });
 
+  it("caps power factor magnitude at 100 and keeps its sign", () => {
+    const summary = aggregateSamples(
+      [
+        sample("2026-10-01T01:00:00Z", { tpf2: 105, compP: 10 }),
+        sample("2026-10-01T01:10:00Z", { tpf2: -103, compP: 10 }),
+        sample("2026-10-01T01:20:00Z", { tpf2: 98, compP: 20 }),
+        sample("2026-10-01T01:30:00Z", { compS: 120 }),
+      ],
+      6,
+      10 * 60 * 1000,
+    );
+    assert.equal(summary?.metrics.tpf2?.max, 100);
+    assert.equal(summary?.metrics.tpf2?.min, -100);
+    assert.equal(summary?.metrics.tpf2?.avg, (100 * 10 + 100 * 10 + 98 * 20) / 40);
+    // 역률이 아닌 항목은 100을 넘어도 그대로
+    assert.equal(summary?.metrics.compS?.max, 120);
+  });
+
   it("returns no summary when the bucket is empty", () => {
     assert.equal(aggregateSamples([], 6, 600_000), null);
   });
@@ -199,6 +218,49 @@ describe("hourly to daily", () => {
 });
 
 describe("history series", () => {
+  it("caps raw power factor at 100 and caps old stored summaries on read", () => {
+    const raw = buildHistoryFromSamples({
+      installationId: "dev-1",
+      resolution: "raw",
+      aggregation: "avg",
+      from: at("2026-10-01T00:00:00Z"),
+      to: at("2026-10-01T00:30:00Z"),
+      intervalMs: 10 * 60 * 1000,
+      samples: [sample("2026-10-01T00:00:00Z", { dpf2: 104.6, dpf1: -101 })],
+    });
+    assert.equal(raw.points[0].dpf2, 100);
+    assert.equal(raw.points[0].dpf1, -100);
+
+    const stored = buildHistoryFromSummaries({
+      installationId: "dev-1",
+      resolution: "hourly",
+      aggregation: "max",
+      from: at("2026-10-01T00:00:00Z"),
+      to: at("2026-10-01T01:00:00Z"),
+      intervalMs: 10 * 60 * 1000,
+      rows: [
+        {
+          bucketStart: at("2026-10-01T00:00:00Z"),
+          payload: {
+            sampleCount: 6,
+            expectedCount: 6,
+            coverage: 1,
+            metrics: {
+              tpf2: { avg: 99, min: 97, max: 105, n: 6, sum: 594, weight: 0 },
+            },
+            arrayMetrics: {},
+            uncompEnergyKwh: null,
+            compEnergyKwh: null,
+            energyEstimated: true,
+          },
+        },
+      ],
+    });
+    assert.equal(stored.points[0].tpf2, 100);
+    assert.equal(stored.points[0].metricMax?.tpf2, 100);
+    assert.equal(stored.points[0].metricMin?.tpf2, 97);
+  });
+
   it("draws a gap instead of a zero when a raw interval is missing", () => {
     const series = buildHistoryFromSamples({
       installationId: "dev-1",
