@@ -300,7 +300,7 @@ describe("setHarmonic command (200A harmonic settings change)", () => {
   const createSetHarmonic = async (token: string, body: Record<string, unknown>) =>
     http(t.app).post(
       "/receiver/commands/create",
-      { installationId: IDS.lotteInst, power: "setHarmonic", ...body },
+      { installationId: IDS.lotteInst, power: "setHarmonic", password: "6158", ...body },
       { token },
     );
 
@@ -326,6 +326,18 @@ describe("setHarmonic command (200A harmonic settings change)", () => {
     assert.equal((await createSetHarmonic(tokens.admin, { module: 0, fields: { reset: 1 } })).statusCode, 201);
     const polled = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
     assert.deepEqual(polled.fields, { reset: 1 });
+  });
+
+  it("rejects a missing or wrong password (403 INVALID_PASSWORD)", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    for (const password of [undefined, "", "0000"]) {
+      const res = await createSetHarmonic(tokens.admin, { module: 1, fields: { amp1: 0.5 }, password });
+      assert.equal(res.statusCode, 403, String(password));
+      assert.equal(res.json().code, "INVALID_PASSWORD");
+    }
+    const polled = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
+    assert.equal(polled.power, "");
   });
 
   it("rejects bad fields and non-200A devices", async () => {

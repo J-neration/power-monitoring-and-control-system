@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { type Prisma } from "../../prisma/generated/client/client.js";
 import type {
   DeviceCommand,
@@ -13,6 +14,7 @@ import {
 } from "../lib/deviceSettingsKeys.js";
 import { prisma } from "../lib/prisma.js";
 import { otaDownloadPath } from "./otaService.js";
+import { otaStatusService, type OtaBusy } from "./otaStatusService.js";
 import { sanitizeHarmonicFields } from "../lib/harmonicSettingFields.js";
 import { isLtePostPeriod } from "./settingsService.js";
 import { devicePostPeriodMin, remoteReachMs } from "../lib/remoteReach.js";
@@ -61,6 +63,8 @@ type CreateInput = {
   fields?: Record<string, number | string | boolean | null> | null;
   /** Settings form moduleType; used when the stored snapshot type is stale. */
   moduleType?: string | null;
+  /** setHarmonic 비밀번호 (저장·로그하지 않는다) */
+  password?: string | null;
 };
 
 type AckInput = {
@@ -126,6 +130,8 @@ type CommandRepository = {
   findLatestAssetFile(assetVersion: number, productId: number): Promise<OtaCommandFile | null>;
   /** 텔레메트리로 받은 화면 데이터 번호와 화면 OTA 지원 여부. 기기 행이 없으면 null */
   getDeviceAsset(installationId: string): Promise<{ assetVersion: number | null; assetOta: boolean | null } | null>;
+  /** 펌웨어 업데이트 진행 중인지 (otaStatusService.busy). 테스트 저장소는 없어도 된다. */
+  getOtaBusy?(installationId: string, now: Date): Promise<OtaBusy>;
 };
 
 const OTA_FILE_SELECT = {
@@ -157,6 +163,10 @@ class PrismaCommandRepository implements CommandRepository {
 
   getPostPeriodMin(installationId: string): Promise<number> {
     return devicePostPeriodMin(installationId);
+  }
+
+  getOtaBusy(installationId: string, now: Date): Promise<OtaBusy> {
+    return otaStatusService.busy(installationId, now);
   }
 
   async expireCommands(now: Date): Promise<number> {
@@ -390,6 +400,14 @@ const sanitizeFields = (
   return Object.keys(out).length > 0 ? out : null;
 };
 
+/** 길이가 달라도 시간 차이로 새지 않게 해시끼리 비교한다 */
+const passwordMatches = (given: string | null | undefined, expected: string): boolean => {
+  if (typeof given !== "string" || !expected) return false;
+  const a = createHash("sha256").update(given).digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
+};
+
 export class CommandError extends Error {
   httpStatus: number;
   code: string;
@@ -407,6 +425,7 @@ export const createCommandService = (
     ttlSeconds?: number;
     otaAckTimeoutSeconds?: number;
     otaMaxRedeliveries?: number;
+    harmonicPassword?: string;
   },
 ) => {
   const maxModules = cfg?.maxModules ?? Number(process.env.COMMAND_MAX_MODULES ?? 6);
@@ -420,6 +439,10 @@ export const createCommandService = (
     cfg?.otaAckTimeoutSeconds ?? Number(process.env.OTA_ACK_TIMEOUT_SECONDS ?? 180);
   const otaMaxRedeliveries =
     cfg?.otaMaxRedeliveries ?? Number(process.env.OTA_MAX_REDELIVERIES ?? 3);
+  // 고조파 설정 쓰기(적용·초기값 복원) 비밀번호. 잘못 바꾸면 현장 공진·모듈 파손 위험이 있어
+  // 관리자 허가를 받은 사람만 쓰게 한다. 브라우저 코드에 두지 않고 서버에서만 확인한다.
+  const harmonicPassword =
+    cfg?.harmonicPassword ?? process.env.HARMONIC_SETTINGS_PASSWORD ?? "6158";
 
   return {
     policy: {
@@ -455,6 +478,13 @@ export const createCommandService = (
       // module). HMI applies, posts /receiver/settings with settings.harmonic, then ACKs.
       let harmonicFields: Prisma.InputJsonValue | null = null;
       if (power === "setHarmonic") {
+        if (!passwordMatches(input.password, harmonicPassword)) {
+          throw new CommandError(
+            403,
+            "INVALID_PASSWORD",
+            "setHarmonic requires the harmonic settings password",
+          );
+        }
         const checked = sanitizeHarmonicFields(input.fields ?? null);
         if (!checked.ok) {
           throw new CommandError(400, "INVALID_FIELDS", checked.error);
@@ -579,6 +609,19 @@ export const createCommandService = (
             400,
             "NOT_SUPPORTED",
             `${power} is only for 200A (v3v4), this device is ${storedType}`,
+          );
+        }
+      }
+
+      // 고조파 설정 읽기·쓰기는 펌웨어 업데이트 중에 막는다. HMI 는 업데이트 중 명령을 가져가지 않고,
+      // 재부팅 뒤 새 펌웨어(자체 점검 중일 수 있음)가 늦게 실행하게 된다 (otaStatusService.busy).
+      if ((power === "refreshHarmonicSettings" || power === "setHarmonic") && repo.getOtaBusy) {
+        const ota = await repo.getOtaBusy(installationId, new Date());
+        if (ota.busy) {
+          throw new CommandError(
+            409,
+            "OTA_IN_PROGRESS",
+            `firmware update in progress (state=${ota.state}); ${power} is blocked until it ends`,
           );
         }
       }
