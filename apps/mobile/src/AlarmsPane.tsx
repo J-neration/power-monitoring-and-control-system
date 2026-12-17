@@ -1,14 +1,6 @@
 import { router } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import {
-  FlatList,
-  Keyboard,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   ackAlarm,
   ackAlarms,
@@ -17,7 +9,8 @@ import {
   ApiError,
   fetchAlarmHistory,
 } from "./api";
-import { LoadState, StaleNotice, Tabs, usePullToRefresh } from "./parts";
+import { useAlarms } from "./liveData";
+import { LoadState, ScreenTitle, StaleNotice, Tabs, usePullToRefresh } from "./parts";
 import { formatKstMonthDayTime } from "./shared/lib/kstTime";
 import {
   ALARM_STATE_LABEL,
@@ -31,7 +24,6 @@ import {
 } from "./shared/lib/serverAlarms";
 import { colors } from "./theme";
 import { useLoad } from "./useLoad";
-import type { usePolling } from "./usePolling";
 import { useSignedIn } from "./useSession";
 
 type Tab = "open" | "history";
@@ -89,26 +81,21 @@ type Item =
   | { type: "alarm"; key: string; alarm: ServerAlarm }
   | { type: "maintenance"; key: string; item: MaintenanceItem };
 
-export default function AlarmsPane({
-  data,
-  error,
-  refresh,
-  update,
-}: ReturnType<typeof usePolling<AlarmList>>) {
+export default function AlarmsPane() {
+  const { data, error, refresh, update } = useAlarms();
   const [tab, setTab] = useState<Tab>("open");
   const split = data && splitAlarms(data);
 
   return (
     <View style={styles.screen}>
-      <View style={styles.head}>
-        <Text style={styles.title}>알람</Text>
+      <ScreenTitle title="알람">
         {split && (
           <Text style={styles.counts}>
             미확인 <Text style={styles.countsStrong}>{split.unackedIds.length}</Text> · 전체{" "}
             {split.visible.length}
           </Text>
         )}
-      </View>
+      </ScreenTitle>
       <Tabs items={TABS} value={tab} onChange={setTab} />
       {tab === "history" ? (
         <History />
@@ -159,9 +146,11 @@ function OpenAlarms({
         color: "#93c5fd",
         count: data.maintenance.length,
       },
-      ...data.maintenance.map(
-        (item): Item => ({ type: "maintenance", key: `m${item.installationId}`, item }),
-      ),
+      ...data.maintenance.map((item): Item => ({
+        type: "maintenance",
+        key: `m${item.installationId}`,
+        item,
+      })),
     );
   }
 
@@ -359,11 +348,12 @@ function History() {
               key={range.days}
               style={[styles.range, active && styles.rangeActive]}
               onPress={() => setDays(range.days)}
-              hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
             >
-              <Text style={[styles.rangeText, active && styles.rangeTextActive]}>{range.label}</Text>
+              <Text style={[styles.rangeText, active && styles.rangeTextActive]}>
+                {range.label}
+              </Text>
             </Pressable>
           );
         })}
@@ -388,9 +378,7 @@ function History() {
                 </Text>
               ) : undefined
             }
-            ListEmptyComponent={
-              <Text style={styles.empty}>이 기간에 발생한 알람이 없습니다.</Text>
-            }
+            ListEmptyComponent={<Text style={styles.empty}>이 기간에 발생한 알람이 없습니다.</Text>}
             renderItem={({ item }) => <AlarmRow alarm={item} showState />}
           />
         </>
@@ -516,7 +504,6 @@ function AckButton({
       ]}
       onPress={onPress}
       disabled={disabled}
-      hitSlop={{ top: 4, bottom: 4 }}
       accessibilityRole="button"
     >
       <Text style={styles.buttonText}>{label}</Text>
@@ -527,23 +514,15 @@ function AckButton({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
 
-  head: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 10,
-    paddingTop: 6,
-    paddingHorizontal: 16,
-  },
-  title: { color: colors.text, fontSize: 15, fontWeight: "700" },
-  counts: { color: colors.textMuted, fontSize: 12 },
+  counts: { color: colors.textMuted, fontSize: 14 },
   countsStrong: { color: "#fca5a5", fontWeight: "700" },
   list: { flexGrow: 1, gap: 6, paddingTop: 8, paddingHorizontal: 16, paddingBottom: 24 },
-  empty: { color: colors.textMuted, fontSize: 13, marginVertical: 16 },
-  error: { color: "#fca5a5", fontSize: 13, marginVertical: 8 },
+  empty: { color: colors.textMuted, fontSize: 15, marginVertical: 16 },
+  error: { color: "#fca5a5", fontSize: 15, marginVertical: 8 },
   group: { marginTop: 8 },
-  groupTitle: { fontSize: 13, fontWeight: "700" },
+  groupTitle: { fontSize: 15, fontWeight: "700" },
   groupCount: { color: colors.textMuted, fontWeight: "600" },
-  hint: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  hint: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
 
   bulk: {
     marginTop: 4,
@@ -555,7 +534,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "rgba(239,68,68,0.05)",
   },
-  bulkWarn: { color: colors.text, fontSize: 12, lineHeight: 18 },
+  bulkWarn: { color: colors.text, fontSize: 14, lineHeight: 21 },
 
   row: {
     paddingVertical: 9,
@@ -585,39 +564,39 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "rgba(148,163,184,0.16)",
     color: "#e2e8f0",
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "700",
   },
   tagMaintenance: { backgroundColor: "rgba(96,165,250,0.18)", color: "#bfdbfe" },
-  site: { flex: 1, color: colors.text, fontSize: 13 },
+  site: { flex: 1, color: colors.text, fontSize: 15 },
   siteName: { fontWeight: "700" },
-  arrow: { color: colors.textFaint, fontSize: 13 },
+  arrow: { color: colors.textFaint, fontSize: 15 },
   time: {
     marginTop: 5,
     color: colors.textMuted,
-    fontSize: 11,
+    fontSize: 13,
     fontVariant: ["tabular-nums"],
   },
   acked: { color: "#86efac" },
-  ackNote: { marginTop: 2, color: colors.text, fontSize: 11 },
+  ackNote: { marginTop: 2, color: colors.text, fontSize: 13 },
 
   actions: { flexDirection: "row", gap: 6, marginTop: 8 },
   button: {
-    minHeight: 36,
+    minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
     borderWidth: 1,
     borderRadius: 6,
   },
-  buttonText: { color: "#fecaca", fontSize: 12, fontWeight: "700" },
+  buttonText: { color: "#fecaca", fontSize: 14, fontWeight: "700" },
   ack: { borderColor: "rgba(239,68,68,0.5)", backgroundColor: "rgba(239,68,68,0.18)" },
   ackPressed: { backgroundColor: "rgba(239,68,68,0.3)" },
   cancel: { borderColor: colors.panelBorder },
   cancelText: { color: colors.textMuted },
   disabled: { opacity: 0.6 },
   note: {
-    minHeight: 52,
+    minHeight: 64,
     marginTop: 8,
     paddingVertical: 6,
     paddingHorizontal: 8,
@@ -626,13 +605,13 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: colors.inset,
     color: colors.text,
-    fontSize: 13,
+    fontSize: 15,
     textAlignVertical: "top",
   },
 
   ranges: { flexDirection: "row", gap: 4, paddingTop: 10, paddingHorizontal: 16 },
   range: {
-    minHeight: 32,
+    minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: 12,
     borderWidth: 1,
@@ -640,7 +619,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   rangeActive: { borderColor: colors.accentBorder, backgroundColor: colors.accentDim },
-  rangeText: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
+  rangeText: { color: colors.textMuted, fontSize: 14, fontWeight: "600" },
   rangeTextActive: { color: colors.text },
 });
 

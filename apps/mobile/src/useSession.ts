@@ -15,6 +15,7 @@ const EXPIRED_NOTICE = "로그인이 만료되었습니다. 다시 로그인해 
 export const SignedInContext = createContext<{
   token: string;
   user: User;
+  signOut: () => void;
   expire: () => void;
 } | null>(null);
 

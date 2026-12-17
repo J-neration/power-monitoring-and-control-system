@@ -63,9 +63,7 @@ export default function HistoryPane({ device }: { device: DeviceWithInstallation
 
   /** 주·월·연 이력은 설치지점마다 고객에게 열려 있을 때만 (서버 longRangeDenied 와 같은 규칙) */
   const longRange =
-    user.role === "ADMIN" ||
-    user.role === "VIEWER" ||
-    device.installation.historyVisible === true;
+    user.role === "ADMIN" || user.role === "VIEWER" || device.installation.historyVisible === true;
   const period = longRange ? pickedPeriod : "day";
   const range = historyRange(period, back);
   // 일간은 기록 그대로라 구간 최소·최대가 없다
@@ -189,9 +187,7 @@ function MetricBody({
       subtitle={resolutionLabel(data.resolution, rawLabel, agg)}
       info={info}
       empty={
-        received.length > 0
-          ? "이 항목의 데이터가 없습니다."
-          : "이 기간에 수신된 데이터가 없습니다."
+        received.length > 0 ? "이 항목의 데이터가 없습니다." : "이 기간에 수신된 데이터가 없습니다."
       }
       error={error}
       refresh={refresh}
@@ -225,7 +221,12 @@ function HarmonicBody({
     <>
       <View style={styles.orders}>
         <View style={styles.quantity}>
-          <Chips items={QUANTITIES} value={quantity} onChange={setQuantity} label="전류 또는 전압" />
+          <Chips
+            items={QUANTITIES}
+            value={quantity}
+            onChange={setQuantity}
+            label="전류 또는 전압"
+          />
         </View>
         <ScrollView
           horizontal
@@ -237,7 +238,6 @@ function HarmonicBody({
               key={o}
               style={[styles.order, o === order && styles.orderActive]}
               onPress={() => setOrder(o)}
-              hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="button"
               accessibilityState={{ selected: o === order }}
             >
@@ -345,7 +345,6 @@ function Step({
       style={[styles.step, disabled && styles.disabled]}
       onPress={onPress}
       disabled={disabled}
-      hitSlop={{ top: 6, bottom: 6 }}
       accessibilityRole="button"
       accessibilityLabel={name}
     >
@@ -362,7 +361,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    height: 34,
+    height: 46,
     borderWidth: 1,
     borderColor: colors.panelBorder,
     borderRadius: 3,
@@ -371,14 +370,14 @@ const styles = StyleSheet.create({
   rangeLabel: { flex: 1, height: "100%", justifyContent: "center" },
   rangeText: {
     color: "rgba(226,232,240,0.85)",
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "600",
     textAlign: "center",
   },
-  step: { width: 36, height: "100%", alignItems: "center", justifyContent: "center" },
-  stepText: { color: colors.accentBright, fontSize: 11 },
+  step: { width: 44, height: "100%", alignItems: "center", justifyContent: "center" },
+  stepText: { color: colors.accentBright, fontSize: 13 },
   disabled: { opacity: 0.25 },
-  aggs: { width: 126 },
+  aggs: { width: 138 },
 
   orders: {
     flexDirection: "row",
@@ -387,10 +386,10 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     paddingBottom: 8,
   },
-  quantity: { width: 96 },
+  quantity: { width: 108 },
   orderList: { gap: 4, paddingRight: 12 },
   order: {
-    minHeight: 32,
+    minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: 10,
     borderWidth: 1,
@@ -398,13 +397,13 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   orderActive: { borderColor: "rgba(45,212,191,0.32)", backgroundColor: "rgba(45,212,191,0.14)" },
-  orderText: { color: "rgba(226,232,240,0.5)", fontSize: 12, fontWeight: "600" },
+  orderText: { color: "rgba(226,232,240,0.5)", fontSize: 14, fontWeight: "600" },
   orderTextActive: { color: colors.accentBright },
 
   content: { gap: 10, paddingHorizontal: 12, paddingBottom: 24 },
   info: {
     color: "rgba(255,255,255,0.4)",
-    fontSize: 11,
+    fontSize: 13,
     fontVariant: ["tabular-nums"],
     textAlign: "center",
   },
@@ -418,5 +417,5 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: colors.inset,
   },
-  emptyText: { color: "rgba(255,255,255,0.45)", fontSize: 13, textAlign: "center" },
+  emptyText: { color: "rgba(255,255,255,0.45)", fontSize: 15, textAlign: "center" },
 });

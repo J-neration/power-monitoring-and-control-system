@@ -21,6 +21,8 @@ import {
   type RegionStats,
   type SiteMarker,
 } from "./generated/koreaMapRules";
+import { useSites } from "./liveData";
+import { LoadState, ScreenTitle, StaleNotice } from "./parts";
 import {
   deriveSiteStatus,
   siteHasCommLost,
@@ -79,7 +81,8 @@ const contains = (rings: Point[][], { x, y }: Point): boolean => {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const a = ring[i];
       const b = ring[j];
-      if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+      if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x)
+        inside = !inside;
     }
   }
   return inside;
@@ -153,7 +156,24 @@ const readFingers = (event: GestureResponderEvent, origin: Point) => {
 };
 
 /** 웹 KoreaMap 을 휴대폰에 맞게 그린 것. 누르면 나오는 말풍선 대신 아래 칸에 현장을 보여준다. */
-export default function SiteMap({ sites }: { sites: Site[] }) {
+export default function MapScreen() {
+  const { data: sites, error, refresh } = useSites();
+  return (
+    <View style={styles.screen}>
+      <ScreenTitle title="지도" />
+      {sites ? (
+        <>
+          <StaleNotice error={error} what="지도" />
+          <SiteMap sites={sites} />
+        </>
+      ) : (
+        <LoadState error={error} onRetry={refresh} />
+      )}
+    </View>
+  );
+}
+
+function SiteMap({ sites }: { sites: Site[] }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [view, setView] = useState(INITIAL_VIEW);
   const [picked, setPicked] = useState<{ region: string; siteId: string | null } | null>(null);
@@ -278,7 +298,10 @@ export default function SiteMap({ sites }: { sites: Site[] }) {
             >
               <Provinces regions={regions} picked={picked?.region} zoom={zoom} />
               {pins.map((pin) => (
-                <G key={pin.key} transform={`translate(${pin.at.x} ${pin.at.y}) scale(${1 / zoom})`}>
+                <G
+                  key={pin.key}
+                  transform={`translate(${pin.at.x} ${pin.at.y}) scale(${1 / zoom})`}
+                >
                   {"cluster" in pin ? (
                     <ClusterPin
                       cluster={pin.cluster}
@@ -440,7 +463,15 @@ function SitePin({
   );
 }
 
-function ZoomButton({ label, text, onPress }: { label: string; text: string; onPress: () => void }) {
+function ZoomButton({
+  label,
+  text,
+  onPress,
+}: {
+  label: string;
+  text: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       style={styles.zoomButton}
@@ -513,8 +544,8 @@ const styles = StyleSheet.create({
   map: { flex: 1, overflow: "hidden" },
   zoomControls: { position: "absolute", top: 8, right: 8, gap: 4 },
   zoomButton: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
@@ -522,7 +553,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: "rgba(14,17,24,0.9)",
   },
-  zoomText: { color: "rgba(255,255,255,0.65)", fontSize: 18 },
+  zoomText: { color: "rgba(255,255,255,0.65)", fontSize: 20 },
 
   panel: {
     maxHeight: "45%",
@@ -538,8 +569,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   panelInfo: { flex: 1, gap: 2, paddingVertical: 8 },
-  panelTitle: { color: colors.textStrong, fontSize: 13, fontWeight: "700" },
-  panelSummary: { color: colors.textMuted, fontSize: 11 },
+  panelTitle: { color: colors.textStrong, fontSize: 15, fontWeight: "700" },
+  panelSummary: { color: colors.textMuted, fontSize: 13 },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  closeText: { color: colors.textMuted, fontSize: 18 },
+  closeText: { color: colors.textMuted, fontSize: 20 },
 });

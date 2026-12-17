@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import type { MetricLevel } from "./shared/lib/metricThreshold";
 import type { DeviceStatus } from "./shared/types/site";
 
 /** 웹 관제 화면(apps/frontend/src/app/globals.css)과 같은 색. 웹이 바뀌면 여기도 맞춘다. */
@@ -20,6 +21,7 @@ export const colors = {
   line: "rgba(255,255,255,0.05)",
   chipBg: "rgba(255,255,255,0.04)",
   chipBorder: "rgba(255,255,255,0.08)",
+  commLost: "#9ca3af",
 };
 
 /** 계측값용 고정폭 글꼴 */
@@ -39,4 +41,11 @@ export const statusTone: Record<DeviceStatus, Tone> = {
   start: standby,
   fault: { dot: "#ef4444", text: "#ef4444", background: "rgba(239,68,68,0.12)" },
   offline: { dot: "#4b5563", text: "#6b7280", background: "rgba(107,114,128,0.12)" },
+};
+
+/** 계측값 글자색: 정상 · 주의 · 위험 */
+export const levelColor: Record<MetricLevel, string> = {
+  normal: "#e2e8f0",
+  warn: "#fbbf24",
+  danger: "#f87171",
 };

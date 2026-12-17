@@ -1,9 +1,30 @@
-import { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import type { DeviceStatus } from "./shared/types/site";
 import { colors, statusTone } from "./theme";
 
 /** 여러 화면이 같이 쓰는 작은 조각 */
+
+/** 아래 탭 화면의 맨 윗줄. children 은 오른쪽 끝에 놓인다. */
+export function ScreenTitle({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <View style={styles.titleRow}>
+      <Image source={require("../assets/logo.png")} style={styles.logo} resizeMode="contain" />
+      <Text style={styles.title} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
 
 export function StatusBadge({ status, label }: { status: DeviceStatus; label: string }) {
   const tone = statusTone[status];
@@ -75,13 +96,21 @@ type Choice<T extends string> = {
 };
 
 /** 화면 안의 큰 구분 (밑줄 탭) */
-export function Tabs<T extends string>({ items, value, onChange }: Choice<T>) {
+export function Tabs<T extends string>({
+  items,
+  value,
+  onChange,
+  fill = false,
+}: Choice<T> & {
+  /** 화면 폭을 똑같이 나눠 쓴다 */
+  fill?: boolean;
+}) {
   return (
-    <View style={styles.tabs} accessibilityRole="tablist">
+    <View style={[styles.tabs, fill && styles.tabsFill]} accessibilityRole="tablist">
       {items.map(({ id, label }) => (
         <Pressable
           key={id}
-          style={[styles.tab, value === id && styles.tabActive]}
+          style={[styles.tab, fill && styles.tabFill, value === id && styles.tabActive]}
           onPress={() => onChange(id)}
           accessibilityRole="tab"
           accessibilityState={{ selected: value === id }}
@@ -107,7 +136,6 @@ export function Chips<T extends string>({
           key={id}
           style={[styles.chip, value === id && styles.chipActive]}
           onPress={() => onChange(id)}
-          hitSlop={{ top: 6, bottom: 6 }}
           accessibilityRole="radio"
           accessibilityState={{ checked: value === id }}
         >
@@ -121,6 +149,16 @@ export function Chips<T extends string>({
 }
 
 const styles = StyleSheet.create({
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 16,
+  },
+  logo: { width: 26, height: 13 },
+  title: { flex: 1, color: colors.textStrong, fontSize: 20, fontWeight: "700" },
+
   tabs: {
     flexDirection: "row",
     gap: 4,
@@ -129,19 +167,21 @@ const styles = StyleSheet.create({
     borderBottomColor: "rgba(148,163,184,0.1)",
   },
   tab: {
-    minHeight: 40,
+    minHeight: 46,
     justifyContent: "center",
     paddingHorizontal: 12,
     borderBottomWidth: 2,
     borderBottomColor: "transparent",
   },
+  tabsFill: { gap: 0, paddingHorizontal: 4 },
+  tabFill: { flex: 1, alignItems: "center", paddingHorizontal: 0 },
   tabActive: { borderBottomColor: colors.accent },
-  tabText: { color: colors.textMuted, fontSize: 13, fontWeight: "600" },
+  tabText: { color: colors.textMuted, fontSize: 15, fontWeight: "600" },
   tabTextActive: { color: colors.text },
 
   chips: {
     flexDirection: "row",
-    height: 34,
+    height: 44,
     padding: 2,
     borderWidth: 1,
     borderColor: colors.panelBorder,
@@ -157,11 +197,11 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   chipActive: { borderColor: "rgba(45,212,191,0.32)", backgroundColor: "rgba(45,212,191,0.14)" },
-  chipText: { color: "rgba(226,232,240,0.5)", fontSize: 12, fontWeight: "600" },
+  chipText: { color: "rgba(226,232,240,0.5)", fontSize: 14, fontWeight: "600" },
   chipTextActive: { color: colors.accentBright },
 
   badge: { paddingVertical: 3, paddingHorizontal: 7, borderRadius: 4 },
-  badgeText: { fontSize: 10, fontWeight: "700", letterSpacing: 0.5 },
+  badgeText: { fontSize: 12, fontWeight: "700", letterSpacing: 0.5 },
   commLost: {
     paddingVertical: 2,
     paddingHorizontal: 8,
@@ -171,10 +211,10 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "rgba(107,114,128,0.16)",
   },
-  commLostText: { color: "#d1d5db", fontSize: 10, fontWeight: "700", letterSpacing: 0.3 },
+  commLostText: { color: "#d1d5db", fontSize: 12, fontWeight: "700", letterSpacing: 0.3 },
 
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  errorText: { color: colors.textMuted, fontSize: 13, textAlign: "center", padding: 24 },
+  errorText: { color: colors.textMuted, fontSize: 15, textAlign: "center", padding: 24 },
   retry: {
     marginTop: 8,
     paddingVertical: 12,
@@ -184,10 +224,10 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: colors.accentDim,
   },
-  retryText: { color: colors.accentBright, fontSize: 13, fontWeight: "600" },
+  retryText: { color: colors.accentBright, fontSize: 15, fontWeight: "600" },
   stale: {
     color: "#fbbf24",
-    fontSize: 12,
+    fontSize: 14,
     paddingVertical: 8,
     paddingHorizontal: 12,
     backgroundColor: "rgba(245,158,11,0.12)",

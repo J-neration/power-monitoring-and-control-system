@@ -157,3 +157,21 @@ export const fetchHarmonicHistory = (
     `/devices/${encodeURIComponent(id)}/harmonics/history?period=${query.period}&start=${query.start}&aggregation=${query.agg}&order=${query.order}`,
     { token },
   );
+
+type RawPhases = { a: number[]; b: number[]; c: number[] };
+/** 값은 정수 그대로: 전류 0.01 A, 전압 0.1 V. 순서는 orders 와 같다. */
+export type HarmonicRecord = {
+  recordedAt: string;
+  orders: number[];
+  uncomp: RawPhases;
+  comp: RawPhases;
+  /** 전압을 보내지 않는 펌웨어면 null */
+  volt?: (RawPhases & { recordedAt: string }) | null;
+};
+
+/** 가장 최근에 받은 차수별 고조파. 장비는 1시간마다 보낸다. */
+export const fetchHarmonics = (token: string, id: string) =>
+  request<{ latest: HarmonicRecord | null }>(
+    `/devices/${encodeURIComponent(id)}/harmonics?hours=1`,
+    { token },
+  );
