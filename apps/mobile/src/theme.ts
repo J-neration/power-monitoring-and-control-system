@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import type { DeviceStatus } from "./shared/types/site";
 
 /** 웹 관제 화면(apps/frontend/src/app/globals.css)과 같은 색. 웹이 바뀌면 여기도 맞춘다. */
@@ -12,10 +13,21 @@ export const colors = {
   accentDim: "rgba(45,212,191,0.1)",
   accentBorder: "rgba(45,212,191,0.28)",
   panelBorder: "rgba(148,163,184,0.14)",
+  /** 웹 --pmcs-hmi-inset */
+  inset: "#080b11",
+  /** 계측 카드 안쪽 배경 */
+  bay: "#070a10",
   line: "rgba(255,255,255,0.05)",
   chipBg: "rgba(255,255,255,0.04)",
   chipBorder: "rgba(255,255,255,0.08)",
 };
+
+/** 계측값용 고정폭 글꼴 */
+export const monoFont = Platform.select({
+  ios: "Menlo",
+  android: "monospace",
+  default: '"JetBrains Mono", "Consolas", monospace',
+});
 
 type Tone = { dot: string; text: string; background: string };
 

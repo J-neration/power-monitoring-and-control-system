@@ -1,5 +1,6 @@
 import { API_BASE } from "./config";
-import type { Site } from "./shared/types/site";
+import type { MaintenanceItem, ServerAlarm } from "./shared/lib/serverAlarms";
+import type { DeviceWithInstallation, Site, TelemetryReading } from "./shared/types/site";
 
 export type Role = "ADMIN" | "CLIENT" | "SITE" | "VIEWER" | "INSPECTOR";
 
@@ -65,3 +66,94 @@ export const fetchSites = async (token: string): Promise<Site[]> => {
   });
   return sites.map(({ siteId, ...site }) => ({ ...site, id: siteId }));
 };
+
+export const fetchDevice = async (token: string, id: string): Promise<DeviceWithInstallation> => {
+  try {
+    const { device } = await request<{ device: DeviceWithInstallation }>(
+      `/devices/${encodeURIComponent(id)}`,
+      { token },
+    );
+    return device;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      throw new ApiError(404, "수신 기록이 없거나 볼 수 없는 장비입니다.");
+    }
+    throw err;
+  }
+};
+
+export type AlarmList = { alarms: ServerAlarm[]; maintenance: MaintenanceItem[] };
+
+export const fetchAlarms = (token: string) => request<AlarmList>("/alarms", { token });
+
+/** 최근 days 일 동안의 알람. 서버가 한 번에 주는 최대 건수는 ALARM_HISTORY_LIMIT 로 제한한다. */
+export const ALARM_HISTORY_LIMIT = 500;
+export const fetchAlarmHistory = async (token: string, days: number): Promise<ServerAlarm[]> => {
+  const to = new Date();
+  const from = new Date(to.getTime() - days * 86_400_000);
+  const { alarms } = await request<{ alarms: ServerAlarm[] }>(
+    `/alarms/history?from=${from.toISOString()}&to=${to.toISOString()}&limit=${ALARM_HISTORY_LIMIT}`,
+    { token },
+  );
+  return alarms;
+};
+
+/** 알람 확인 처리. 확인된 알람들을 돌려준다. */
+export const ackAlarm = async (token: string, id: number, note: string) => {
+  const { alarm } = await request<{ alarm: ServerAlarm }>(`/alarms/${id}/ack`, {
+    method: "POST",
+    token,
+    body: { note: note.trim() || null },
+  });
+  return [alarm];
+};
+
+/** 여러 건 확인. 이미 확인된 건은 서버가 건너뛴다. */
+export const ackAlarms = async (token: string, ids: number[], note: string) => {
+  const { alarms } = await request<{ alarms: ServerAlarm[] }>("/alarms/ack-bulk", {
+    method: "POST",
+    token,
+    body: { ids, note: note.trim() || null },
+  });
+  return alarms;
+};
+
+export type HistoryResolution = "raw" | "hourly" | "daily";
+type RangeValues = Record<string, number | (number | null)[] | null>;
+
+/** gap = 그 시각에 받은 기록이 없음. metricMin·metricMax 는 시간·일 요약에만 있다. */
+export type HistoryPoint = TelemetryReading & {
+  gap?: boolean;
+  metricMin?: RangeValues;
+  metricMax?: RangeValues;
+};
+export type History = {
+  resolution: HistoryResolution;
+  coverage: number | null;
+  points: HistoryPoint[];
+};
+
+/** start 가 비어 있으면 최근 기간 */
+export const fetchHistory = (token: string, id: string, range: { period: string; start: string }) =>
+  request<History>(
+    `/devices/${encodeURIComponent(id)}/history?period=${range.period}&start=${range.start}`,
+    { token },
+  );
+
+type Phases = { a: number | null; b: number | null; c: number | null };
+export type HarmonicHistory = {
+  order: number;
+  orders: number[];
+  resolution: HistoryResolution;
+  points: { recordedAt: string; uncomp: Phases; comp: Phases; volt?: Phases }[];
+};
+
+export const fetchHarmonicHistory = (
+  token: string,
+  id: string,
+  query: { period: string; start: string; agg: string; order: number },
+) =>
+  request<HarmonicHistory>(
+    `/devices/${encodeURIComponent(id)}/harmonics/history?period=${query.period}&start=${query.start}&aggregation=${query.agg}&order=${query.order}`,
+    { token },
+  );

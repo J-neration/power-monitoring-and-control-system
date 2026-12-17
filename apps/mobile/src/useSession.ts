@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { ApiError, fetchMe, login, type User } from "./api";
 import { tokenStore } from "./tokenStore";
 
@@ -10,6 +10,19 @@ type Session =
   | { status: "signedIn"; token: string; user: User };
 
 const EXPIRED_NOTICE = "로그인이 만료되었습니다. 다시 로그인해 주세요.";
+
+/** 로그인한 뒤의 화면들이 쓰는 값. expire 는 서버가 401 을 돌려줬을 때 부른다. */
+export const SignedInContext = createContext<{
+  token: string;
+  user: User;
+  expire: () => void;
+} | null>(null);
+
+export function useSignedIn() {
+  const value = useContext(SignedInContext);
+  if (!value) throw new Error("로그인한 화면에서만 쓸 수 있습니다.");
+  return value;
+}
 
 export function useSession() {
   const [session, setSession] = useState<Session>({ status: "loading" });

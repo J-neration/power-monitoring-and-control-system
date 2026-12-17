@@ -21,6 +21,9 @@ npm run typecheck
 - 색과 모양은 웹(`apps/frontend/src/app/globals.css`)과 같게 맞춥니다. 앱에서 쓰는 값은 `src/theme.ts` 에 있습니다.
 - `src/shared` 는 웹의 상태 판정·검색 코드를 복사한 것입니다. 직접 고치지 말고, 웹을 고친 뒤 `npm run sync:shared` 로 맞춥니다. 어긋나면 `npm run typecheck` 가 실패합니다.
 
+- `src/generated` 는 자동으로 만든 지도 파일입니다. 좌표·색 규칙은 `npm run sync:shared`(웹 `KoreaMap.tsx` 에서 추출), 시·도 경계는 `npm run build:map` 으로 다시 만듭니다.
+- 화면 이동은 Expo Router 입니다. `src/app` 의 파일 하나가 화면 하나이고(`index.tsx` 현장 목록·지도·알람, `devices/[id].tsx` 장비 상세·이력), 화면 내용은 `src/*Screen.tsx` 에 있습니다.
+
 ## 로컬 서버에 연결
 
 저장소 폴더에서 `yarn dev` 로 백엔드(4000)를 켭니다. 브라우저로 볼 때는 `apps/backend/.env.development` 의 `FRONTEND_ORIGIN` 에 `http://localhost:8081` 이 있어야 합니다.
