@@ -1,0 +1,26 @@
+# PQMS 모바일 앱
+
+Expo(React Native)로 만드는 PQMS 휴대폰 앱입니다. 안드로이드를 먼저 출시하고, 같은 코드로 아이폰 앱을 냅니다.
+
+웹과 React 버전이 달라 yarn 워크스페이스에 넣지 않았습니다. **이 폴더에서 npm 으로 따로 설치**합니다.
+
+```bash
+cd apps/mobile
+npm install
+npm start          # QR 코드가 나오면 휴대폰의 Expo Go 앱으로 스캔
+npm run web        # 휴대폰 없이 PC 브라우저로 보기
+npm run typecheck
+```
+
+- 휴대폰과 PC 가 같은 와이파이에 있어야 합니다.
+- 패키지를 추가할 때는 `npx expo install <이름>` 을 씁니다(Expo 버전에 맞는 버전을 골라 줍니다).
+- 이 폴더만 바뀐 커밋은 dev·운영 배포를 실행하지 않습니다.
+
+## 화면과 규칙
+
+- 색과 모양은 웹(`apps/frontend/src/app/globals.css`)과 같게 맞춥니다. 앱에서 쓰는 값은 `src/theme.ts` 에 있습니다.
+- `src/shared` 는 웹의 상태 판정·검색 코드를 복사한 것입니다. 직접 고치지 말고, 웹을 고친 뒤 `npm run sync:shared` 로 맞춥니다. 어긋나면 `npm run typecheck` 가 실패합니다.
+
+## 로컬 서버에 연결
+
+저장소 폴더에서 `yarn dev` 로 백엔드(4000)를 켭니다. 브라우저로 볼 때는 `apps/backend/.env.development` 의 `FRONTEND_ORIGIN` 에 `http://localhost:8081` 이 있어야 합니다.

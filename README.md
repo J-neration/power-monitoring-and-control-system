@@ -15,6 +15,7 @@ Full-stack HMI 모니터링 및 제어 애플리케이션입니다.
 apps/
   frontend/    # Next.js 대시보드
   backend/     # Fastify API + WebSocket
+  mobile/      # 휴대폰 앱 (Expo). 패키지는 따로 설치: apps/mobile/README.md
 docker-compose.yml  # 로컬 개발용 PostgreSQL (선택사항)
 ```
 
