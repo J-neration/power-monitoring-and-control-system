@@ -53,6 +53,16 @@ type Pending = { id: string; prevUpdatedAt: string | null } & (
   | { kind: "reset"; mod: number }
 );
 
+/** 서버가 알려 주는 펌웨어 업데이트 진행 상태 (backend otaStatusService.busy) */
+type OtaBusy = { busy: false } | { busy: true; state: string; since: string };
+
+const OTA_STATE_TEXT: Record<string, string> = {
+  waiting: "HMI가 업데이트 명령을 가져가기 전",
+  downloading: "다운로드 중",
+  verified: "다운로드 검증 완료, 설치 준비 중",
+  installing: "설치·재부팅·새 펌웨어 점검 중",
+};
+
 /** ACK 뒤 새 스냅샷을 다시 읽는 시점(ms). DeviceLteSettingsPanel 과 같음 */
 const CONFIRM_DELAYS_MS = [0, 1000, 3000, 6000];
 
@@ -151,6 +161,23 @@ export default function DeviceHarmonicSettingsPanel({
   const [pending, setPending] = useState<Pending | null>(null);
   const [pendingExpiry, setPendingExpiry] = useState<{ deadline: number; ttl: string } | null>(null);
   const [status, setStatus] = useState<StatusBanner | null>(null);
+  /** 펌웨어 업데이트 진행 중이면 불러오기·적용·복원을 막는다 */
+  const [ota, setOta] = useState<OtaBusy>({ busy: false });
+  /**
+   * 고조파 설정 쓰기(적용·초기값 복원) 확인 창. 잘못된 값은 현장 공진·모듈 파손으로 이어질 수 있어
+   * 관리자 허가·입회 하에서만 하도록 세 단계를 거친다:
+   * 1 위험 경고 → 2 관리자 허가 확인 → 3 비밀번호(서버가 확인). send 는 실패 코드를 돌려준다(성공이면 undefined).
+   */
+  const [pwAsk, setPwAsk] = useState<{
+    step: 1 | 2 | 3;
+    summary: string;
+    /** 1단계에 덧붙일 설명 (초기값 복원 내용 등) */
+    extra?: string[];
+    send: (password: string) => Promise<string | undefined>;
+  } | null>(null);
+  const [pwText, setPwText] = useState("");
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwBusy, setPwBusy] = useState(false);
 
   const pendingRef = useRef<Pending | null>(null);
   pendingRef.current = pending;
@@ -167,8 +194,10 @@ export default function DeviceHarmonicSettingsPanel({
       );
       const data = (await res.json().catch(() => ({}))) as {
         settings?: DeviceSettingsSnapshot | null;
+        otaBusy?: OtaBusy;
         message?: string;
       };
+      if (res.ok) setOta(data.otaBusy?.busy ? data.otaBusy : { busy: false });
       if (!res.ok) {
         setLoad({ status: "empty" });
         setStatus({
@@ -207,7 +236,11 @@ export default function DeviceHarmonicSettingsPanel({
   }, [fetchSettings]);
 
   useWsEvents((msg) => {
-    if (msg.type === "settings_updated" && msg.installationId === installationId) {
+    // device_updated: 텔레메트리·업데이트 진행 보고마다 온다 → 업데이트 상태도 다시 확인
+    if (
+      (msg.type === "settings_updated" || msg.type === "device_updated") &&
+      msg.installationId === installationId
+    ) {
       void fetchSettings();
       return;
     }
@@ -341,6 +374,8 @@ export default function DeviceHarmonicSettingsPanel({
   const row = harmonic?.find((r) => r.mod === selectedMod) ?? null;
   const supported = load.status !== "ready" || load.moduleType === "v3v4";
   const locked = busy || pending !== null;
+  /** 장비로 명령을 보내는 버튼(불러오기·적용·복원)만 막는다. 표 입력은 그대로 둔다 */
+  const otaLocked = ota.busy;
 
   // ---- 고친 칸 상태 -------------------------------------------------------
 
@@ -441,7 +476,7 @@ export default function DeviceHarmonicSettingsPanel({
     makePending: (id: string, prevUpdatedAt: string | null) => Pending,
     waitingTitle: string,
     waitingDetail: (ttl: string) => string,
-  ) => {
+  ): Promise<string | undefined> => {
     // 보내기 전의 마지막 수신 시각. ACK 뒤 이 값이 바뀐 스냅샷을 기다린다.
     const prevUpdatedAt = load.status === "ready" ? load.harmonicUpdatedAt : null;
     setBusy(true);
@@ -463,17 +498,21 @@ export default function DeviceHarmonicSettingsPanel({
         command?: { id: string; createdAt?: string; expiresAt?: string | null };
       };
       if (!res.ok) {
+        // 비밀번호가 틀리면 비밀번호 창에서 알려 준다
+        if (data.code === "INVALID_PASSWORD") return data.code;
         setStatus({
           tone: "err",
           title: "명령 등록 실패",
           detail:
             data.code === "ACTIVE_COMMAND_EXISTS"
               ? "HMI가 처리 중인 다른 명령이 있습니다. 해당 명령의 응답을 받은 뒤 다시 시도하세요."
+              : data.code === "OTA_IN_PROGRESS"
+                ? "펌웨어 업데이트가 진행 중입니다. 업데이트가 끝난 뒤 다시 시도하세요."
               : data.code === "NOT_SUPPORTED"
                 ? "200A 모델만 고조파 설정을 지원합니다."
                 : (data.message ?? data.code ?? `HTTP ${res.status}`),
         });
-        return;
+        return data.code ?? `HTTP_${res.status}`;
       }
       const id = data.command?.id ?? "";
       const ttl = commandTtlText(data.command?.createdAt, data.command?.expiresAt);
@@ -485,15 +524,17 @@ export default function DeviceHarmonicSettingsPanel({
         detail: waitingDetail(ttl),
         commandId: id || undefined,
       });
+      return undefined;
     } catch {
       setStatus({ tone: "err", title: "네트워크 오류" });
+      return "NETWORK";
     } finally {
       setBusy(false);
     }
   };
 
   const requestLoad = () => {
-    if (locked) return;
+    if (locked || otaLocked) return;
     if (dirty && !window.confirm("적용하지 않은 변경이 있습니다. 불러온 값으로 덮어쓸까요?")) return;
     setEdits({});
     void sendCommand(
@@ -506,7 +547,7 @@ export default function DeviceHarmonicSettingsPanel({
   };
 
   const apply = () => {
-    if (locked || !row) return;
+    if (locked || otaLocked || !row) return;
     if (errorCount > 0) {
       setStatus({
         tone: "err",
@@ -522,36 +563,77 @@ export default function DeviceHarmonicSettingsPanel({
     }
     const mod = selectedMod;
     const sent = { ...changes };
-    void sendCommand(
-      { module: mod, power: "setHarmonic", fields: sent },
-      (id, prevUpdatedAt) => ({ kind: "apply", id, prevUpdatedAt, mod, sent }),
-      "변경사항 적용 대기 중",
-      (ttl) =>
-        `M${mod + 1} · ${Object.keys(sent).length}개 값 · HMI가 다음 명령 조회(폴링) 때 적용하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
+    const summary = `대상: M${mod + 1} 모듈 · 바뀐 값 ${Object.keys(sent).length}개 적용`;
+    openPasswordAsk(summary, undefined, (password) =>
+      sendCommand(
+        { module: mod, power: "setHarmonic", fields: sent, password },
+        (id, prevUpdatedAt) => ({ kind: "apply", id, prevUpdatedAt, mod, sent }),
+        "변경사항 적용 대기 중",
+        (ttl) =>
+          `M${mod + 1} · ${Object.keys(sent).length}개 값 · HMI가 다음 명령 조회(폴링) 때 적용하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
+      ),
     );
   };
 
-  const requestReset = () => {
-    if (locked || !row) return;
-    const mod = selectedMod;
-    if (
-      !window.confirm(
-        `M${mod + 1} 모듈의 고조파 설정을 제조사 초기값으로 복원할까요?\n\n` +
-          "제조사가 정해 둔 고정값으로 모두 바뀝니다:\n" +
-          "차수 3, 5, 7 … 27 · 슬롯 1~5만 사용 · 크기·위상은 제조사 기본 표 값 · c_kcmp 5120\n" +
-          "(HMI 고조파 설정 화면의 Set Default와 같습니다. 지금 바꾼 값은 모두 사라집니다.)",
-      )
-    ) {
+  /** 확인 창(1 위험 경고)을 띄운다. 비밀번호가 맞아야(서버 확인) 명령이 등록된다 */
+  const openPasswordAsk = (
+    summary: string,
+    extra: string[] | undefined,
+    send: (password: string) => Promise<string | undefined>,
+  ) => {
+    setPwText("");
+    setPwError(null);
+    setPwAsk({ step: 1, summary, extra, send });
+  };
+
+  const nextAskStep = () => {
+    setPwAsk((cur) => (cur && cur.step < 3 ? { ...cur, step: (cur.step + 1) as 2 | 3 } : cur));
+  };
+
+  const closePasswordAsk = () => {
+    if (pwBusy) return;
+    setPwAsk(null);
+    setPwText("");
+    setPwError(null);
+  };
+
+  const submitPassword = async () => {
+    if (!pwAsk || pwBusy) return;
+    if (!pwText) {
+      setPwError("비밀번호를 입력하세요.");
       return;
     }
-    setEdits({});
-    void sendCommand(
-      { module: mod, power: "setHarmonic", fields: { reset: 1 } },
-      (id, prevUpdatedAt) => ({ kind: "reset", id, prevUpdatedAt, mod }),
-      "제조사 초기값 복원 대기 중",
-      (ttl) =>
-        `M${mod + 1} · HMI가 다음 명령 조회(폴링) 때 제조사 초기값으로 복원하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
-    );
+    setPwBusy(true);
+    const code = await pwAsk.send(pwText);
+    setPwBusy(false);
+    if (code === "INVALID_PASSWORD") {
+      setPwText("");
+      setPwError("비밀번호가 맞지 않습니다. 관리자에게 확인하세요.");
+      return;
+    }
+    setPwAsk(null);
+    setPwText("");
+    setPwError(null);
+  };
+
+  const requestReset = () => {
+    if (locked || otaLocked || !row) return;
+    const mod = selectedMod;
+    const extra = [
+      "제조사가 정해 둔 고정값으로 모두 바뀝니다: 차수 3, 5, 7 … 27 · 슬롯 1~5만 사용 · 크기·위상은 제조사 기본 표 값 · c_kcmp 5120",
+      "HMI 고조파 설정 화면의 Set Default와 같습니다. 지금 바꾼 값은 모두 사라집니다.",
+    ];
+    openPasswordAsk(`대상: M${mod + 1} 모듈 · 제조사 초기값으로 복원`, extra, async (password) => {
+      const code = await sendCommand(
+        { module: mod, power: "setHarmonic", fields: { reset: 1 }, password },
+        (id, prevUpdatedAt) => ({ kind: "reset", id, prevUpdatedAt, mod }),
+        "제조사 초기값 복원 대기 중",
+        (ttl) =>
+          `M${mod + 1} · HMI가 다음 명령 조회(폴링) 때 제조사 초기값으로 복원하고 다시 읽은 값을 올립니다(명령 유효 ${ttl}).`,
+      );
+      if (!code) setEdits({});
+      return code;
+    });
   };
 
   // ---- 화면 -------------------------------------------------------------------
@@ -602,6 +684,18 @@ export default function DeviceHarmonicSettingsPanel({
           ) : null}
         </div>
 
+        {supported && ota.busy ? (
+          <StatusCard
+            status={{
+              tone: "err",
+              title: "펌웨어 업데이트 진행 중 — 고조파 설정 사용 불가",
+              detail:
+                `${OTA_STATE_TEXT[ota.state] ?? ota.state} (시작 ${formatKst(ota.since)}). ` +
+                "업데이트 중에는 HMI가 명령을 받지 않고, 재부팅 뒤 새 펌웨어가 늦게 실행할 수 있어 " +
+                "「설정값 불러오기」·「변경사항 적용」·「제조사 초기값 복원」을 막았습니다. 업데이트가 끝나면 자동으로 풀립니다.",
+            }}
+          />
+        ) : null}
         {status ? <StatusCard status={status} /> : null}
 
         {!supported ? (
@@ -612,7 +706,7 @@ export default function DeviceHarmonicSettingsPanel({
               <button
                 type="button"
                 className="device-harm-load"
-                disabled={locked}
+                disabled={locked || otaLocked}
                 aria-busy={pending?.kind === "load"}
                 title="HMI에 저장된 모든 모듈의 고조파 설정을 읽어 옵니다 (장비 값은 바뀌지 않음)"
                 onClick={requestLoad}
@@ -647,7 +741,7 @@ export default function DeviceHarmonicSettingsPanel({
                     <button
                       type="button"
                       className="device-settings-save device-harm-apply"
-                      disabled={locked || !dirty}
+                      disabled={locked || otaLocked || !dirty}
                       aria-busy={pending?.kind === "apply"}
                       title="노란 테두리로 바뀐 값만 선택한 모듈에 보냅니다"
                       onClick={apply}
@@ -677,7 +771,7 @@ export default function DeviceHarmonicSettingsPanel({
                     <button
                       type="button"
                       className="device-harm-secondary device-harm-reset"
-                      disabled={locked}
+                      disabled={locked || otaLocked}
                       aria-busy={pending?.kind === "reset"}
                       title="선택한 모듈을 제조사가 정해 둔 고정 초기값으로 바꿉니다"
                       onClick={requestReset}
@@ -758,6 +852,10 @@ export default function DeviceHarmonicSettingsPanel({
 
             <ul className="device-lte-help">
               <li>
+                <strong>⚠️ 고조파 설정을 잘못 바꾸면 현장 공진·모듈 파손 등 심각한 사고가 날 수 있습니다. 반드시
+                관리자의 허가를 받고 관리자의 관리 하에서만 변경하세요.</strong> 적용·복원 전에 경고 창이 두 번 뜨고, 고조파 설정 비밀번호가 맞아야 전송됩니다.
+              </li>
+              <li>
                 HMI의 고조파 파라미터 설정 화면과 같은 값입니다. 모듈마다 13개 슬롯의 사용 여부·차수·크기·위상·c_kcmp를
                 바꿀 수 있습니다.
               </li>
@@ -781,6 +879,131 @@ export default function DeviceHarmonicSettingsPanel({
           </div>
         )}
       </div>
+
+      {pwAsk ? (
+        <div
+          className="module-power-confirm-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closePasswordAsk();
+          }}
+        >
+          <form
+            key={pwAsk.step}
+            className="module-power-confirm device-harm-ask"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="harm-pw-title"
+            aria-describedby="harm-pw-desc"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pwAsk.step < 3) nextAskStep();
+              else void submitPassword();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") closePasswordAsk();
+            }}
+          >
+            <div className="device-harm-ask-steps" aria-hidden="true">
+              {[1, 2, 3].map((n) => (
+                <span key={n} className={n <= pwAsk.step ? "on" : undefined} />
+              ))}
+            </div>
+            {pwAsk.step === 1 ? (
+              <>
+                <p className="module-power-confirm-kicker device-harm-ask-kicker--warn">⚠️ 위험 경고 · 1/3</p>
+                <h4 id="harm-pw-title" className="module-power-confirm-title">
+                  모듈 고조파 설정을 변경합니다
+                </h4>
+                <div id="harm-pw-desc" className="module-power-confirm-desc">
+                  <p className="device-harm-ask-target">{pwAsk.summary}</p>
+                  {pwAsk.extra?.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                  <p className="device-harm-ask-danger">
+                    고조파 설정 값을 잘못 바꾸면 현장에서 <strong>공진이 발생하거나 모듈이 파손</strong>되는 등 심각한
+                    설비 사고로 이어질 수 있습니다.
+                  </p>
+                  <p>
+                    반드시 <strong>관리자의 허가</strong>를 받고, 관리자의 관리·입회 하에서만 진행하세요.
+                  </p>
+                </div>
+              </>
+            ) : pwAsk.step === 2 ? (
+              <>
+                <p className="module-power-confirm-kicker device-harm-ask-kicker--warn">⚠️ 최종 확인 · 2/3</p>
+                <h4 id="harm-pw-title" className="module-power-confirm-title">
+                  관리자의 허가를 받았습니까?
+                </h4>
+                <div id="harm-pw-desc" className="module-power-confirm-desc">
+                  <p className="device-harm-ask-target">{pwAsk.summary}</p>
+                  <p>관리자의 허가를 받았고, 관리자의 관리 하에 이 변경을 진행하는 것이 맞습니까?</p>
+                  <p className="device-harm-ask-danger">
+                    다음 단계에서 비밀번호가 맞으면 명령이 HMI로 전송되어 실제 장비 값이 바뀝니다. 허가를 받지
+                    않았다면 「취소」를 누르세요.
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="module-power-confirm-kicker">관리자 비밀번호 확인 · 3/3</p>
+                <h4 id="harm-pw-title" className="module-power-confirm-title">
+                  고조파 설정 비밀번호를 입력하세요
+                </h4>
+                <p id="harm-pw-desc" className="module-power-confirm-desc">
+                  {pwAsk.summary}
+                  <br />
+                  비밀번호가 맞을 때만 명령이 HMI로 전송됩니다.
+                </p>
+                <input
+                  type="password"
+                  className="device-harm-pw-input"
+                  autoFocus
+                  autoComplete="off"
+                  inputMode="numeric"
+                  aria-label="고조파 설정 비밀번호"
+                  aria-invalid={pwError ? true : undefined}
+                  value={pwText}
+                  disabled={pwBusy}
+                  onChange={(e) => {
+                    setPwText(e.target.value);
+                    setPwError(null);
+                  }}
+                />
+                {pwError ? (
+                  <p className="device-harm-pw-error" role="alert">
+                    {pwError}
+                  </p>
+                ) : null}
+              </>
+            )}
+            <div className="module-power-confirm-actions">
+              <button
+                type="button"
+                className="module-power-confirm-cancel"
+                disabled={pwBusy}
+                autoFocus={pwAsk.step < 3}
+                onClick={closePasswordAsk}
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                className="module-power-confirm-submit module-power-confirm-submit--off"
+                disabled={pwBusy}
+              >
+                {pwAsk.step === 1
+                  ? "위험을 이해했습니다"
+                  : pwAsk.step === 2
+                    ? "허가를 받았습니다"
+                    : pwBusy
+                      ? "확인 중…"
+                      : "확인 후 전송"}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -494,19 +494,19 @@ test("setHarmonic: 200A only, target module, checked fields go out in the poll",
       (err: unknown) => err instanceof CommandError && err.code === code && err.httpStatus === 400,
     );
 
-  await rejects({ installationId: "PSVG-RNDTEST5", module: 1, power: "setHarmonic" }, "INVALID_FIELDS");
+  await rejects({ installationId: "PSVG-RNDTEST5", module: 1, power: "setHarmonic", password: "6158" }, "INVALID_FIELDS");
   await rejects(
-    { installationId: "PSVG-RNDTEST5", module: 1, power: "setHarmonic", fields: { amp1: 2 } },
+    { installationId: "PSVG-RNDTEST5", module: 1, power: "setHarmonic", password: "6158", fields: { amp1: 2 } },
     "INVALID_FIELDS",
   );
   await rejects(
-    { installationId: "PSVG-RNDTEST5", module: 6, power: "setHarmonic", fields: { amp1: 0.5 } },
+    { installationId: "PSVG-RNDTEST5", module: 6, power: "setHarmonic", password: "6158", fields: { amp1: 0.5 } },
     "INVALID_MODULE",
   );
 
   repo.moduleTypes.set("PSVG-RNDTEST5", "v5");
   await rejects(
-    { installationId: "PSVG-RNDTEST5", module: 1, power: "setHarmonic", fields: { amp1: 0.5 } },
+    { installationId: "PSVG-RNDTEST5", module: 1, power: "setHarmonic", password: "6158", fields: { amp1: 0.5 } },
     "NOT_SUPPORTED",
   );
 
@@ -514,7 +514,7 @@ test("setHarmonic: 200A only, target module, checked fields go out in the poll",
   const cmd = await service.create({
     installationId: "PSVG-RNDTEST5",
     module: 1,
-    power: "setHarmonic",
+    power: "setHarmonic", password: "6158",
     fields: { en2: true, amp3: 0.123456, deg4: -12.5 },
   });
   assert.equal(cmd.power, "setHarmonic");
@@ -536,7 +536,7 @@ test("setHarmonic: reset goes alone", async () => {
       service.create({
         installationId: "PSVG-RNDTEST5",
         module: 0,
-        power: "setHarmonic",
+        power: "setHarmonic", password: "6158",
         fields: { reset: 1, ord1: 3 },
       }),
     (err: unknown) => err instanceof CommandError && err.code === "INVALID_FIELDS",
@@ -544,10 +544,74 @@ test("setHarmonic: reset goes alone", async () => {
   const cmd = await service.create({
     installationId: "PSVG-RNDTEST5",
     module: 0,
-    power: "setHarmonic",
+    power: "setHarmonic", password: "6158",
     fields: { reset: 1 },
   });
   assert.deepEqual(cmd.fields, { reset: 1 });
+});
+
+test("setHarmonic: refused without the right password, nothing is stored", async () => {
+  const repo = new InMemoryRepo();
+  repo.moduleTypes.set("PSVG-RNDTEST5", "v3v4");
+  const service = createCommandService(repo, { maxModules: 6, ttlSeconds: 60, harmonicPassword: "6158" });
+  const badPassword = (password: string | null | undefined, fields: Record<string, number>) =>
+    assert.rejects(
+      () => service.create({ installationId: "PSVG-RNDTEST5", module: 1, power: "setHarmonic", fields, password }),
+      (err: unknown) => err instanceof CommandError && err.code === "INVALID_PASSWORD" && err.httpStatus === 403,
+    );
+  await badPassword(undefined, { amp1: 0.5 });
+  await badPassword(null, { amp1: 0.5 });
+  await badPassword("", { amp1: 0.5 });
+  await badPassword("1234", { amp1: 0.5 });
+  await badPassword("61580", { reset: 1 });
+  assert.equal(repo.commands.length, 0);
+
+  // 읽기(불러오기)는 비밀번호가 필요 없다
+  const load = await service.create({ installationId: "PSVG-RNDTEST5", module: 0, power: "refreshHarmonicSettings" });
+  assert.equal(load.power, "refreshHarmonicSettings");
+
+  const cmd = await service.create({
+    installationId: "PSVG-RNDTEST5",
+    module: 1,
+    power: "setHarmonic",
+    fields: { amp1: 0.5 },
+    password: "6158",
+  });
+  assert.deepEqual(cmd.fields, { amp1: 0.5 });
+  assert.equal(JSON.stringify(cmd).includes("6158"), false);
+});
+
+test("harmonic settings commands are refused during a firmware update, other commands are not", async () => {
+  const repo = new InMemoryRepo() as InMemoryRepo & {
+    otaBusy: boolean;
+    getOtaBusy(installationId: string, now: Date): Promise<{ busy: false } | { busy: true; state: string; since: Date }>;
+  };
+  repo.otaBusy = true;
+  repo.getOtaBusy = async () =>
+    repo.otaBusy ? { busy: true, state: "downloading", since: new Date() } : { busy: false };
+  repo.moduleTypes.set("PSVG-RNDTEST5", "v3v4");
+  const service = createCommandService(repo, { maxModules: 6, ttlSeconds: 60 });
+  const otaRejects = (input: Parameters<typeof service.create>[0]) =>
+    assert.rejects(
+      () => service.create(input),
+      (err: unknown) => err instanceof CommandError && err.code === "OTA_IN_PROGRESS" && err.httpStatus === 409,
+    );
+
+  await otaRejects({ installationId: "PSVG-RNDTEST5", module: 0, power: "refreshHarmonicSettings" });
+  await otaRejects({ installationId: "PSVG-RNDTEST5", module: 2, power: "setHarmonic", password: "6158", fields: { amp1: 0.5 } });
+  await otaRejects({ installationId: "PSVG-RNDTEST5", module: 2, power: "setHarmonic", password: "6158", fields: { reset: 1 } });
+  // 고조파 설정만 막는다
+  const other = await service.create({ installationId: "PSVG-RNDTEST5", module: 3, power: "refresh" });
+  assert.equal(other.power, "refresh");
+
+  repo.otaBusy = false;
+  const cmd = await service.create({
+    installationId: "PSVG-RNDTEST5",
+    module: 2,
+    power: "setHarmonic", password: "6158",
+    fields: { amp1: 0.5 },
+  });
+  assert.equal(cmd.power, "setHarmonic");
 });
 
 test("refreshHarmonics: unknown device type is let through (the HMI answers)", async () => {

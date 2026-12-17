@@ -111,6 +111,8 @@ const createCommandSchema = z.object({
   power: z.string().min(1),
   requestedBy: z.string().trim().optional().nullable(),
   moduleType: z.string().trim().optional().nullable(),
+  /** setHarmonic 비밀번호. 명령에 저장하지 않고 로그에도 남기지 않는다 */
+  password: z.string().max(64).optional().nullable(),
   fields: z
     .record(
       z.string(),
@@ -876,6 +878,7 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
           requestedBy: parsed.data.requestedBy ?? request.user.username,
           fields: parsed.data.fields ?? null,
           moduleType: parsed.data.moduleType ?? null,
+          password: parsed.data.password ?? null,
         });
         server.log.info(
           {

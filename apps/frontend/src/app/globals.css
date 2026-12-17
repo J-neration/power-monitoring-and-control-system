@@ -14558,6 +14558,91 @@ button.device-harm-onoff:disabled {
   cursor: not-allowed;
 }
 
+/* 고조파 설정 쓰기 확인 창: 1 위험 경고 → 2 관리자 허가 → 3 비밀번호 (module-power-confirm 모달 재사용) */
+.device-harm-ask {
+  width: min(460px, 100%);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.device-harm-ask-steps {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.device-harm-ask-steps span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.device-harm-ask-steps span.on {
+  background: #f87171;
+}
+
+.device-harm-ask-kicker--warn {
+  color: #fca5a5;
+  font-size: 11px;
+}
+
+.device-harm-ask .module-power-confirm-desc p {
+  margin: 0 0 8px;
+}
+
+.device-harm-ask .module-power-confirm-desc p:last-child {
+  margin-bottom: 0;
+}
+
+.device-harm-ask-target {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.device-harm-ask-danger {
+  padding: 10px 12px;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  background: rgba(127, 29, 29, 0.28);
+  color: #fecaca;
+}
+
+.device-harm-ask strong {
+  color: #fef2f2;
+}
+.device-harm-pw-input {
+  width: 100%;
+  height: 40px;
+  margin-top: 12px;
+  padding: 0 12px;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.28);
+  color: rgba(240, 253, 250, 0.95);
+  font-size: 16px;
+  letter-spacing: 0.3em;
+}
+
+.device-harm-pw-input:focus {
+  outline: none;
+  border-color: rgba(250, 204, 21, 0.7);
+}
+
+.device-harm-pw-input[aria-invalid="true"] {
+  border-color: rgba(248, 113, 113, 0.85);
+}
+
+.device-harm-pw-error {
+  margin: 8px 0 0;
+  color: #fca5a5;
+  font-size: 13px;
+}
+
+.device-harm-pw-input + .module-power-confirm-actions,
+.device-harm-pw-error + .module-power-confirm-actions {
+  margin-top: 16px;
+}
+
 .device-harm-reset {
   margin-left: auto;
   border-color: rgba(251, 191, 36, 0.45);

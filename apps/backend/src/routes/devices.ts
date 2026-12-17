@@ -7,6 +7,7 @@ import { toUserContext } from "../modules/auth/auth.service.js";
 import type { JwtPayload } from "../modules/auth/auth.types.js";
 import { faultService } from "../services/faultService.js";
 import { settingsService } from "../services/settingsService.js";
+import { otaStatusService } from "../services/otaStatusService.js";
 import * as viewingState from "../lib/viewingState.js";
 import { wsHub } from "../lib/wsHub.js";
 import { resolveHistoryQuery } from "../lib/historyRange.js";
@@ -137,10 +138,13 @@ export const deviceRoutes: FastifyPluginAsync = async (server) => {
     }
     const settings = await settingsService.getByInstallationId(id);
     const adminSessionActive = await viewingState.isAdminSessionActive(id);
+    // 펌웨어 업데이트 진행 중이면 고조파 설정 화면이 버튼을 막는다 (서버도 OTA_IN_PROGRESS 로 거절).
+    const otaBusy = await otaStatusService.busy(id);
     return reply.send({
       settings,
       adminSessionActive,
       webSettingsActive: false,
+      otaBusy,
     });
   });
 

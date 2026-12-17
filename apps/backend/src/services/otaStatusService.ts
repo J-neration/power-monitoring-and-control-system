@@ -83,4 +83,51 @@ export const otaStatusService = {
       take: Math.min(Math.max(limit, 1), 200),
     });
   },
+
+  /**
+   * 펌웨어 업데이트가 진행 중인지 (고조파 설정 명령을 막는 기준).
+   *
+   * HMI(HMI_STM32F767 lte_modem.c)는 ota 명령을 받으면 바로 ACK 하고, 같은 NetworkTask 안에서
+   * 다운로드·검증·플래시 쓰기·재부팅까지 한다. 그동안 명령 폴링이 멈추므로 그 사이 등록된 명령은
+   * 재부팅 뒤 새 펌웨어(자체 점검 60초 중일 수도 있음)가 늦게 실행한다. 그래서 서버에서 막는다.
+   *
+   * 진행 중 = 가장 최근 ota 명령이
+   *  - 아직 HMI 가 안 가져감(pending/sent), 또는
+   *  - ACK 됐고 그 뒤 끝 상태(confirmed/rolled_back/failed) 보고가 없으며,
+   *    마지막 소식(ACK 또는 진행 보고)이 OTA_BUSY_WINDOW_MINUTES(기본 30분) 안.
+   * 보고가 끊긴 채 남아도 창이 지나면 풀린다(영원히 막히지 않게).
+   */
+  async busy(installationId: string, now: Date = new Date()): Promise<OtaBusy> {
+    const cmd = await prisma.deviceCommand.findFirst({
+      where: { installationId, power: "ota" },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true, status: true, ackedAt: true, expiresAt: true },
+    });
+    if (!cmd) return { busy: false };
+
+    if (cmd.status === "pending" || cmd.status === "sent") {
+      if (cmd.expiresAt && cmd.expiresAt < now) return { busy: false };
+      return { busy: true, state: "waiting", since: cmd.createdAt };
+    }
+    if (cmd.status !== "acked") return { busy: false }; // failed / expired / cancelled
+
+    const last = await prisma.otaStatusEvent.findFirst({
+      where: { installationId, createdAt: { gte: cmd.createdAt } },
+      orderBy: { createdAt: "desc" },
+      select: { state: true, createdAt: true },
+    });
+    if (last && (OTA_FINAL_STATES as readonly string[]).includes(last.state)) return { busy: false };
+
+    const lastNews = Math.max(last?.createdAt.getTime() ?? 0, cmd.ackedAt?.getTime() ?? cmd.createdAt.getTime());
+    if (now.getTime() - lastNews > OTA_BUSY_WINDOW_MS) return { busy: false };
+    return { busy: true, state: last?.state ?? "downloading", since: cmd.createdAt };
+  },
 };
+
+/** 끝 상태 보고 없이 이만큼 소식이 없으면 업데이트가 끝난 것으로 본다. */
+export const OTA_BUSY_WINDOW_MS = Number(process.env.OTA_BUSY_WINDOW_MINUTES ?? 30) * 60_000;
+
+export type OtaBusy =
+  | { busy: false }
+  /** state: waiting(HMI가 아직 안 가져감) 또는 마지막 진행 보고(downloading, installing …) */
+  | { busy: true; state: string; since: Date };
