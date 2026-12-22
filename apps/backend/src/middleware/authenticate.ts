@@ -1,6 +1,10 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { toUserContext } from "../modules/auth/auth.service.js";
 import type { JwtPayload } from "../modules/auth/auth.types.js";
+import {
+  isSessionValid,
+  SESSION_REVOKED_MESSAGE,
+} from "../modules/auth/sessionCheck.js";
 
 /**
  * Fastify preHandler: Authorization: Bearer <token> 검증
@@ -15,11 +19,16 @@ export const authenticate = async (
     return reply.status(401).send({ message: "인증이 필요합니다." });
   }
   const token = authHeader.split(" ")[1];
+  let payload: JwtPayload;
   try {
-    const payload = request.server.jwt.verify<JwtPayload>(token);
+    payload = request.server.jwt.verify<JwtPayload>(token);
     request.user = toUserContext(payload);
   } catch {
     return reply.status(401).send({ message: "유효하지 않은 토큰입니다." });
+  }
+  // 비밀번호를 바꿨거나 계정이 꺼졌으면 그 전 토큰은 거절한다.
+  if (!(await isSessionValid(payload))) {
+    return reply.status(401).send({ message: SESSION_REVOKED_MESSAGE });
   }
 };
 

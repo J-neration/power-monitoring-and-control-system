@@ -28,7 +28,10 @@ async function checkAdmin() {
     return;
   }
 
-  if (res.status === 401) redirect("/login");
+  // 쿠키가 남아 있으면 미들웨어가 /login 을 되돌려 보내므로, 쿠키를 지우는 경로로 보낸다.
+  if (res.status === 401) {
+    redirect("/api/auth/session-expired?reason=revoked&from=/admin/sites");
+  }
   if (!res.ok) return;
 
   const data = (await res.json()) as { user?: { role?: string } };

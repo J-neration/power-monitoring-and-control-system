@@ -9,6 +9,7 @@ function LoginCard() {
   const searchParams = useSearchParams();
   const idleReason = searchParams.get("reason") === "idle";
   const passwordChanged = searchParams.get("reason") === "password-changed";
+  const revokedReason = searchParams.get("reason") === "revoked";
   /** 로그인 전에 보던 페이지. 로그인 성공 후 이곳으로 돌아간다 */
   const returnTo = safeReturnPath(searchParams.get("from"));
 
@@ -17,7 +18,9 @@ function LoginCard() {
   const [error, setError] = useState(
     idleReason
       ? "장시간 입력이 없어 보안을 위해 로그아웃되었습니다. 다시 로그인해 주세요."
-      : "",
+      : revokedReason
+        ? "비밀번호가 바뀌었거나 로그인이 만료되어 로그아웃되었습니다. 다시 로그인해 주세요."
+        : "",
   );
   const [notice, setNotice] = useState(
     passwordChanged

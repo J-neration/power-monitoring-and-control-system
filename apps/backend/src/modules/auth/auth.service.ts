@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import type { JwtPayload, UserContext } from "./auth.types.js";
 import { assertValidPassword } from "./passwordPolicy.js";
 import { prisma } from "../../lib/prisma.js";
+import { forgetSession } from "./sessionCheck.js";
 
 export const LOGIN_INVALID_MESSAGE =
   "아이디 또는 비밀번호가 올바르지 않습니다.";
@@ -83,10 +84,15 @@ export const changeOwnPassword = async (
     );
   }
 
+  // 바꾼 시각보다 먼저 발급된 토큰은 모두 거절된다 (이 기기·다른 기기 모두 로그아웃).
   await prisma.user.update({
     where: { id: user.id },
-    data: { passwordHash: await hashPassword(newPassword) },
+    data: {
+      passwordHash: await hashPassword(newPassword),
+      passwordChangedAt: new Date(),
+    },
   });
+  forgetSession(user.id);
 };
 
 /* ─── JWT payload → UserContext 변환 ─────────────── */
@@ -184,12 +190,16 @@ export const userManagementService = {
     if (data.newPassword) {
       assertValidPassword(data.newPassword);
     }
-    return prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id },
       data: {
         ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+        // 관리자가 비밀번호를 바꿔도 그 계정의 기존 로그인은 모두 끊는다.
         ...(data.newPassword
-          ? { passwordHash: await hashPassword(data.newPassword) }
+          ? {
+              passwordHash: await hashPassword(data.newPassword),
+              passwordChangedAt: new Date(),
+            }
           : {}),
         ...(data.clientKey !== undefined ? { clientKey: data.clientKey } : {}),
         ...(data.siteId !== undefined ? { siteId: data.siteId } : {}),
@@ -204,7 +214,13 @@ export const userManagementService = {
         updatedAt: true,
       },
     });
+    forgetSession(id);
+    return updated;
   },
 
-  delete: (id: string) => prisma.user.delete({ where: { id } }),
+  delete: async (id: string) => {
+    const deleted = await prisma.user.delete({ where: { id } });
+    forgetSession(id);
+    return deleted;
+  },
 };
