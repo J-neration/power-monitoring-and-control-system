@@ -17,14 +17,12 @@ export default function ChangePasswordButton({
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
 
   useEffect(() => {
     if (active) return;
     setOpen(false);
     setForm(EMPTY);
     setError(null);
-    setDone(false);
   }, [active]);
 
   function close() {
@@ -68,13 +66,13 @@ export default function ChangePasswordButton({
       const data = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) {
         setError(data.message ?? `비밀번호를 바꾸지 못했습니다. (${res.status})`);
+        setSaving(false);
         return;
       }
-      close();
-      setDone(true);
+      // 서버가 로그인을 끊었다. 화면 상태도 버리고 로그인 화면으로 간다 (저장 중 상태는 그대로 둔다).
+      window.location.assign("/login?reason=password-changed");
     } catch {
       setError("서버에 연결할 수 없습니다.");
-    } finally {
       setSaving(false);
     }
   }
@@ -85,18 +83,10 @@ export default function ChangePasswordButton({
         <button
           type="button"
           className="header-side-password-btn"
-          onClick={() => {
-            setDone(false);
-            setOpen(true);
-          }}
+          onClick={() => setOpen(true)}
         >
           비밀번호 변경
         </button>
-        {done ? (
-          <p className="header-side-password-ok" role="status">
-            비밀번호가 변경되었습니다.
-          </p>
-        ) : null}
       </div>
     );
   }

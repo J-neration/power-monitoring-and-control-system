@@ -438,11 +438,6 @@ body {
   color: #fca5a5;
 }
 
-.header-side-password-ok {
-  font-size: 12px;
-  color: #5eead4;
-}
-
 .header-side-password-save {
   flex: 1;
   padding: 6px 0;
@@ -11089,6 +11084,15 @@ body.pmcs-control-room .global-header:hover {
   padding: 10px 12px;
   background: rgba(248, 113, 113, 0.08);
   border: 1px solid rgba(248, 113, 113, 0.2);
+  border-radius: 8px;
+}
+
+.login-notice {
+  font-size: 13px;
+  color: #5eead4;
+  padding: 10px 12px;
+  background: rgba(45, 212, 191, 0.08);
+  border: 1px solid rgba(45, 212, 191, 0.22);
   border-radius: 8px;
 }
 
