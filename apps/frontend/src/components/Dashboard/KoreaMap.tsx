@@ -525,13 +525,6 @@ export default function KoreaMap({
         )}
       </div>
 
-      {/* Hint */}
-      <div className={`map-zoom-hint${zoom > INITIAL_ZOOM * 1.05 ? " active" : ""}`}>
-        {zoom > INITIAL_ZOOM * 1.05
-          ? "드래그로 이동 · 스크롤로 확대/축소"
-          : "스크롤로 확대 · 드래그로 이동"}
-      </div>
-
       {/* Tooltip (fixed, follows cursor) */}
       {tooltip && (
         <div
