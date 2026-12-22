@@ -26,6 +26,13 @@ export function postPeriodMinFromLte(lte: unknown): number | null {
 /** 실제 수신 간격을 볼 때 읽는 최근 텔레메트리 수 (간격 5개) */
 const OBSERVED_SAMPLE_COUNT = 6;
 
+/**
+ * 이보다 긴 간격은 전송 주기가 아니라 장비가 꺼져 있던(통신이 끊겼던) 시간으로 보고 뺀다.
+ * 가장 긴 주기 60분 + LTE 재연결 등으로 늦는 여유 15분.
+ * 빼지 않으면 오랜만에 켠 10분 장비가 60분 장비로 보여 원격 연결 창·명령이 65분으로 잡힌다.
+ */
+export const OUTAGE_GAP_MIN = 75;
+
 const snapPeriodMin = (ms: number): number => {
   const min = ms / 60_000;
   if (min <= 15) return 10;
@@ -35,6 +42,7 @@ const snapPeriodMin = (ms: number): number => {
 
 /**
  * 최근 수신 시각들(순서 무관)에서 실제 전송 주기(분, 10/30/60).
+ * OUTAGE_GAP_MIN 보다 긴 간격(꺼져 있던 시간)은 먼저 뺀다.
  * max(이웃 간격의 중앙값, 가장 최근 간격)을 가장 가까운 주기로 맞춘다: 15분 이하 10, 45분 이하 30, 그 위 60.
  * 최근 간격을 함께 보는 이유: HMI 에서 10→30분으로 바꾼 직후에는 중앙값이 아직 10분이다.
  * 최근 간격이 짧으면(갱신 명령으로 추가 보고) 중앙값이 받쳐 준다.
@@ -45,7 +53,7 @@ export function observedPostPeriodMin(times: Date[]): number | null {
   const diffs: number[] = [];
   for (let i = 1; i < ms.length; i += 1) {
     const d = ms[i] - ms[i - 1];
-    if (d > 0) diffs.push(d);
+    if (d > 0 && d <= OUTAGE_GAP_MIN * 60_000) diffs.push(d);
   }
   if (diffs.length === 0) return null;
   const latest = diffs[diffs.length - 1];
