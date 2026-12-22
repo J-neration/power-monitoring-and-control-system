@@ -47,6 +47,48 @@ export const login = async (username: string, password: string) => {
   return { payload, user: safeUser };
 };
 
+/* ─── 내 비밀번호 변경 (로그인한 본인) ──────────────── */
+export const CURRENT_PASSWORD_INVALID_MESSAGE =
+  "현재 비밀번호가 올바르지 않습니다.";
+
+export class PasswordChangeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PasswordChangeError";
+  }
+}
+
+export const changeOwnPassword = async (
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+) => {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || !user.isActive) {
+    throw new PasswordChangeError("계정을 찾을 수 없습니다.");
+  }
+
+  const valid = await verifyPassword(currentPassword, user.passwordHash);
+  if (!valid) throw new PasswordChangeError(CURRENT_PASSWORD_INVALID_MESSAGE);
+
+  if (currentPassword === newPassword) {
+    throw new PasswordChangeError("새 비밀번호가 현재 비밀번호와 같습니다.");
+  }
+
+  try {
+    assertValidPassword(newPassword, { username: user.username });
+  } catch (err) {
+    throw new PasswordChangeError(
+      err instanceof Error ? err.message : "비밀번호가 올바르지 않습니다.",
+    );
+  }
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await hashPassword(newPassword) },
+  });
+};
+
 /* ─── JWT payload → UserContext 변환 ─────────────── */
 export const toUserContext = (payload: JwtPayload): UserContext => {
   if (payload.role === "ADMIN") {
