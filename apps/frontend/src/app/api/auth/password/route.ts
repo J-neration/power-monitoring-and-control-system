@@ -31,10 +31,20 @@ export async function POST(request: NextRequest) {
     });
     const data = await res.json().catch(() => ({}));
     const retryAfter = res.headers.get("retry-after");
-    return NextResponse.json(data, {
+    const response = NextResponse.json(data, {
       status: res.status,
       headers: retryAfter ? { "Retry-After": retryAfter } : undefined,
     });
+    // 바꾼 뒤에는 로그아웃시킨다. 새 비밀번호로 다시 로그인하게 한다.
+    if (res.ok) {
+      response.cookies.set("pmcs_token", "", {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+      });
+    }
+    return response;
   } catch {
     return NextResponse.json({ message: "서버에 연결할 수 없습니다." }, { status: 503 });
   }
