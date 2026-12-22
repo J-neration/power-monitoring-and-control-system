@@ -14,7 +14,8 @@ import { authRoutes } from "./modules/auth/auth.routes.js";
 import { adminRoutes } from "./routes/admin.js";
 import { inspectionRoutes } from "./routes/inspection.js";
 import { alarmRoutes } from "./routes/alarms.js";
-import type { UserContext } from "./modules/auth/auth.types.js";
+import type { JwtPayload, UserContext } from "./modules/auth/auth.types.js";
+import { isSessionValid } from "./modules/auth/sessionCheck.js";
 import { wsHub } from "./lib/wsHub.js";
 
 /* -----------------------------------------------
@@ -263,7 +264,8 @@ export const buildServer = async (env: Env) => {
         const token = request.cookies.pmcs_token;
         try {
           if (!token) throw new Error("missing token");
-          server.jwt.verify(token);
+          const payload = server.jwt.verify<JwtPayload>(token);
+          if (!(await isSessionValid(payload))) throw new Error("session revoked");
         } catch {
           await reply.code(401).send({ message: "Unauthorized" });
         }

@@ -9,6 +9,7 @@ import {
   CURRENT_PASSWORD_INVALID_MESSAGE,
 } from "./auth.service.js";
 import type { JwtPayload } from "./auth.types.js";
+import { isSessionValid, SESSION_REVOKED_MESSAGE } from "./sessionCheck.js";
 import {
   LoginLockedError,
   assertNotLocked,
@@ -83,6 +84,9 @@ export const authRoutes: FastifyPluginAsync = async (server) => {
     } catch {
       return reply.status(401).send({ message: "유효하지 않은 토큰입니다." });
     }
+    if (!(await isSessionValid(payload))) {
+      return reply.status(401).send({ message: SESSION_REVOKED_MESSAGE });
+    }
 
     const parsed = changePasswordBodySchema.safeParse(request.body);
     if (!parsed.success) {
@@ -124,10 +128,17 @@ export const authRoutes: FastifyPluginAsync = async (server) => {
       return reply.status(401).send({ message: "인증이 필요합니다." });
     }
     const token = authHeader.split(" ")[1];
+    let payload: JwtPayload;
     try {
-      const payload = server.jwt.verify<JwtPayload>(token);
-      const ctx = toUserContext(payload);
-      return reply.send({ user: ctx });
+      payload = server.jwt.verify<JwtPayload>(token);
+    } catch {
+      return reply.status(401).send({ message: "유효하지 않은 토큰입니다." });
+    }
+    if (!(await isSessionValid(payload))) {
+      return reply.status(401).send({ message: SESSION_REVOKED_MESSAGE });
+    }
+    try {
+      return reply.send({ user: toUserContext(payload) });
     } catch {
       return reply.status(401).send({ message: "유효하지 않은 토큰입니다." });
     }

@@ -4,6 +4,7 @@ import { watchFactsService } from "../services/watchFactsService.js";
 import { harmonicService } from "../services/harmonicService.js";
 import { authenticate, requireAdmin, requireFaultReader } from "../middleware/authenticate.js";
 import { toUserContext } from "../modules/auth/auth.service.js";
+import { isSessionValid } from "../modules/auth/sessionCheck.js";
 import type { JwtPayload } from "../modules/auth/auth.types.js";
 import { faultService } from "../services/faultService.js";
 import { settingsService } from "../services/settingsService.js";
@@ -48,8 +49,11 @@ const historyPreHandler = async (request: FastifyRequest, reply: FastifyReply) =
   if (authHeader?.startsWith("Bearer ")) {
     try {
       const payload = request.server.jwt.verify<JwtPayload>(authHeader.slice("Bearer ".length));
-      request.user = toUserContext(payload);
-      return;
+      if (await isSessionValid(payload)) {
+        request.user = toUserContext(payload);
+        return;
+      }
+      return reply.status(401).send({ message: "다시 로그인해 주세요." });
     } catch {
       /* Railway 토큰은 로컬 서명과 다를 수 있다. */
     }
