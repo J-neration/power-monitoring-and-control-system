@@ -8,6 +8,8 @@ import { safeReturnPath } from "../../../lib/safeReturnPath";
 function LoginCard() {
   const searchParams = useSearchParams();
   const idleReason = searchParams.get("reason") === "idle";
+  const passwordChanged = searchParams.get("reason") === "password-changed";
+  const revokedReason = searchParams.get("reason") === "revoked";
   /** 로그인 전에 보던 페이지. 로그인 성공 후 이곳으로 돌아간다 */
   const returnTo = safeReturnPath(searchParams.get("from"));
 
@@ -16,6 +18,13 @@ function LoginCard() {
   const [error, setError] = useState(
     idleReason
       ? "장시간 입력이 없어 보안을 위해 로그아웃되었습니다. 다시 로그인해 주세요."
+      : revokedReason
+        ? "비밀번호가 바뀌었거나 로그인이 만료되어 로그아웃되었습니다. 다시 로그인해 주세요."
+        : "",
+  );
+  const [notice, setNotice] = useState(
+    passwordChanged
+      ? "비밀번호가 변경되었습니다. 새 비밀번호로 다시 로그인해 주세요."
       : "",
   );
   const [loading, setLoading] = useState(false);
@@ -23,6 +32,7 @@ function LoginCard() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setNotice("");
 
     if (!username || !password) {
       setError("아이디와 비밀번호를 입력해주세요.");
@@ -115,6 +125,11 @@ function LoginCard() {
           />
         </div>
 
+        {notice && (
+          <p className="login-notice" role="status">
+            {notice}
+          </p>
+        )}
         {error && <p className="login-error">{error}</p>}
 
         <button

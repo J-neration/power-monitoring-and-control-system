@@ -366,8 +366,11 @@ function resolveCoords(
   const parts = address
     .replace(/특별시|광역시|특별자치시|특별자치도/g, "")
     .split(/\s+/);
+  // 도 이름("전라남도")이 시 이름("목포시")보다 길어 먼저 걸리지 않게, 도는 맨 뒤에 본다.
   const allKeys = Object.keys(CITY_COORDS).sort(
-    (a, b) => b.length - a.length,
+    (a, b) =>
+      Number(a.endsWith("도")) - Number(b.endsWith("도")) ||
+      b.length - a.length,
   );
   for (const key of allKeys) {
     if (!address.includes(key)) continue;
@@ -523,13 +526,6 @@ export default function KoreaMap({
             ↺
           </button>
         )}
-      </div>
-
-      {/* Hint */}
-      <div className={`map-zoom-hint${zoom > INITIAL_ZOOM * 1.05 ? " active" : ""}`}>
-        {zoom > INITIAL_ZOOM * 1.05
-          ? "드래그로 이동 · 스크롤로 확대/축소"
-          : "스크롤로 확대 · 드래그로 이동"}
       </div>
 
       {/* Tooltip (fixed, follows cursor) */}

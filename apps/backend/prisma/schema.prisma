@@ -70,6 +70,9 @@ model User {
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
 
+  /// 비밀번호를 마지막으로 바꾼 시각. 이보다 먼저 발급된 로그인 토큰은 거절한다 (다른 기기 로그아웃)
+  passwordChangedAt DateTime?
+
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

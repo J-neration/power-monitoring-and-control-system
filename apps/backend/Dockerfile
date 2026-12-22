@@ -39,6 +39,10 @@ FROM node:22.23.4-trixie-slim
 ENV NODE_ENV=production
 WORKDIR /app
 
+# Perl 은 쓰지 않으므로 지운다. Debian 필수 패키지라 강제 옵션이 필요하다.
+# (CVE-2026-151128·151129: Debian 수정판이 없어 배포 전 취약점 확인에서 막힘)
+RUN dpkg --purge --force-remove-essential --force-depends perl-base
+
 COPY --from=deps /app/apps/backend/node_modules apps/backend/node_modules
 COPY --from=build /app/apps/backend/dist apps/backend/dist
 COPY apps/backend/package.json apps/backend/prisma.config.ts apps/backend/

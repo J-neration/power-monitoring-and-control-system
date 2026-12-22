@@ -2026,6 +2026,7 @@ export const UserScalarFieldEnum = {
   siteId: 'siteId',
   isActive: 'isActive',
   lastLoginAt: 'lastLoginAt',
+  passwordChangedAt: 'passwordChangedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
