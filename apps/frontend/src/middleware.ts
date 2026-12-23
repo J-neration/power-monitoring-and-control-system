@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyHs256Jwt } from "./lib/verifyJwt";
 import { safeReturnPath } from "./lib/safeReturnPath";
-import { relativeRedirect } from "./lib/relativeRedirect";
 
 const PUBLIC_PATHS = ["/login"];
 const COOKIE_NAME = "pmcs_token";
@@ -22,7 +21,9 @@ export async function middleware(request: NextRequest) {
 
   // /admin 인덱스 → sites (loading.tsx + page redirect() 무한 로딩 회피)
   if (pathname === "/admin" || pathname === "/admin/") {
-    return relativeRedirect("/admin/sites");
+    const url = request.nextUrl.clone();
+    url.pathname = "/admin/sites";
+    return NextResponse.redirect(url);
   }
 
   let token = request.cookies.get(COOKIE_NAME)?.value;
@@ -44,16 +45,16 @@ export async function middleware(request: NextRequest) {
 
   // 토큰 없음 → 보호 라우트 접근 시 /login 리다이렉트
   if (!token && !isPublic) {
+    const loginUrl = new URL("/login", request.url);
     // 쿼리(?tab= 등)까지 기억해야 로그인 후 같은 화면으로 돌아간다
-    const params = new URLSearchParams({ from: pathname + request.nextUrl.search });
-    // request.url 기준 절대 주소는 prod 에서 내부 호스트명이 될 수 있어 상대 경로로 보낸다
-    return finish(relativeRedirect(`/login?${params}`));
+    loginUrl.searchParams.set("from", pathname + request.nextUrl.search);
+    return finish(NextResponse.redirect(loginUrl));
   }
 
   // 이미 로그인 상태에서 /login 접근 → from 이 있으면 그 페이지로, 없으면 대시보드로
   if (token && isPublic) {
     const from = safeReturnPath(request.nextUrl.searchParams.get("from"));
-    return finish(relativeRedirect(from));
+    return finish(NextResponse.redirect(new URL(from, request.url)));
   }
 
   return finish(NextResponse.next());

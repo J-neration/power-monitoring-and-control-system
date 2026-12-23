@@ -40,7 +40,7 @@ import {
   compareKoNumeric,
   deriveSiteStatus,
   installationMatchesFilter,
-  siteHasInstallations,
+  pickInitialSite,
   siteMatchesFilter,
   siteHasCommLost,
   sortSitesByName,
@@ -131,8 +131,8 @@ export default function DashboardClient({
   canAckAlarms?: boolean;
 }) {
   const router = useRouter();
-  // 처음 선택할 현장: 설치지점이 있는 첫 현장 (빈 현장은 목록·지도·순환에서 숨기므로 고르지 않는다)
-  const initialSite = sites.find(siteHasInstallations) ?? sites[0];
+  // 처음 선택할 현장: 출고검사가 아닌, 설치지점이 있는 첫 현장 (목록과 같은 이름순)
+  const initialSite = pickInitialSite(sites);
   const [selectedSiteId, setSelectedSiteId] = useState<string>(
     initialSite?.id ?? "",
   );
