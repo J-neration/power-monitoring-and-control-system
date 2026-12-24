@@ -25,6 +25,8 @@ import {
   harmonicVoltRecordedAt,
 } from "../services/harmonicService.js";
 import { getInstallationInfo } from "../services/installationInfoService.js";
+import { settingsEventService, SOURCE_TEXT } from "../services/settingsEventService.js";
+import { changeText, SETTINGS_EVENT_SOURCES } from "../lib/settingsEvents.js";
 import { wsHub } from "../lib/wsHub.js";
 import { retentionConfig } from "../lib/retentionConfig.js";
 import { bodyToText, pickIccid, receiverLogService } from "../services/receiverLogService.js";
@@ -51,6 +53,8 @@ type ReceiverBody = {
   installationId?: string;
   /** USIM ICCID — DB `Installation.iccid`와 매칭되면 해당 설치지점으로 처리 */
   iccid?: string;
+  /** 설정 변경 이벤트를 보내는 펌웨어: 마지막으로 매긴 이벤트 번호 (POST /receiver/settings-events) */
+  setSeq?: unknown;
   value?: number | string;
   moduleStatus?: number[];
   numOfMods?: number | string;
@@ -208,6 +212,33 @@ const receiverSettingsSchema = z.object({
     })
     .optional()
     .catch(undefined),
+});
+
+const settingValueSchema = z.union([z.number().finite(), z.string().max(32), z.boolean(), z.null()]);
+
+/**
+ * POST /receiver/settings-events — HMI 가 찾은 설정 변경 (값이 바뀔 때만).
+ * seq: HMI 가 매긴 번호 (재부팅해도 이어짐) · agoSec: 몇 초 전에 바뀌었는지 ·
+ * source: screen | module | boot | remote | algo · commandId: remote 일 때 그 명령.
+ * key 는 설정 스냅샷과 같은 이름 (basic: ccr·tpf …, harmonic: enN·ordN·ampN·degN·kcmpN, lte: postPeriodMin).
+ */
+const receiverSettingsEventsSchema = z.object({
+  iccid: z.string().min(1),
+  events: z
+    .array(
+      z.object({
+        seq: z.number().int().min(1),
+        agoSec: z.number().int().min(0).max(30 * 24 * 3600),
+        source: z.enum(SETTINGS_EVENT_SOURCES),
+        commandId: z.string().max(64).optional().nullable(),
+        group: z.enum(["basic", "lte", "harmonic"]),
+        mod: z.number().int().min(0).max(5).nullable(),
+        key: z.string().min(1).max(32),
+        from: settingValueSchema,
+        to: settingValueSchema,
+      }),
+    )
+    .max(100),
 });
 
 /**
@@ -670,6 +701,15 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
       ts: body.ts,
     });
 
+    // setSeq: 설정 변경 이벤트를 보내는 펌웨어가 마지막으로 매긴 번호 (없으면 옛 펌웨어)
+    if (identity.installationId) {
+      const setSeq =
+        typeof body.setSeq === "number" && Number.isInteger(body.setSeq) && body.setSeq >= 0
+          ? body.setSeq
+          : null;
+      await settingsEventService.noteTelemetrySeq(identity.installationId, setSeq);
+    }
+
     // fault 이벤트 저장 (faults 배열이 있고 비어있지 않은 경우)
     const rawFaults = Array.isArray(body.faults) ? body.faults : [];
     const validFaults = rawFaults
@@ -778,6 +818,55 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
           }
         : null,
     });
+  });
+
+  /**
+   * POST /receiver/settings-events — HMI 가 찾은 설정 변경 이벤트.
+   * 응답 lastSeq: 서버가 받은 마지막 번호. HMI 는 그 번호까지 지운다 (재전송은 서버가 걸러 낸다).
+   */
+  server.post("/settings-events", async (request, reply) => {
+    if (!hasValidApiKey(request)) {
+      return reply.status(401).send({ message: "Unauthorized" });
+    }
+    const obj = parseJsonObject(request.body);
+    if (!obj) {
+      return reply.status(400).send({ message: "Invalid JSON body" });
+    }
+    const parsed = receiverSettingsEventsSchema.safeParse(obj);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        message: "Invalid request body",
+        errors: parsed.error.flatten(),
+      });
+    }
+    try {
+      const result = await settingsEventService.receive(parsed.data);
+      if (result.logged > 0) {
+        wsHub.broadcast({ type: "settings_updated", installationId: result.installationId });
+      }
+      mailAdminAlerts(
+        result.installationId,
+        result.alarmed.map((g) => {
+          const text = SOURCE_TEXT[g.source] ?? g.source;
+          const shown = g.changes.slice(0, 3).map(changeText).join(", ");
+          const more = g.changes.length > 3 ? ` 외 ${g.changes.length - 3}건` : "";
+          return {
+            summary: `설정 변경 (${text})`,
+            headline: `설정 변경 (${text})`,
+            change: `${shown}${more}`,
+          };
+        }),
+      );
+      return reply.send({ ok: true, lastSeq: result.lastSeq });
+    } catch (error) {
+      if (error instanceof SettingsError) {
+        return reply
+          .status(error.httpStatus)
+          .send({ code: error.code, message: error.message });
+      }
+      server.log.error({ error }, "Failed to save settings events");
+      return reply.status(500).send({ message: "Failed to save settings events" });
+    }
   });
 
   /**

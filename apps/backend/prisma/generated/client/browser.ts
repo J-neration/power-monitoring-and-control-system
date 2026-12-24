@@ -54,6 +54,14 @@ export type Installation = Prisma.InstallationModel
  */
 export type InstallationDeviceSettings = Prisma.InstallationDeviceSettingsModel
 /**
+ * Model SettingsChangeLog
+ * 설정 변경 이력.
+ * - 이벤트를 보내는 펌웨어: HMI 가 알려 준 경로(source)와 바뀐 시각으로 남긴다.
+ * - 옛 펌웨어: 새 설정 스냅샷을 이전 것과 비교해, 관제 명령으로 설명되는 변경은 그 명령·관리자로,
+ * 설명되지 않는 변경은 source = outside (현장에서 바뀜, 경로 모름) 로 남긴다.
+ */
+export type SettingsChangeLog = Prisma.SettingsChangeLogModel
+/**
  * Model Device
  * =========================
  *  * 3) Device (최신 텔레메트리)

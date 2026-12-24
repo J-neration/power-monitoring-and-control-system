@@ -135,7 +135,15 @@ export function alarmState(row: { clearedAt: Date | null; ackedAt: Date | null }
 }
 
 /** 로그인 계정이 볼 수 있는 현장 + 출고검사·숨긴 현장 제외 */
+/**
+ * 설정 변경 알람(kind "settings", settingsEventService)은 관리자만 본다.
+ * 설정 화면 자체가 관리자 전용이고, 고객에게는 현장 작업 기록일 뿐이다.
+ */
+const adminOnlyKindsWhere = (ctx: UserContext) =>
+  ctx.role === "ADMIN" ? {} : { kind: { in: [...ALARM_KINDS] as string[] } };
+
 const visibleAlarmWhere = (ctx: UserContext) => ({
+  ...adminOnlyKindsWhere(ctx),
   installation: {
     site: { ...siteWhereFilter(ctx), ...NOT_INSPECTION_SITE.site, hidden: false },
   },
@@ -361,6 +369,7 @@ export async function alarmHistory(
   const visible = visibleAlarmWhere(ctx);
   const rows = await prisma.alarm.findMany({
     where: {
+      ...adminOnlyKindsWhere(ctx),
       raisedAt: { gte: opts.from, lt: opts.to },
       installation: {
         ...visible.installation,
