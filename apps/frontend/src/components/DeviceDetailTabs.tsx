@@ -10,6 +10,7 @@ import DeviceSettingsPanel from "./DeviceSettingsPanel";
 import DeviceFirmwarePanel from "./DeviceFirmwarePanel";
 import DeviceSettingsSyncBar from "./DeviceSettingsSyncBar";
 import DeviceLteSettingsPanel from "./DeviceLteSettingsPanel";
+import DeviceHmiPasswordPanel from "./DeviceHmiPasswordPanel";
 import DeviceHarmonicSettingsPanel from "./DeviceHarmonicSettingsPanel";
 import DeviceDataRefreshButton from "./DeviceDataRefreshButton";
 import DeviceFaultHistory from "./DeviceFaultHistory";
@@ -30,7 +31,7 @@ import { useWsEvents } from "../hooks/useWsEvents";
 type Tab = "monitor" | "analytics" | "settings" | "firmware" | "faults";
 
 /** 설정 탭 안의 하위 탭 */
-type SettingsSubTab = "module" | "harmonic" | "lte";
+type SettingsSubTab = "module" | "harmonic" | "lte" | "password";
 
 const TABS: readonly Tab[] = ["monitor", "analytics", "settings", "firmware", "faults"];
 
@@ -351,6 +352,15 @@ export default function DeviceDetailTabs({
             >
               LTE 통신 설정
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settingsSubTab === "password"}
+              className={`monitor-view-chip${settingsSubTab === "password" ? " active" : ""}`}
+              onClick={() => setSettingsSubTab("password")}
+            >
+              HMI 비밀번호
+            </button>
           </div>
           {settingsSubTab === "module" && (
           <>
@@ -455,6 +465,14 @@ export default function DeviceDetailTabs({
             />
           </div>
           </>
+          )}
+          {settingsSubTab === "password" && isAdmin && (
+          <div className="device-settings-layout">
+            <DeviceHmiPasswordPanel
+              installationId={device.installationId}
+              requestedBy={adminUsername}
+            />
+          </div>
           )}
         </div>
       )}
