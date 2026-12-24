@@ -7,6 +7,7 @@ import type { DeviceStatus, Site } from "../types/site";
 import {
   deriveSiteStatus,
   installationMatchesFilter,
+  pickInitialSite,
   siteHasInstallations,
   siteMatchesFilter,
   sortByLabel,
@@ -90,6 +91,33 @@ describe("ordering", () => {
       site("다", [{ status: "offline" }]),
     ];
     assert.deepEqual(sortSitesByPriority(sites).map((s) => s.name), ["나", "다", "가"]);
+  });
+});
+
+describe("initial dashboard site", () => {
+  const inspection = (s: Site) => ({ ...s, inspection: true }) as Site;
+
+  it("skips the inspection site even when its name sorts first", () => {
+    const sites = [
+      inspection(site("(주) 출고검사", [{ status: "running" }])),
+      site("나 현장", [{ status: "running" }]),
+      site("가 현장", []),
+    ];
+    assert.equal(pickInitialSite(sites)?.name, "나 현장");
+  });
+
+  it("uses the same name order as the list, not the API order", () => {
+    const sites = [site("다 현장", [{ status: "running" }]), site("나 현장", [{ status: "running" }])];
+    assert.equal(pickInitialSite(sites)?.name, "나 현장");
+  });
+
+  it("falls back to the inspection site when it is the only one with installations", () => {
+    const sites = [site("가 현장", []), inspection(site("출고검사", [{ status: "running" }]))];
+    assert.equal(pickInitialSite(sites)?.name, "출고검사");
+  });
+
+  it("returns undefined for no sites", () => {
+    assert.equal(pickInitialSite([]), undefined);
   });
 });
 

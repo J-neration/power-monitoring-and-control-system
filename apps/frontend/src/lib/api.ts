@@ -122,6 +122,7 @@ export const fetchSites = async (): Promise<Site[]> => {
       client: string;
       region: string;
       address: string;
+      inspection?: boolean;
       installations: Array<{
         id: string;
         label: string;
@@ -135,6 +136,7 @@ export const fetchSites = async (): Promise<Site[]> => {
     client: s.client,
     region: s.region,
     address: s.address,
+    inspection: s.inspection === true,
     installations: s.installations.map((inst) => ({
       id: inst.id,
       label: inst.label,
