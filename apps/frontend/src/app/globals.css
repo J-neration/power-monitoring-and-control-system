@@ -14443,6 +14443,25 @@ body.pmcs-control-room .global-header:hover {
   margin-top: 6px;
 }
 
+.device-hmi-pw-last {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: rgba(226, 232, 240, 0.72);
+}
+
+.device-hmi-pw-last--ok {
+  color: #6ee7b7;
+}
+
+.device-hmi-pw-last--pending {
+  color: #fde68a;
+}
+
+.device-hmi-pw-last--err {
+  color: #fca5a5;
+}
+
 /* 모듈 고조파 설정 card (DeviceHarmonicSettingsPanel)
  * 패널이 혼자인 layout 에서는 :first-child 규칙(flex 0 0 auto)에 걸려 줄어들지 않아,
  * 내용이 길면 탭 본문(overflow hidden)에 아래가 잘린다. 줄어들고 패널 안에서 스크롤되게 한다. */

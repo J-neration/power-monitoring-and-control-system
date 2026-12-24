@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useWsEvents } from "../hooks/useWsEvents";
 import { StatusCard, type StatusBanner } from "./DeviceSettingsPanel";
 import { commandDeadlineMs, commandTtlText, useCommandWatch } from "../lib/commandExpiry";
@@ -14,6 +14,38 @@ type Props = {
 const PASSWORD_LENGTH = 4;
 const isHmiPassword = (v: string) => /^[0-9]{4}$/.test(v);
 const digitsOnly = (v: string) => v.replace(/[^0-9]/g, "").slice(0, PASSWORD_LENGTH);
+
+/** 마지막 setPassword 명령 (기록 API, 비밀번호는 서버가 빼고 준다) */
+type LastCommand = {
+  id: string;
+  status: string;
+  requestedBy: string | null;
+  createdAt: string;
+  ackedAt: string | null;
+  ackMessage: string | null;
+  expiresAt: string | null;
+};
+
+const LAST_STATUS_TEXT: Record<string, { text: string; tone: "ok" | "err" | "pending" }> = {
+  pending: { text: "변경 대기 중 (HMI가 아직 가져가지 않음)", tone: "pending" },
+  sent: { text: "변경 중 (HMI가 가져감, 응답 대기)", tone: "pending" },
+  acked: { text: "변경 완료", tone: "ok" },
+  failed: { text: "변경 실패", tone: "err" },
+  expired: { text: "만료 — 비밀번호 안 바뀜", tone: "err" },
+  cancelled: { text: "취소됨 — 비밀번호 안 바뀜", tone: "err" },
+};
+
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleString("ko-KR", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
 
 /**
  * 설정 탭 > HMI 비밀번호: HMI 화면 비밀번호를 원격으로 바꾼다 (관리자만, 설정 탭 자체가 관리자 전용).
@@ -29,8 +61,50 @@ export default function DeviceHmiPasswordPanel({ installationId, requestedBy }: 
   const [pendingExpiry, setPendingExpiry] = useState<{ deadline: number; ttl: string } | null>(null);
   const [status, setStatus] = useState<StatusBanner | null>(null);
 
+  /** undefined = 불러오는 중, null = 기록 없음 */
+  const [last, setLast] = useState<LastCommand | null | undefined>(undefined);
+
   const pendingRef = useRef<string | null>(null);
   pendingRef.current = pendingCommandId;
+
+  /**
+   * 마지막 비밀번호 변경 명령. 다른 화면에 다녀와도 상태를 알 수 있게, 아직 진행 중이면
+   * 이어서 기다린다(실시간 알림 + useCommandWatch).
+   */
+  const loadLast = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams({ installationId, power: "setPassword", limit: "1" });
+      const res = await fetch(`/api/receiver/commands/history?${qs.toString()}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        setLast(null);
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as { commands?: LastCommand[] };
+      const cmd = data.commands?.[0] ?? null;
+      setLast(cmd);
+      if (cmd && (cmd.status === "pending" || cmd.status === "sent") && !pendingRef.current) {
+        const ttl = commandTtlText(cmd.createdAt, cmd.expiresAt);
+        pendingRef.current = cmd.id;
+        setPendingExpiry({ deadline: commandDeadlineMs(cmd.expiresAt), ttl });
+        setPendingCommandId(cmd.id);
+        setStatus({
+          tone: "pending",
+          title: cmd.status === "sent" ? "변경 중" : "변경 대기 중",
+          detail: `${formatTime(cmd.createdAt)}에 보낸 변경을 HMI가 처리하는 중입니다(명령 유효 ${ttl}).`,
+          commandId: cmd.id,
+        });
+      }
+    } catch {
+      setLast(null);
+    }
+  }, [installationId]);
+
+  useEffect(() => {
+    void loadLast();
+  }, [loadLast]);
 
   const locked = busy || pendingCommandId !== null;
   const pwValid = isHmiPassword(pw);
@@ -41,6 +115,7 @@ export default function DeviceHmiPasswordPanel({ installationId, requestedBy }: 
     if (pendingRef.current !== cmdId) return;
     pendingRef.current = null;
     setPendingCommandId(null);
+    void loadLast();
     if (result === "acked") {
       setStatus({
         tone: "ok",
@@ -130,6 +205,7 @@ export default function DeviceHmiPasswordPanel({ installationId, requestedBy }: 
         detail: `HMI가 다음 명령 조회(폴링) 시 적용합니다(명령 유효 ${ttl}).`,
         commandId: id || undefined,
       });
+      void loadLast();
     } catch {
       setStatus({ tone: "err", title: "네트워크 오류" });
     } finally {
@@ -156,6 +232,37 @@ export default function DeviceHmiPasswordPanel({ installationId, requestedBy }: 
             if (ready && !locked) setAsking(true);
           }}
         >
+          <dl className="device-lte-current">
+            <div className="device-lte-current-row">
+              <dt className="device-settings-field-label">마지막 원격 변경</dt>
+              <dd
+                className={`device-hmi-pw-last${last ? ` device-hmi-pw-last--${LAST_STATUS_TEXT[last.status]?.tone ?? "err"}` : ""}`}
+              >
+                {last === undefined
+                  ? "불러오는 중…"
+                  : last === null
+                    ? "기록 없음"
+                    : (LAST_STATUS_TEXT[last.status]?.text ?? last.status) +
+                      (last.status === "failed" && last.ackMessage ? ` (HMI 응답: ${last.ackMessage})` : "")}
+              </dd>
+            </div>
+            {last ? (
+              <div className="device-lte-current-row">
+                <dt className="device-settings-field-label">보낸 시각 · 보낸 사람</dt>
+                <dd className="device-lte-current-time">
+                  <time dateTime={last.createdAt}>{formatTime(last.createdAt)}</time>
+                  {last.requestedBy ? ` · ${last.requestedBy}` : ""}
+                  {last.status === "acked" && last.ackedAt ? (
+                    <>
+                      {" "}
+                      (적용 <time dateTime={last.ackedAt}>{formatTime(last.ackedAt)}</time>)
+                    </>
+                  ) : null}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+
           <div className="device-hmi-pw-fields">
             <label className="device-settings-field">
               <span className="device-settings-field-label">새 비밀번호 (숫자 4자리)</span>

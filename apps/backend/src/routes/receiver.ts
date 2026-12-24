@@ -1202,15 +1202,17 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
     "/commands/history",
     { preHandler: requireAdmin },
     async (request, reply) => {
-      const { installationId, limit } = request.query as {
+      const { installationId, limit, power } = request.query as {
         installationId?: string;
         limit?: string;
+        power?: string;
       };
       const parsedLimit = limit ? Number.parseInt(limit, 10) : 50;
       try {
         const commands = await commandService.history({
           installationId: installationId ?? "",
           limit: Number.isFinite(parsedLimit) ? parsedLimit : 50,
+          power: power ?? null,
         });
         return reply.send({ commands, policy: commandService.policy });
       } catch (error) {

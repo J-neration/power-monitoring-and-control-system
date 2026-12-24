@@ -158,9 +158,9 @@ class InMemoryRepo {
     return cmd;
   }
 
-  async listHistory(installationId: string, limit: number) {
+  async listHistory(installationId: string, limit: number, power?: DeviceCommand["power"]) {
     return this.commands
-      .filter((c) => c.installationId === installationId)
+      .filter((c) => c.installationId === installationId && (!power || c.power === power))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, limit);
   }
@@ -703,6 +703,30 @@ test("setPassword: module 0 only, 4 digits, sent to the HMI once and never shown
   const acked = await service.ack({ id: cmd.id, ok: true, message: "setPassword applied" });
   assert.equal(acked.status, "acked");
   assert.equal(acked.fields, null);
+});
+
+test("history by power: a reloaded screen finds its last setPassword among other commands", async () => {
+  const repo = new InMemoryRepo();
+  const service = createCommandService(repo, { maxModules: 6, ttlSeconds: 60 });
+
+  const pw = await service.create({
+    installationId: "PSVG-RNDTEST5",
+    module: 0,
+    power: "setPassword",
+    fields: { password: "1357" },
+  });
+  await service.create({ installationId: "PSVG-RNDTEST5", module: 1, power: "refresh" });
+
+  const rows = await service.history({ installationId: "PSVG-RNDTEST5", power: "setPassword", limit: 1 });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, pw.id);
+  assert.equal(rows[0].status, "pending");
+  assert.equal(rows[0].fields, null, "history never shows the password");
+
+  await assert.rejects(
+    () => service.history({ installationId: "PSVG-RNDTEST5", power: "nope" }),
+    (err: unknown) => err instanceof CommandError && err.code === "INVALID_POWER",
+  );
 });
 
 test("setPassword: password is wiped when the command expires or is cancelled", async () => {
