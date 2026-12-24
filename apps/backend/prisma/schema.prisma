@@ -42,6 +42,10 @@ enum DeviceCommandPower {
   /// fields = { enN, ordN, ampN, degN, kcmpN (N 1..13) } 또는 { reset: 1 } (HMI 화면의 기본값 복원).
   /// HMI 는 적용 후 POST /receiver/settings (settings.harmonic 포함) 를 보내고 ACK
   setHarmonic
+  /// HMI 화면 비밀번호 변경 (관리자만). module 0, fields = { password: 숫자 4자리 문자열 }.
+  /// HMI 는 EEPROM 에 저장·화면에 바로 적용 후 ACK. 비밀번호는 HMI 가 가져가는 순간,
+  /// 또는 만료·취소될 때 명령에서 지운다 (DB 에 남기지 않음)
+  setPassword
 }
 
 enum DeviceCommandStatus {

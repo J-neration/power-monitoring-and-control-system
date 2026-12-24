@@ -32,10 +32,16 @@ class InMemoryRepo {
         c.status = "expired";
         c.ackedAt = now;
         c.ackMessage = "expired by server ttl";
+        if (c.power === "setPassword") c.fields = null;
         n++;
       }
     }
     return n;
+  }
+
+  async clearFields(id: string) {
+    const cmd = this.commands.find((c) => c.id === id);
+    if (cmd) cmd.fields = null;
   }
 
   async findActiveByInstallationModule(installationId: string, module: number) {
@@ -653,6 +659,78 @@ test("setLte: module 0 only, postPeriodMin 10/30/60, fields go out in the poll",
   assert.equal(polled.id, cmd.id);
   assert.equal(polled.power, "setLte");
   assert.deepEqual(polled.fields, { postPeriodMin: 60 });
+});
+
+test("setPassword: module 0 only, 4 digits, sent to the HMI once and never shown back", async () => {
+  const repo = new InMemoryRepo();
+  const service = createCommandService(repo, { maxModules: 6, ttlSeconds: 60 });
+  const rejects = (input: Parameters<typeof service.create>[0], code: string) =>
+    assert.rejects(
+      () => service.create(input),
+      (err: unknown) => err instanceof CommandError && err.code === code && err.httpStatus === 400,
+    );
+
+  await rejects(
+    { installationId: "PSVG-RNDTEST5", module: 1, power: "setPassword", fields: { password: "1234" } },
+    "INVALID_MODULE",
+  );
+  for (const bad of ["123", "12345", "12a4", " 1234", 1234, null]) {
+    await rejects(
+      { installationId: "PSVG-RNDTEST5", module: 0, power: "setPassword", fields: { password: bad } },
+      "INVALID_FIELDS",
+    );
+  }
+  await rejects({ installationId: "PSVG-RNDTEST5", module: 0, power: "setPassword" }, "INVALID_FIELDS");
+
+  const cmd = await service.create({
+    installationId: "PSVG-RNDTEST5",
+    module: 0,
+    power: "setPassword",
+    fields: { password: "0420", extra: 1 },
+  });
+  assert.equal(cmd.power, "setPassword");
+  assert.equal(cmd.fields, null, "create answer must not carry the password");
+  assert.equal((await service.history({ installationId: "PSVG-RNDTEST5" }))[0].fields, null);
+
+  // Only the HMI gets it, leading zero kept, extra keys dropped
+  const polled = await service.poll("PSVG-RNDTEST5");
+  assert.equal(polled.id, cmd.id);
+  assert.equal(polled.power, "setPassword");
+  assert.deepEqual(polled.fields, { password: "0420" });
+  // ...and the server forgets it once the HMI took it
+  assert.equal(repo.commands[0].fields, null);
+
+  const acked = await service.ack({ id: cmd.id, ok: true, message: "setPassword applied" });
+  assert.equal(acked.status, "acked");
+  assert.equal(acked.fields, null);
+});
+
+test("setPassword: password is wiped when the command expires or is cancelled", async () => {
+  const repo = new InMemoryRepo();
+  const service = createCommandService(repo, { maxModules: 6, ttlSeconds: 60 });
+
+  await service.create({
+    installationId: "PSVG-RNDTEST5",
+    module: 0,
+    power: "setPassword",
+    fields: { password: "1111" },
+    expiresAt: new Date(Date.now() - 1000),
+  });
+  assert.deepEqual(repo.commands[0].fields, { password: "1111" });
+  assert.deepEqual(await service.poll("PSVG-RNDTEST5"), NO_COMMAND);
+  assert.equal(repo.commands[0].status, "expired");
+  assert.equal(repo.commands[0].fields, null);
+
+  const cmd = await service.create({
+    installationId: "PSVG-RNDTEST5",
+    module: 0,
+    power: "setPassword",
+    fields: { password: "2222" },
+  });
+  const cancelled = await service.cancel({ id: cmd.id, by: "admin" });
+  assert.equal(cancelled.status, "cancelled");
+  assert.equal(cancelled.fields, null);
+  assert.equal(repo.commands[1].fields, null);
 });
 
 test("hasPending is true only until the HMI polls an unexpired command", async () => {

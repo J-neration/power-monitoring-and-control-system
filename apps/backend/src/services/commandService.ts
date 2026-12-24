@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { type Prisma } from "../../prisma/generated/client/client.js";
+import { Prisma } from "../../prisma/generated/client/client.js";
 import type {
   DeviceCommand,
   DeviceCommandPower,
@@ -59,7 +59,7 @@ type CreateInput = {
   power: string;
   requestedBy?: string | null;
   expiresAt?: Date | null;
-  /** setBasic partial field map; setLte { postPeriodMin }; setHarmonic { enN, ordN, ampN, degN, kcmpN } or { reset: 1 } */
+  /** setBasic partial field map; setLte { postPeriodMin }; setPassword { password }; setHarmonic { enN, ordN, ampN, degN, kcmpN } or { reset: 1 } */
   fields?: Record<string, number | string | boolean | null> | null;
   /** Settings form moduleType; used when the stored snapshot type is stale. */
   moduleType?: string | null;
@@ -88,7 +88,10 @@ type CommandRepository = {
    * (lib/remoteReach.ts). Optional: test repos without it keep the plain TTL.
    */
   getPostPeriodMin?(installationId: string): Promise<number>;
+  /** Also wipes the fields (password) of setPassword commands it expires. */
   expireCommands(now: Date): Promise<number>;
+  /** Drop a command's fields: setPassword once the HMI took it or it was cancelled. */
+  clearFields(id: string): Promise<void>;
   findActiveByInstallationModule(
     installationId: string,
     module: number,
@@ -170,6 +173,20 @@ class PrismaCommandRepository implements CommandRepository {
   }
 
   async expireCommands(now: Date): Promise<number> {
+    // HMI 비밀번호 명령은 만료와 함께 비밀번호도 지운다
+    const secret = await prisma.deviceCommand.updateMany({
+      where: {
+        power: "setPassword",
+        status: { in: ["pending", "sent"] },
+        expiresAt: { lt: now },
+      },
+      data: {
+        status: "expired",
+        ackedAt: now,
+        ackMessage: "expired by server ttl",
+        fields: Prisma.DbNull,
+      },
+    });
     const result = await prisma.deviceCommand.updateMany({
       where: {
         status: { in: ["pending", "sent"] },
@@ -181,7 +198,11 @@ class PrismaCommandRepository implements CommandRepository {
         ackMessage: "expired by server ttl",
       },
     });
-    return result.count;
+    return secret.count + result.count;
+  }
+
+  async clearFields(id: string): Promise<void> {
+    await prisma.deviceCommand.updateMany({ where: { id }, data: { fields: Prisma.DbNull } });
   }
 
   async findActiveByInstallationModule(
@@ -371,6 +392,7 @@ const parsePower = (power: string): DeviceCommandPower | null => {
   if (normalized === "refreshHarmonicSettings") return "refreshHarmonicSettings";
   if (normalized === "setHarmonic") return "setHarmonic";
   if (normalized === "setLte") return "setLte";
+  if (normalized === "setPassword") return "setPassword";
   const lower = normalized.toLowerCase() as DeviceCommandPower;
   if (lower === "on" || lower === "off" || lower === "refresh" || lower === "ota") return lower;
   return null;
@@ -407,6 +429,18 @@ const passwordMatches = (given: string | null | undefined, expected: string): bo
   const b = createHash("sha256").update(expected).digest();
   return timingSafeEqual(a, b);
 };
+
+/** HMI 화면 비밀번호: 숫자 4자리 (HMI new_password 화면과 같은 규칙) */
+export const isHmiPassword = (v: unknown): v is string =>
+  typeof v === "string" && /^[0-9]{4}$/.test(v);
+
+/**
+ * setPassword 명령의 비밀번호는 HMI 에게만 간다. 화면·API 응답에는 내보내지 않는다.
+ * (HMI 가 가져가기 전 대기 중인 명령은 DB 에 아직 비밀번호가 있다)
+ */
+export const redactCommand = <T extends { power: DeviceCommandPower | string; fields: unknown }>(
+  cmd: T,
+): T => (cmd.power === "setPassword" && cmd.fields != null ? { ...cmd, fields: null } : cmd);
 
 export class CommandError extends Error {
   httpStatus: number;
@@ -470,7 +504,7 @@ export const createCommandService = (
         throw new CommandError(
           400,
           "INVALID_POWER",
-          "power must be 'on', 'off', 'refresh', 'refreshSettings', 'setBasic', 'refreshHarmonics', 'refreshHarmonicSettings', 'setHarmonic', 'setLte', or 'ota'",
+          "power must be 'on', 'off', 'refresh', 'refreshSettings', 'setBasic', 'refreshHarmonics', 'refreshHarmonicSettings', 'setHarmonic', 'setLte', 'setPassword', or 'ota'",
         );
       }
 
@@ -522,6 +556,20 @@ export const createCommandService = (
           );
         }
         lteFields = { postPeriodMin: period };
+      }
+
+      // setPassword: the HMI itself (module 0) saves its screen password (4 digits) to
+      // EEPROM, applies it at once and ACKs. Only admins reach here (route requireAdmin).
+      let passwordFields: Prisma.InputJsonValue | null = null;
+      if (power === "setPassword") {
+        if (input.module !== 0) {
+          throw new CommandError(400, "INVALID_MODULE", "setPassword uses module 0 (the HMI itself)");
+        }
+        const pw = input.fields?.password;
+        if (!isHmiPassword(pw)) {
+          throw new CommandError(400, "INVALID_FIELDS", "setPassword requires fields.password of 4 digits");
+        }
+        passwordFields = { password: pw };
       }
 
       // ota: HMI itself (module 0), fields = { fileId } of an uploaded code package.
@@ -643,7 +691,9 @@ export const createCommandService = (
             ? lteFields
             : power === "setHarmonic"
               ? harmonicFields
-              : otaFields;
+              : power === "setPassword"
+                ? passwordFields
+                : otaFields;
       if (power === "setBasic" && !fields) {
         const submitted = Object.keys(input.fields ?? {}).filter(
           (key) => key !== "mod",
@@ -675,7 +725,7 @@ export const createCommandService = (
         : 0;
       const expiresAt =
         input.expiresAt ?? new Date(now.getTime() + Math.max(ttlSeconds * 1000, reachMs));
-      return repo.createCommand({
+      const created = await repo.createCommand({
         id: makeCommandId(),
         installationId,
         module: input.module,
@@ -684,6 +734,7 @@ export const createCommandService = (
         expiresAt,
         fields,
       });
+      return redactCommand(created);
     },
 
     /**
@@ -762,12 +813,20 @@ export const createCommandService = (
         power: sent.power,
       };
       if (
-        (sent.power === "setBasic" || sent.power === "setLte" || sent.power === "setHarmonic") &&
+        (sent.power === "setBasic" ||
+          sent.power === "setLte" ||
+          sent.power === "setHarmonic" ||
+          sent.power === "setPassword") &&
         sent.fields &&
         typeof sent.fields === "object" &&
         !Array.isArray(sent.fields)
       ) {
         payload.fields = sent.fields as Record<string, unknown>;
+      }
+      // The HMI has the password now: do not keep it on the server. A sent
+      // non-ota command is never handed out again, so nothing needs it later.
+      if (sent.power === "setPassword") {
+        await repo.clearFields(sent.id);
       }
       return payload;
     },
@@ -811,12 +870,12 @@ export const createCommandService = (
       }
 
       if (cmd.status === "acked" || cmd.status === "failed") {
-        return { ...cmd, idempotent: true };
+        return { ...redactCommand(cmd), idempotent: true };
       }
 
       const status: DeviceCommandStatus = input.ok ? "acked" : "failed";
       const updated = await repo.markAck(id, status, new Date(), input.message ?? null);
-      return { ...updated, idempotent: false };
+      return { ...redactCommand(updated), idempotent: false };
     },
 
     async history(input: HistoryInput) {
@@ -825,7 +884,7 @@ export const createCommandService = (
         throw new CommandError(400, "INVALID_INSTALLATION_ID", "installationId is required");
       }
       const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
-      return repo.listHistory(installationId, limit);
+      return (await repo.listHistory(installationId, limit)).map(redactCommand);
     },
 
     /**
@@ -879,7 +938,10 @@ export const createCommandService = (
         const now = (await repo.findById(id)) ?? before;
         throw new CommandError(409, "COMMAND_NOT_ACTIVE", `command is already ${now.status}`);
       }
-      return { ...cancelled, wasSent };
+      if (cancelled.power === "setPassword") {
+        await repo.clearFields(cancelled.id);
+      }
+      return { ...redactCommand(cancelled), wasSent };
     },
 
     /**

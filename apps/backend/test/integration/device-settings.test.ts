@@ -197,6 +197,51 @@ describe("setLte command", () => {
   });
 });
 
+describe("setPassword command (HMI screen password)", () => {
+  const createSetPassword = async (token: string, body: Record<string, unknown>) =>
+    http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, module: 0, power: "setPassword", ...body },
+      { token },
+    );
+
+  it("goes to the HMI only, and the server does not keep the password", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const res = await createSetPassword(tokens.admin, { fields: { password: "0731" } });
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.json().command.power, "setPassword");
+    assert.equal(res.json().command.fields, null);
+
+    const polled = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
+    assert.equal(polled.power, "setPassword");
+    assert.equal(polled.module, 0);
+    assert.deepEqual(polled.fields, { password: "0731" });
+
+    const row = await prisma.deviceCommand.findUniqueOrThrow({ where: { id: polled.id } });
+    assert.equal(row.fields, null);
+  });
+
+  it("is for admins only", async () => {
+    const { tokens } = await seedWorld(t.app);
+    for (const token of [tokens.viewer, tokens.client, tokens.site]) {
+      const res = await createSetPassword(token, { fields: { password: "1234" } });
+      assert.equal(res.statusCode, 403);
+    }
+    assert.equal(await prisma.deviceCommand.count(), 0);
+  });
+
+  it("rejects anything but 4 digits on module 0", async () => {
+    const { tokens } = await seedWorld(t.app);
+    for (const fields of [{ password: "123" }, { password: "abcd" }, { password: 1234 }, {}]) {
+      const res = await createSetPassword(tokens.admin, { fields });
+      assert.equal(res.statusCode, 400);
+      assert.equal(res.json().code, "INVALID_FIELDS");
+    }
+    const wrongModule = await createSetPassword(tokens.admin, { module: 1, fields: { password: "1234" } });
+    assert.equal(wrongModule.json().code, "INVALID_MODULE");
+  });
+});
+
 describe("200A harmonic settings (settings.harmonic, refreshHarmonicSettings)", () => {
   /** One module as the HMI sends it (on as 0/1). */
   const harmonicMod = (mod: number, overrides: Record<string, unknown> = {}) => ({
