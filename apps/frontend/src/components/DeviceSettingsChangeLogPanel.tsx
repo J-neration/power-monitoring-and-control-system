@@ -27,11 +27,14 @@ type SettingChange = {
 type ChangeEntry = {
   id: number;
   detectedAt: string;
-  /** remote: 관제 명령 · outside: 관제 명령으로 설명 안 됨 (현장에서 바뀜) */
+  /** HMI 가 알려 준 실제 변경 시각. 스냅샷 비교로 찾은 변경은 null */
+  changedAt: string | null;
   source: string;
   actor: string | null;
   commandId: string | null;
   changes: SettingChange[];
+  /** 누락·번호 초기화 설명 */
+  note: string | null;
 };
 
 type LoadState =
@@ -47,9 +50,25 @@ const HARMONIC_KIND_LABEL: Record<string, string> = {
   kcmp: "c_kcmp",
 };
 
-const SOURCE_LABEL: Record<string, string> = {
-  remote: "관제",
-  outside: "관제 외 (현장)",
+/** 경로 이름과 색. alert: 관제가 하지 않은 변경 (알람 대상) */
+const SOURCE_INFO: Record<string, { label: string; tone: "alert" | "warn" | "plain" }> = {
+  remote: { label: "관제", tone: "plain" },
+  screen: { label: "HMI 화면", tone: "alert" },
+  module: { label: "모듈 안 (HMI가 쓰지 않음)", tone: "alert" },
+  boot: { label: "HMI 꺼진 사이", tone: "alert" },
+  algo: { label: "HMI 알고리즘", tone: "plain" },
+  outside: { label: "관제 외 (현장)", tone: "alert" },
+  missed: { label: "기록 누락", tone: "warn" },
+  seq_reset: { label: "기록 번호 초기화", tone: "warn" },
+};
+
+const sourceInfo = (source: string) =>
+  SOURCE_INFO[source] ?? { label: source, tone: "plain" as const };
+
+const TONE_CHIP: Record<"alert" | "warn" | "plain", string> = {
+  alert: "fault-status-active",
+  warn: "fault-status-updated",
+  plain: "fault-status-resolved",
 };
 
 function formatKst(iso: string): string {
@@ -150,9 +169,10 @@ export default function DeviceSettingsChangeLogPanel({ installationId }: Props) 
           <h3 className="chart-title">설정 변경 이력</h3>
         </div>
         <p className="device-settings-change-note">
-          HMI가 설정을 올릴 때마다 이전 값과 비교해 바뀐 항목을 남깁니다. 관제에서 보낸 명령으로
-          바뀐 것은 보낸 관리자를, 그렇지 않은 것은 <strong>관제 외 (현장)</strong>으로 표시합니다.
-          시각은 서버가 변경을 확인한 때이며, 현장에서 바뀐 실제 시각과 다를 수 있습니다.
+          관제에서 바꾼 것은 보낸 관리자를, 현장에서 바뀐 것은 경로(
+          <strong>HMI 화면</strong> · <strong>모듈 안</strong> · <strong>HMI 꺼진 사이</strong>)를 표시하고
+          관리자 알람을 보냅니다. 경로를 알려 주지 않는 옛 HMI 펌웨어는 설정을 올릴 때 이전 값과 비교해{" "}
+          <strong>관제 외 (현장)</strong>으로만 표시하며, 이때 시각은 서버가 변경을 확인한 때입니다.
         </p>
 
         {load.status === "loading" ? (
@@ -166,7 +186,7 @@ export default function DeviceSettingsChangeLogPanel({ installationId }: Props) 
             <table className="fault-table device-settings-change-table">
               <thead>
                 <tr>
-                  <th>확인 시각</th>
+                  <th>시각</th>
                   <th>경로</th>
                   <th>모듈</th>
                   <th>항목</th>
@@ -175,29 +195,42 @@ export default function DeviceSettingsChangeLogPanel({ installationId }: Props) 
                 </tr>
               </thead>
               <tbody>
-                {load.entries.flatMap((entry) =>
-                  entry.changes.map((c, i) => (
-                    <tr
-                      key={`${entry.id}-${i}`}
-                      className={entry.source === "outside" ? "fault-row-active" : ""}
-                    >
-                      {i === 0 ? (
-                        <>
-                          <td rowSpan={entry.changes.length}>
-                            <span className="fault-time-abs">{formatKst(entry.detectedAt)}</span>
-                          </td>
-                          <td rowSpan={entry.changes.length}>
-                            <span
-                              className={`fault-status-chip ${entry.source === "outside" ? "fault-status-active" : "fault-status-resolved"}`}
-                            >
-                              {SOURCE_LABEL[entry.source] ?? entry.source}
-                            </span>
-                            {entry.actor ? (
-                              <span className="device-settings-change-actor">{entry.actor}</span>
-                            ) : null}
-                          </td>
-                        </>
-                      ) : null}
+                {load.entries.flatMap((entry) => {
+                  const info = sourceInfo(entry.source);
+                  const rowClass = info.tone === "alert" ? "fault-row-active" : "";
+                  const time = entry.changedAt ?? entry.detectedAt;
+                  const span = Math.max(entry.changes.length, 1);
+                  const head = (
+                    <>
+                      <td rowSpan={span}>
+                        <div className="fault-time">
+                          <span className="fault-time-abs">{formatKst(time)}</span>
+                          {entry.changedAt ? null : (
+                            <span className="fault-time-rel">서버 확인 시각</span>
+                          )}
+                        </div>
+                      </td>
+                      <td rowSpan={span}>
+                        <span className={`fault-status-chip ${TONE_CHIP[info.tone]}`}>{info.label}</span>
+                        {entry.actor ? (
+                          <span className="device-settings-change-actor">{entry.actor}</span>
+                        ) : null}
+                      </td>
+                    </>
+                  );
+                  if (entry.changes.length === 0) {
+                    return [
+                      <tr key={entry.id} className={rowClass}>
+                        {head}
+                        <td colSpan={4} className="device-settings-change-notecell">
+                          {entry.note ?? "—"}
+                        </td>
+                      </tr>,
+                    ];
+                  }
+                  return entry.changes.map((c, i) => (
+                    <tr key={`${entry.id}-${i}`} className={rowClass}>
+                      {i === 0 ? head : null}
                       <td>
                         <span className="fault-module-badge">{moduleText(c.mod)}</span>
                       </td>
@@ -207,8 +240,8 @@ export default function DeviceSettingsChangeLogPanel({ installationId }: Props) 
                         <strong>{valueLabel(c, c.to, load.moduleType)}</strong>
                       </td>
                     </tr>
-                  )),
-                )}
+                  ));
+                })}
               </tbody>
             </table>
           </div>

@@ -14,9 +14,10 @@ import type * as Prisma from "../internal/prismaNamespace.js"
 
 /**
  * Model SettingsChangeLog
- * 설정 변경 이력. 새 설정 스냅샷이 이전 것과 다를 때 바뀐 항목을 남긴다.
- * 관제 명령(setBasic / setLte / setHarmonic)으로 설명되는 변경은 그 명령·관리자로,
- * 설명되지 않는 변경은 source = outside (현장에서 바뀜, 경로 모름) 로 남는다.
+ * 설정 변경 이력.
+ * - 이벤트를 보내는 펌웨어: HMI 가 알려 준 경로(source)와 바뀐 시각으로 남긴다.
+ * - 옛 펌웨어: 새 설정 스냅샷을 이전 것과 비교해, 관제 명령으로 설명되는 변경은 그 명령·관리자로,
+ * 설명되지 않는 변경은 source = outside (현장에서 바뀜, 경로 모름) 로 남긴다.
  */
 export type SettingsChangeLogModel = runtime.Types.Result.DefaultSelection<Prisma.$SettingsChangeLogPayload>
 
@@ -40,28 +41,34 @@ export type SettingsChangeLogMinAggregateOutputType = {
   id: number | null
   installationId: string | null
   detectedAt: Date | null
+  changedAt: Date | null
   source: string | null
   actor: string | null
   commandId: string | null
+  note: string | null
 }
 
 export type SettingsChangeLogMaxAggregateOutputType = {
   id: number | null
   installationId: string | null
   detectedAt: Date | null
+  changedAt: Date | null
   source: string | null
   actor: string | null
   commandId: string | null
+  note: string | null
 }
 
 export type SettingsChangeLogCountAggregateOutputType = {
   id: number
   installationId: number
   detectedAt: number
+  changedAt: number
   source: number
   actor: number
   commandId: number
   changes: number
+  note: number
   _all: number
 }
 
@@ -78,28 +85,34 @@ export type SettingsChangeLogMinAggregateInputType = {
   id?: true
   installationId?: true
   detectedAt?: true
+  changedAt?: true
   source?: true
   actor?: true
   commandId?: true
+  note?: true
 }
 
 export type SettingsChangeLogMaxAggregateInputType = {
   id?: true
   installationId?: true
   detectedAt?: true
+  changedAt?: true
   source?: true
   actor?: true
   commandId?: true
+  note?: true
 }
 
 export type SettingsChangeLogCountAggregateInputType = {
   id?: true
   installationId?: true
   detectedAt?: true
+  changedAt?: true
   source?: true
   actor?: true
   commandId?: true
   changes?: true
+  note?: true
   _all?: true
 }
 
@@ -193,10 +206,12 @@ export type SettingsChangeLogGroupByOutputType = {
   id: number
   installationId: string
   detectedAt: Date
+  changedAt: Date | null
   source: string
   actor: string | null
   commandId: string | null
   changes: runtime.JsonValue
+  note: string | null
   _count: SettingsChangeLogCountAggregateOutputType | null
   _avg: SettingsChangeLogAvgAggregateOutputType | null
   _sum: SettingsChangeLogSumAggregateOutputType | null
@@ -226,10 +241,12 @@ export type SettingsChangeLogWhereInput = {
   id?: Prisma.IntFilter<"SettingsChangeLog"> | number
   installationId?: Prisma.StringFilter<"SettingsChangeLog"> | string
   detectedAt?: Prisma.DateTimeFilter<"SettingsChangeLog"> | Date | string
+  changedAt?: Prisma.DateTimeNullableFilter<"SettingsChangeLog"> | Date | string | null
   source?: Prisma.StringFilter<"SettingsChangeLog"> | string
   actor?: Prisma.StringNullableFilter<"SettingsChangeLog"> | string | null
   commandId?: Prisma.StringNullableFilter<"SettingsChangeLog"> | string | null
   changes?: Prisma.JsonFilter<"SettingsChangeLog">
+  note?: Prisma.StringNullableFilter<"SettingsChangeLog"> | string | null
   installation?: Prisma.XOR<Prisma.InstallationScalarRelationFilter, Prisma.InstallationWhereInput>
 }
 
@@ -237,10 +254,12 @@ export type SettingsChangeLogOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   installationId?: Prisma.SortOrder
   detectedAt?: Prisma.SortOrder
+  changedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   source?: Prisma.SortOrder
   actor?: Prisma.SortOrderInput | Prisma.SortOrder
   commandId?: Prisma.SortOrderInput | Prisma.SortOrder
   changes?: Prisma.SortOrder
+  note?: Prisma.SortOrderInput | Prisma.SortOrder
   installation?: Prisma.InstallationOrderByWithRelationInput
 }
 
@@ -251,10 +270,12 @@ export type SettingsChangeLogWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.SettingsChangeLogWhereInput | Prisma.SettingsChangeLogWhereInput[]
   installationId?: Prisma.StringFilter<"SettingsChangeLog"> | string
   detectedAt?: Prisma.DateTimeFilter<"SettingsChangeLog"> | Date | string
+  changedAt?: Prisma.DateTimeNullableFilter<"SettingsChangeLog"> | Date | string | null
   source?: Prisma.StringFilter<"SettingsChangeLog"> | string
   actor?: Prisma.StringNullableFilter<"SettingsChangeLog"> | string | null
   commandId?: Prisma.StringNullableFilter<"SettingsChangeLog"> | string | null
   changes?: Prisma.JsonFilter<"SettingsChangeLog">
+  note?: Prisma.StringNullableFilter<"SettingsChangeLog"> | string | null
   installation?: Prisma.XOR<Prisma.InstallationScalarRelationFilter, Prisma.InstallationWhereInput>
 }, "id">
 
@@ -262,10 +283,12 @@ export type SettingsChangeLogOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   installationId?: Prisma.SortOrder
   detectedAt?: Prisma.SortOrder
+  changedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   source?: Prisma.SortOrder
   actor?: Prisma.SortOrderInput | Prisma.SortOrder
   commandId?: Prisma.SortOrderInput | Prisma.SortOrder
   changes?: Prisma.SortOrder
+  note?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.SettingsChangeLogCountOrderByAggregateInput
   _avg?: Prisma.SettingsChangeLogAvgOrderByAggregateInput
   _max?: Prisma.SettingsChangeLogMaxOrderByAggregateInput
@@ -280,18 +303,22 @@ export type SettingsChangeLogScalarWhereWithAggregatesInput = {
   id?: Prisma.IntWithAggregatesFilter<"SettingsChangeLog"> | number
   installationId?: Prisma.StringWithAggregatesFilter<"SettingsChangeLog"> | string
   detectedAt?: Prisma.DateTimeWithAggregatesFilter<"SettingsChangeLog"> | Date | string
+  changedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"SettingsChangeLog"> | Date | string | null
   source?: Prisma.StringWithAggregatesFilter<"SettingsChangeLog"> | string
   actor?: Prisma.StringNullableWithAggregatesFilter<"SettingsChangeLog"> | string | null
   commandId?: Prisma.StringNullableWithAggregatesFilter<"SettingsChangeLog"> | string | null
   changes?: Prisma.JsonWithAggregatesFilter<"SettingsChangeLog">
+  note?: Prisma.StringNullableWithAggregatesFilter<"SettingsChangeLog"> | string | null
 }
 
 export type SettingsChangeLogCreateInput = {
   detectedAt?: Date | string
+  changedAt?: Date | string | null
   source: string
   actor?: string | null
   commandId?: string | null
   changes: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: string | null
   installation: Prisma.InstallationCreateNestedOneWithoutSettingsChangesInput
 }
 
@@ -299,18 +326,22 @@ export type SettingsChangeLogUncheckedCreateInput = {
   id?: number
   installationId: string
   detectedAt?: Date | string
+  changedAt?: Date | string | null
   source: string
   actor?: string | null
   commandId?: string | null
   changes: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: string | null
 }
 
 export type SettingsChangeLogUpdateInput = {
   detectedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  changedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   source?: Prisma.StringFieldUpdateOperationsInput | string
   actor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   commandId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   changes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   installation?: Prisma.InstallationUpdateOneRequiredWithoutSettingsChangesNestedInput
 }
 
@@ -318,38 +349,46 @@ export type SettingsChangeLogUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   installationId?: Prisma.StringFieldUpdateOperationsInput | string
   detectedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  changedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   source?: Prisma.StringFieldUpdateOperationsInput | string
   actor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   commandId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   changes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type SettingsChangeLogCreateManyInput = {
   id?: number
   installationId: string
   detectedAt?: Date | string
+  changedAt?: Date | string | null
   source: string
   actor?: string | null
   commandId?: string | null
   changes: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: string | null
 }
 
 export type SettingsChangeLogUpdateManyMutationInput = {
   detectedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  changedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   source?: Prisma.StringFieldUpdateOperationsInput | string
   actor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   commandId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   changes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type SettingsChangeLogUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   installationId?: Prisma.StringFieldUpdateOperationsInput | string
   detectedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  changedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   source?: Prisma.StringFieldUpdateOperationsInput | string
   actor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   commandId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   changes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type SettingsChangeLogListRelationFilter = {
@@ -366,10 +405,12 @@ export type SettingsChangeLogCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   installationId?: Prisma.SortOrder
   detectedAt?: Prisma.SortOrder
+  changedAt?: Prisma.SortOrder
   source?: Prisma.SortOrder
   actor?: Prisma.SortOrder
   commandId?: Prisma.SortOrder
   changes?: Prisma.SortOrder
+  note?: Prisma.SortOrder
 }
 
 export type SettingsChangeLogAvgOrderByAggregateInput = {
@@ -380,18 +421,22 @@ export type SettingsChangeLogMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   installationId?: Prisma.SortOrder
   detectedAt?: Prisma.SortOrder
+  changedAt?: Prisma.SortOrder
   source?: Prisma.SortOrder
   actor?: Prisma.SortOrder
   commandId?: Prisma.SortOrder
+  note?: Prisma.SortOrder
 }
 
 export type SettingsChangeLogMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   installationId?: Prisma.SortOrder
   detectedAt?: Prisma.SortOrder
+  changedAt?: Prisma.SortOrder
   source?: Prisma.SortOrder
   actor?: Prisma.SortOrder
   commandId?: Prisma.SortOrder
+  note?: Prisma.SortOrder
 }
 
 export type SettingsChangeLogSumOrderByAggregateInput = {
@@ -442,19 +487,23 @@ export type SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput =
 
 export type SettingsChangeLogCreateWithoutInstallationInput = {
   detectedAt?: Date | string
+  changedAt?: Date | string | null
   source: string
   actor?: string | null
   commandId?: string | null
   changes: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: string | null
 }
 
 export type SettingsChangeLogUncheckedCreateWithoutInstallationInput = {
   id?: number
   detectedAt?: Date | string
+  changedAt?: Date | string | null
   source: string
   actor?: string | null
   commandId?: string | null
   changes: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: string | null
 }
 
 export type SettingsChangeLogCreateOrConnectWithoutInstallationInput = {
@@ -490,45 +539,55 @@ export type SettingsChangeLogScalarWhereInput = {
   id?: Prisma.IntFilter<"SettingsChangeLog"> | number
   installationId?: Prisma.StringFilter<"SettingsChangeLog"> | string
   detectedAt?: Prisma.DateTimeFilter<"SettingsChangeLog"> | Date | string
+  changedAt?: Prisma.DateTimeNullableFilter<"SettingsChangeLog"> | Date | string | null
   source?: Prisma.StringFilter<"SettingsChangeLog"> | string
   actor?: Prisma.StringNullableFilter<"SettingsChangeLog"> | string | null
   commandId?: Prisma.StringNullableFilter<"SettingsChangeLog"> | string | null
   changes?: Prisma.JsonFilter<"SettingsChangeLog">
+  note?: Prisma.StringNullableFilter<"SettingsChangeLog"> | string | null
 }
 
 export type SettingsChangeLogCreateManyInstallationInput = {
   id?: number
   detectedAt?: Date | string
+  changedAt?: Date | string | null
   source: string
   actor?: string | null
   commandId?: string | null
   changes: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: string | null
 }
 
 export type SettingsChangeLogUpdateWithoutInstallationInput = {
   detectedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  changedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   source?: Prisma.StringFieldUpdateOperationsInput | string
   actor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   commandId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   changes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type SettingsChangeLogUncheckedUpdateWithoutInstallationInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   detectedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  changedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   source?: Prisma.StringFieldUpdateOperationsInput | string
   actor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   commandId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   changes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type SettingsChangeLogUncheckedUpdateManyWithoutInstallationInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   detectedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  changedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   source?: Prisma.StringFieldUpdateOperationsInput | string
   actor?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   commandId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   changes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -537,10 +596,12 @@ export type SettingsChangeLogSelect<ExtArgs extends runtime.Types.Extensions.Int
   id?: boolean
   installationId?: boolean
   detectedAt?: boolean
+  changedAt?: boolean
   source?: boolean
   actor?: boolean
   commandId?: boolean
   changes?: boolean
+  note?: boolean
   installation?: boolean | Prisma.InstallationDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["settingsChangeLog"]>
 
@@ -548,10 +609,12 @@ export type SettingsChangeLogSelectCreateManyAndReturn<ExtArgs extends runtime.T
   id?: boolean
   installationId?: boolean
   detectedAt?: boolean
+  changedAt?: boolean
   source?: boolean
   actor?: boolean
   commandId?: boolean
   changes?: boolean
+  note?: boolean
   installation?: boolean | Prisma.InstallationDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["settingsChangeLog"]>
 
@@ -559,10 +622,12 @@ export type SettingsChangeLogSelectUpdateManyAndReturn<ExtArgs extends runtime.T
   id?: boolean
   installationId?: boolean
   detectedAt?: boolean
+  changedAt?: boolean
   source?: boolean
   actor?: boolean
   commandId?: boolean
   changes?: boolean
+  note?: boolean
   installation?: boolean | Prisma.InstallationDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["settingsChangeLog"]>
 
@@ -570,13 +635,15 @@ export type SettingsChangeLogSelectScalar = {
   id?: boolean
   installationId?: boolean
   detectedAt?: boolean
+  changedAt?: boolean
   source?: boolean
   actor?: boolean
   commandId?: boolean
   changes?: boolean
+  note?: boolean
 }
 
-export type SettingsChangeLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "installationId" | "detectedAt" | "source" | "actor" | "commandId" | "changes", ExtArgs["result"]["settingsChangeLog"]>
+export type SettingsChangeLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "installationId" | "detectedAt" | "changedAt" | "source" | "actor" | "commandId" | "changes" | "note", ExtArgs["result"]["settingsChangeLog"]>
 export type SettingsChangeLogInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   installation?: boolean | Prisma.InstallationDefaultArgs<ExtArgs>
 }
@@ -600,8 +667,13 @@ export type $SettingsChangeLogPayload<ExtArgs extends runtime.Types.Extensions.I
      */
     detectedAt: Date
     /**
-     * remote: 관제 명령 · outside: 관제 명령으로 설명 안 됨.
-     * (다음 단계에서 HMI 가 보내는 경로 screen / modbus / default / boot / unknown 이 추가된다)
+     * HMI 가 알려 준 실제 변경 시각 (receivedAt - agoSec). 스냅샷 비교로 찾은 변경은 null
+     */
+    changedAt: Date | null
+    /**
+     * remote: 관제 명령 · screen: HMI 화면 · module: 모듈 안에서 바뀜(HMI 가 쓴 적 없음) ·
+     * boot: HMI 가 꺼져 있던 사이에 바뀜 · algo: HMI 알고리즘 · outside: 옛 펌웨어, 관제 명령으로 설명 안 됨 ·
+     * missed: 이벤트 누락 · seq_reset: HMI 이벤트 번호가 처음부터 다시 시작됨
      */
     source: string
     /**
@@ -616,6 +688,10 @@ export type $SettingsChangeLogPayload<ExtArgs extends runtime.Types.Extensions.I
      * [{ group: basic|lte|harmonic, mod (0-based, 장치 전체는 null), key, from, to }]
      */
     changes: runtime.JsonValue
+    /**
+     * 누락·번호 초기화 설명
+     */
+    note: string | null
   }, ExtArgs["result"]["settingsChangeLog"]>
   composites: {}
 }
@@ -1043,10 +1119,12 @@ export interface SettingsChangeLogFieldRefs {
   readonly id: Prisma.FieldRef<"SettingsChangeLog", 'Int'>
   readonly installationId: Prisma.FieldRef<"SettingsChangeLog", 'String'>
   readonly detectedAt: Prisma.FieldRef<"SettingsChangeLog", 'DateTime'>
+  readonly changedAt: Prisma.FieldRef<"SettingsChangeLog", 'DateTime'>
   readonly source: Prisma.FieldRef<"SettingsChangeLog", 'String'>
   readonly actor: Prisma.FieldRef<"SettingsChangeLog", 'String'>
   readonly commandId: Prisma.FieldRef<"SettingsChangeLog", 'String'>
   readonly changes: Prisma.FieldRef<"SettingsChangeLog", 'Json'>
+  readonly note: Prisma.FieldRef<"SettingsChangeLog", 'String'>
 }
     
 

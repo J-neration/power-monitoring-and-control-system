@@ -61,7 +61,7 @@ export const isLtePostPeriod = (v: unknown): v is number =>
   (LTE_POST_PERIODS_MIN as readonly number[]).includes(v);
 
 /** Stored Json -> LteSettings, or null when missing / malformed. */
-const readStoredLte = (raw: unknown): LteSettings | null => {
+export const readStoredLte = (raw: unknown): LteSettings | null => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const period = (raw as Record<string, unknown>).postPeriodMin;
   return isLtePostPeriod(period) ? { postPeriodMin: period } : null;
@@ -269,7 +269,7 @@ const injectCapacityIntoRows = (
   });
 
 /** Migrate legacy `tc` → `tpf` when reading stored snapshots. */
-const migrateStoredBasic = (
+export const migrateStoredBasic = (
   basic: BasicSettingRow[],
   moduleType?: string | null,
 ): BasicSettingRow[] =>
@@ -283,11 +283,14 @@ const SET_COMMAND_POWERS = ["setBasic", "setLte", "setHarmonic"] as const;
 export type SettingsChangeEntry = {
   id: number;
   detectedAt: string;
-  /** remote: 관제 명령 · outside: 관제 명령으로 설명 안 됨 (현장에서 바뀜) */
+  /** HMI 가 알려 준 실제 변경 시각. 스냅샷 비교로 찾은 변경은 null */
+  changedAt: string | null;
+  /** remote · screen · module · boot · algo · outside · missed · seq_reset (SettingsChangeLog.source) */
   source: string;
   actor: string | null;
   commandId: string | null;
   changes: SettingChange[];
+  note: string | null;
 };
 
 /**
@@ -401,10 +404,19 @@ export const settingsService = {
           }
         : {};
 
-    const prev = await prisma.installationDeviceSettings.findUnique({
-      where: { installationId: identity.installationId },
-    });
-    const logs = prev
+    const [prev, inst] = await Promise.all([
+      prisma.installationDeviceSettings.findUnique({
+        where: { installationId: identity.installationId },
+      }),
+      prisma.installation.findUnique({
+        where: { id: identity.installationId },
+        select: { settingsEventSeq: true },
+      }),
+    ]);
+    // 이벤트를 보내는 펌웨어면 HMI 가 경로와 함께 알려 준 이벤트가 이력이다.
+    // 스냅샷 비교까지 남기면 같은 변경이 두 번 기록된다.
+    const eventsFirmware = inst?.settingsEventSeq != null;
+    const logs = prev && !eventsFirmware
       ? await buildChangeLogs(identity.installationId, prev, {
           moduleType,
           numOfMods,
@@ -459,16 +471,18 @@ export const settingsService = {
   async listChanges(installationId: string, limit = 100): Promise<SettingsChangeEntry[]> {
     const rows = await prisma.settingsChangeLog.findMany({
       where: { installationId },
-      orderBy: { detectedAt: "desc" },
+      orderBy: [{ detectedAt: "desc" }, { id: "desc" }],
       take: Math.min(Math.max(Math.trunc(limit) || 100, 1), 500),
     });
     return rows.map((r) => ({
       id: r.id,
       detectedAt: r.detectedAt.toISOString(),
+      changedAt: r.changedAt?.toISOString() ?? null,
       source: r.source,
       actor: r.actor,
       commandId: r.commandId,
       changes: Array.isArray(r.changes) ? (r.changes as unknown as SettingChange[]) : [],
+      note: r.note,
     }));
   },
 

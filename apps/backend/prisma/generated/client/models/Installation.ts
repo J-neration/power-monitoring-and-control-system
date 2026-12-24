@@ -22,8 +22,18 @@ export type InstallationModel = runtime.Types.Result.DefaultSelection<Prisma.$In
 
 export type AggregateInstallation = {
   _count: InstallationCountAggregateOutputType | null
+  _avg: InstallationAvgAggregateOutputType | null
+  _sum: InstallationSumAggregateOutputType | null
   _min: InstallationMinAggregateOutputType | null
   _max: InstallationMaxAggregateOutputType | null
+}
+
+export type InstallationAvgAggregateOutputType = {
+  settingsEventSeq: number | null
+}
+
+export type InstallationSumAggregateOutputType = {
+  settingsEventSeq: number | null
 }
 
 export type InstallationMinAggregateOutputType = {
@@ -42,6 +52,7 @@ export type InstallationMinAggregateOutputType = {
   adminSessionActive: boolean | null
   adminSessionHeartbeatAt: Date | null
   adminSessionUserId: string | null
+  settingsEventSeq: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -62,6 +73,7 @@ export type InstallationMaxAggregateOutputType = {
   adminSessionActive: boolean | null
   adminSessionHeartbeatAt: Date | null
   adminSessionUserId: string | null
+  settingsEventSeq: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -82,11 +94,20 @@ export type InstallationCountAggregateOutputType = {
   adminSessionActive: number
   adminSessionHeartbeatAt: number
   adminSessionUserId: number
+  settingsEventSeq: number
   createdAt: number
   updatedAt: number
   _all: number
 }
 
+
+export type InstallationAvgAggregateInputType = {
+  settingsEventSeq?: true
+}
+
+export type InstallationSumAggregateInputType = {
+  settingsEventSeq?: true
+}
 
 export type InstallationMinAggregateInputType = {
   id?: true
@@ -104,6 +125,7 @@ export type InstallationMinAggregateInputType = {
   adminSessionActive?: true
   adminSessionHeartbeatAt?: true
   adminSessionUserId?: true
+  settingsEventSeq?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -124,6 +146,7 @@ export type InstallationMaxAggregateInputType = {
   adminSessionActive?: true
   adminSessionHeartbeatAt?: true
   adminSessionUserId?: true
+  settingsEventSeq?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -144,6 +167,7 @@ export type InstallationCountAggregateInputType = {
   adminSessionActive?: true
   adminSessionHeartbeatAt?: true
   adminSessionUserId?: true
+  settingsEventSeq?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -187,6 +211,18 @@ export type InstallationAggregateArgs<ExtArgs extends runtime.Types.Extensions.I
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: InstallationAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: InstallationSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: InstallationMinAggregateInputType
@@ -217,6 +253,8 @@ export type InstallationGroupByArgs<ExtArgs extends runtime.Types.Extensions.Int
   take?: number
   skip?: number
   _count?: InstallationCountAggregateInputType | true
+  _avg?: InstallationAvgAggregateInputType
+  _sum?: InstallationSumAggregateInputType
   _min?: InstallationMinAggregateInputType
   _max?: InstallationMaxAggregateInputType
 }
@@ -237,9 +275,12 @@ export type InstallationGroupByOutputType = {
   adminSessionActive: boolean
   adminSessionHeartbeatAt: Date | null
   adminSessionUserId: string | null
+  settingsEventSeq: number | null
   createdAt: Date
   updatedAt: Date
   _count: InstallationCountAggregateOutputType | null
+  _avg: InstallationAvgAggregateOutputType | null
+  _sum: InstallationSumAggregateOutputType | null
   _min: InstallationMinAggregateOutputType | null
   _max: InstallationMaxAggregateOutputType | null
 }
@@ -278,6 +319,7 @@ export type InstallationWhereInput = {
   adminSessionActive?: Prisma.BoolFilter<"Installation"> | boolean
   adminSessionHeartbeatAt?: Prisma.DateTimeNullableFilter<"Installation"> | Date | string | null
   adminSessionUserId?: Prisma.StringNullableFilter<"Installation"> | string | null
+  settingsEventSeq?: Prisma.IntNullableFilter<"Installation"> | number | null
   createdAt?: Prisma.DateTimeFilter<"Installation"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Installation"> | Date | string
   site?: Prisma.XOR<Prisma.SiteScalarRelationFilter, Prisma.SiteWhereInput>
@@ -312,6 +354,7 @@ export type InstallationOrderByWithRelationInput = {
   adminSessionActive?: Prisma.SortOrder
   adminSessionHeartbeatAt?: Prisma.SortOrderInput | Prisma.SortOrder
   adminSessionUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  settingsEventSeq?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   site?: Prisma.SiteOrderByWithRelationInput
@@ -349,6 +392,7 @@ export type InstallationWhereUniqueInput = Prisma.AtLeast<{
   adminSessionActive?: Prisma.BoolFilter<"Installation"> | boolean
   adminSessionHeartbeatAt?: Prisma.DateTimeNullableFilter<"Installation"> | Date | string | null
   adminSessionUserId?: Prisma.StringNullableFilter<"Installation"> | string | null
+  settingsEventSeq?: Prisma.IntNullableFilter<"Installation"> | number | null
   createdAt?: Prisma.DateTimeFilter<"Installation"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Installation"> | Date | string
   site?: Prisma.XOR<Prisma.SiteScalarRelationFilter, Prisma.SiteWhereInput>
@@ -383,11 +427,14 @@ export type InstallationOrderByWithAggregationInput = {
   adminSessionActive?: Prisma.SortOrder
   adminSessionHeartbeatAt?: Prisma.SortOrderInput | Prisma.SortOrder
   adminSessionUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  settingsEventSeq?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.InstallationCountOrderByAggregateInput
+  _avg?: Prisma.InstallationAvgOrderByAggregateInput
   _max?: Prisma.InstallationMaxOrderByAggregateInput
   _min?: Prisma.InstallationMinOrderByAggregateInput
+  _sum?: Prisma.InstallationSumOrderByAggregateInput
 }
 
 export type InstallationScalarWhereWithAggregatesInput = {
@@ -409,6 +456,7 @@ export type InstallationScalarWhereWithAggregatesInput = {
   adminSessionActive?: Prisma.BoolWithAggregatesFilter<"Installation"> | boolean
   adminSessionHeartbeatAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Installation"> | Date | string | null
   adminSessionUserId?: Prisma.StringNullableWithAggregatesFilter<"Installation"> | string | null
+  settingsEventSeq?: Prisma.IntNullableWithAggregatesFilter<"Installation"> | number | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Installation"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Installation"> | Date | string
 }
@@ -428,6 +476,7 @@ export type InstallationCreateInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -462,6 +511,7 @@ export type InstallationUncheckedCreateInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -494,6 +544,7 @@ export type InstallationUpdateInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -528,6 +579,7 @@ export type InstallationUncheckedUpdateInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -561,6 +613,7 @@ export type InstallationCreateManyInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -580,6 +633,7 @@ export type InstallationUpdateManyMutationInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -600,6 +654,7 @@ export type InstallationUncheckedUpdateManyInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -630,8 +685,13 @@ export type InstallationCountOrderByAggregateInput = {
   adminSessionActive?: Prisma.SortOrder
   adminSessionHeartbeatAt?: Prisma.SortOrder
   adminSessionUserId?: Prisma.SortOrder
+  settingsEventSeq?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type InstallationAvgOrderByAggregateInput = {
+  settingsEventSeq?: Prisma.SortOrder
 }
 
 export type InstallationMaxOrderByAggregateInput = {
@@ -650,6 +710,7 @@ export type InstallationMaxOrderByAggregateInput = {
   adminSessionActive?: Prisma.SortOrder
   adminSessionHeartbeatAt?: Prisma.SortOrder
   adminSessionUserId?: Prisma.SortOrder
+  settingsEventSeq?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -670,8 +731,13 @@ export type InstallationMinOrderByAggregateInput = {
   adminSessionActive?: Prisma.SortOrder
   adminSessionHeartbeatAt?: Prisma.SortOrder
   adminSessionUserId?: Prisma.SortOrder
+  settingsEventSeq?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type InstallationSumOrderByAggregateInput = {
+  settingsEventSeq?: Prisma.SortOrder
 }
 
 export type InstallationScalarRelationFilter = {
@@ -719,6 +785,14 @@ export type InstallationUncheckedUpdateManyWithoutSiteNestedInput = {
   update?: Prisma.InstallationUpdateWithWhereUniqueWithoutSiteInput | Prisma.InstallationUpdateWithWhereUniqueWithoutSiteInput[]
   updateMany?: Prisma.InstallationUpdateManyWithWhereWithoutSiteInput | Prisma.InstallationUpdateManyWithWhereWithoutSiteInput[]
   deleteMany?: Prisma.InstallationScalarWhereInput | Prisma.InstallationScalarWhereInput[]
+}
+
+export type NullableIntFieldUpdateOperationsInput = {
+  set?: number | null
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
 }
 
 export type InstallationCreateNestedOneWithoutDeviceSettingsInput = {
@@ -918,6 +992,7 @@ export type InstallationCreateWithoutSiteInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceCreateNestedOneWithoutInstallationInput
@@ -950,6 +1025,7 @@ export type InstallationUncheckedCreateWithoutSiteInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -1012,6 +1088,7 @@ export type InstallationScalarWhereInput = {
   adminSessionActive?: Prisma.BoolFilter<"Installation"> | boolean
   adminSessionHeartbeatAt?: Prisma.DateTimeNullableFilter<"Installation"> | Date | string | null
   adminSessionUserId?: Prisma.StringNullableFilter<"Installation"> | string | null
+  settingsEventSeq?: Prisma.IntNullableFilter<"Installation"> | number | null
   createdAt?: Prisma.DateTimeFilter<"Installation"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Installation"> | Date | string
 }
@@ -1031,6 +1108,7 @@ export type InstallationCreateWithoutDeviceSettingsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -1064,6 +1142,7 @@ export type InstallationUncheckedCreateWithoutDeviceSettingsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -1111,6 +1190,7 @@ export type InstallationUpdateWithoutDeviceSettingsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -1144,6 +1224,7 @@ export type InstallationUncheckedUpdateWithoutDeviceSettingsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -1175,6 +1256,7 @@ export type InstallationCreateWithoutSettingsChangesInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -1208,6 +1290,7 @@ export type InstallationUncheckedCreateWithoutSettingsChangesInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -1255,6 +1338,7 @@ export type InstallationUpdateWithoutSettingsChangesInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -1288,6 +1372,7 @@ export type InstallationUncheckedUpdateWithoutSettingsChangesInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -1319,6 +1404,7 @@ export type InstallationCreateWithoutDeviceInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -1352,6 +1438,7 @@ export type InstallationUncheckedCreateWithoutDeviceInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   telemetryRecords?: Prisma.TelemetryRecordUncheckedCreateNestedManyWithoutInstallationInput
@@ -1399,6 +1486,7 @@ export type InstallationUpdateWithoutDeviceInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -1432,6 +1520,7 @@ export type InstallationUncheckedUpdateWithoutDeviceInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   telemetryRecords?: Prisma.TelemetryRecordUncheckedUpdateManyWithoutInstallationNestedInput
@@ -1463,6 +1552,7 @@ export type InstallationCreateWithoutTelemetryRecordsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -1496,6 +1586,7 @@ export type InstallationUncheckedCreateWithoutTelemetryRecordsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -1543,6 +1634,7 @@ export type InstallationUpdateWithoutTelemetryRecordsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -1576,6 +1668,7 @@ export type InstallationUncheckedUpdateWithoutTelemetryRecordsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -1607,6 +1700,7 @@ export type InstallationCreateWithoutHourlySummariesInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -1640,6 +1734,7 @@ export type InstallationUncheckedCreateWithoutHourlySummariesInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -1687,6 +1782,7 @@ export type InstallationUpdateWithoutHourlySummariesInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -1720,6 +1816,7 @@ export type InstallationUncheckedUpdateWithoutHourlySummariesInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -1751,6 +1848,7 @@ export type InstallationCreateWithoutDailySummariesInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -1784,6 +1882,7 @@ export type InstallationUncheckedCreateWithoutDailySummariesInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -1831,6 +1930,7 @@ export type InstallationUpdateWithoutDailySummariesInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -1864,6 +1964,7 @@ export type InstallationUncheckedUpdateWithoutDailySummariesInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -1895,6 +1996,7 @@ export type InstallationCreateWithoutFaultEventsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -1928,6 +2030,7 @@ export type InstallationUncheckedCreateWithoutFaultEventsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -1975,6 +2078,7 @@ export type InstallationUpdateWithoutFaultEventsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -2008,6 +2112,7 @@ export type InstallationUncheckedUpdateWithoutFaultEventsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -2039,6 +2144,7 @@ export type InstallationCreateWithoutModuleFaultStatesInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -2072,6 +2178,7 @@ export type InstallationUncheckedCreateWithoutModuleFaultStatesInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -2119,6 +2226,7 @@ export type InstallationUpdateWithoutModuleFaultStatesInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -2152,6 +2260,7 @@ export type InstallationUncheckedUpdateWithoutModuleFaultStatesInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -2183,6 +2292,7 @@ export type InstallationCreateWithoutModuleFaultLogsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -2216,6 +2326,7 @@ export type InstallationUncheckedCreateWithoutModuleFaultLogsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -2263,6 +2374,7 @@ export type InstallationUpdateWithoutModuleFaultLogsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -2296,6 +2408,7 @@ export type InstallationUncheckedUpdateWithoutModuleFaultLogsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -2327,6 +2440,7 @@ export type InstallationCreateWithoutAlarmsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -2360,6 +2474,7 @@ export type InstallationUncheckedCreateWithoutAlarmsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -2407,6 +2522,7 @@ export type InstallationUpdateWithoutAlarmsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -2440,6 +2556,7 @@ export type InstallationUncheckedUpdateWithoutAlarmsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -2471,6 +2588,7 @@ export type InstallationCreateWithoutCommandsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -2504,6 +2622,7 @@ export type InstallationUncheckedCreateWithoutCommandsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -2551,6 +2670,7 @@ export type InstallationUpdateWithoutCommandsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -2584,6 +2704,7 @@ export type InstallationUncheckedUpdateWithoutCommandsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -2615,6 +2736,7 @@ export type InstallationCreateWithoutOtaStatusEventsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -2648,6 +2770,7 @@ export type InstallationUncheckedCreateWithoutOtaStatusEventsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -2695,6 +2818,7 @@ export type InstallationUpdateWithoutOtaStatusEventsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -2728,6 +2852,7 @@ export type InstallationUncheckedUpdateWithoutOtaStatusEventsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -2759,6 +2884,7 @@ export type InstallationCreateWithoutHarmonicRecordsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
@@ -2792,6 +2918,7 @@ export type InstallationUncheckedCreateWithoutHarmonicRecordsInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
@@ -2839,6 +2966,7 @@ export type InstallationUpdateWithoutHarmonicRecordsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
@@ -2872,6 +3000,7 @@ export type InstallationUncheckedUpdateWithoutHarmonicRecordsInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -2903,6 +3032,7 @@ export type InstallationCreateManySiteInput = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: Date | string | null
   adminSessionUserId?: string | null
+  settingsEventSeq?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2922,6 +3052,7 @@ export type InstallationUpdateWithoutSiteInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUpdateOneWithoutInstallationNestedInput
@@ -2954,6 +3085,7 @@ export type InstallationUncheckedUpdateWithoutSiteInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
@@ -2986,6 +3118,7 @@ export type InstallationUncheckedUpdateManyWithoutSiteInput = {
   adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settingsEventSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -3127,6 +3260,7 @@ export type InstallationSelect<ExtArgs extends runtime.Types.Extensions.Internal
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: boolean
   adminSessionUserId?: boolean
+  settingsEventSeq?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   site?: boolean | Prisma.SiteDefaultArgs<ExtArgs>
@@ -3162,6 +3296,7 @@ export type InstallationSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: boolean
   adminSessionUserId?: boolean
+  settingsEventSeq?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   site?: boolean | Prisma.SiteDefaultArgs<ExtArgs>
@@ -3183,6 +3318,7 @@ export type InstallationSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: boolean
   adminSessionUserId?: boolean
+  settingsEventSeq?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   site?: boolean | Prisma.SiteDefaultArgs<ExtArgs>
@@ -3204,11 +3340,12 @@ export type InstallationSelectScalar = {
   adminSessionActive?: boolean
   adminSessionHeartbeatAt?: boolean
   adminSessionUserId?: boolean
+  settingsEventSeq?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type InstallationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "siteId" | "label" | "iccid" | "moduleName" | "historyVisible" | "maintenanceSince" | "maintenanceUntil" | "maintenanceBy" | "maintenanceNote" | "webSettingsActive" | "webSettingsHeartbeatAt" | "adminSessionActive" | "adminSessionHeartbeatAt" | "adminSessionUserId" | "createdAt" | "updatedAt", ExtArgs["result"]["installation"]>
+export type InstallationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "siteId" | "label" | "iccid" | "moduleName" | "historyVisible" | "maintenanceSince" | "maintenanceUntil" | "maintenanceBy" | "maintenanceNote" | "webSettingsActive" | "webSettingsHeartbeatAt" | "adminSessionActive" | "adminSessionHeartbeatAt" | "adminSessionUserId" | "settingsEventSeq" | "createdAt" | "updatedAt", ExtArgs["result"]["installation"]>
 export type InstallationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   site?: boolean | Prisma.SiteDefaultArgs<ExtArgs>
   device?: boolean | Prisma.Installation$deviceArgs<ExtArgs>
@@ -3293,6 +3430,11 @@ export type $InstallationPayload<ExtArgs extends runtime.Types.Extensions.Intern
      * Admin userId that last heartbeated (logout clears by this)
      */
     adminSessionUserId: string | null
+    /**
+     * HMI 설정 변경 이벤트(POST /receiver/settings-events)를 마지막으로 받은 번호.
+     * null = 이벤트를 보내지 않는 펌웨어 (설정 변경 이력은 스냅샷 비교로 남긴다)
+     */
+    settingsEventSeq: number | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["installation"]>
@@ -3747,6 +3889,7 @@ export interface InstallationFieldRefs {
   readonly adminSessionActive: Prisma.FieldRef<"Installation", 'Boolean'>
   readonly adminSessionHeartbeatAt: Prisma.FieldRef<"Installation", 'DateTime'>
   readonly adminSessionUserId: Prisma.FieldRef<"Installation", 'String'>
+  readonly settingsEventSeq: Prisma.FieldRef<"Installation", 'Int'>
   readonly createdAt: Prisma.FieldRef<"Installation", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Installation", 'DateTime'>
 }

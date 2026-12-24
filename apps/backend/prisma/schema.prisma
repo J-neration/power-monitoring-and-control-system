@@ -165,6 +165,10 @@ model Installation {
   /// Admin userId that last heartbeated (logout clears by this)
   adminSessionUserId      String?
 
+  /// HMI 설정 변경 이벤트(POST /receiver/settings-events)를 마지막으로 받은 번호.
+  /// null = 이벤트를 보내지 않는 펌웨어 (설정 변경 이력은 스냅샷 비교로 남긴다)
+  settingsEventSeq        Int?
+
   site      Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
   device           Device?                     // 최신 텔레메트리 (1:1)
   telemetryRecords TelemetryRecord[]           // 시계열 이력
@@ -213,9 +217,10 @@ model InstallationDeviceSettings {
   updatedAt      DateTime     @updatedAt
 }
 
-/// 설정 변경 이력. 새 설정 스냅샷이 이전 것과 다를 때 바뀐 항목을 남긴다.
-/// 관제 명령(setBasic / setLte / setHarmonic)으로 설명되는 변경은 그 명령·관리자로,
-/// 설명되지 않는 변경은 source = outside (현장에서 바뀜, 경로 모름) 로 남는다.
+/// 설정 변경 이력.
+/// - 이벤트를 보내는 펌웨어: HMI 가 알려 준 경로(source)와 바뀐 시각으로 남긴다.
+/// - 옛 펌웨어: 새 설정 스냅샷을 이전 것과 비교해, 관제 명령으로 설명되는 변경은 그 명령·관리자로,
+///   설명되지 않는 변경은 source = outside (현장에서 바뀜, 경로 모름) 로 남긴다.
 model SettingsChangeLog {
   id             Int          @id @default(autoincrement())
   installationId String
@@ -223,8 +228,11 @@ model SettingsChangeLog {
 
   /// 서버가 변경을 알게 된 시각 (스냅샷 받은 시각)
   detectedAt     DateTime     @default(now())
-  /// remote: 관제 명령 · outside: 관제 명령으로 설명 안 됨.
-  /// (다음 단계에서 HMI 가 보내는 경로 screen / modbus / default / boot / unknown 이 추가된다)
+  /// HMI 가 알려 준 실제 변경 시각 (receivedAt - agoSec). 스냅샷 비교로 찾은 변경은 null
+  changedAt      DateTime?
+  /// remote: 관제 명령 · screen: HMI 화면 · module: 모듈 안에서 바뀜(HMI 가 쓴 적 없음) ·
+  /// boot: HMI 가 꺼져 있던 사이에 바뀜 · algo: HMI 알고리즘 · outside: 옛 펌웨어, 관제 명령으로 설명 안 됨 ·
+  /// missed: 이벤트 누락 · seq_reset: HMI 이벤트 번호가 처음부터 다시 시작됨
   source         String       @db.VarChar(16)
   /// 관제 명령을 보낸 사용자명 (remote 일 때)
   actor          String?      @db.VarChar(64)
@@ -232,6 +240,8 @@ model SettingsChangeLog {
   commandId      String?
   /// [{ group: basic|lte|harmonic, mod (0-based, 장치 전체는 null), key, from, to }]
   changes        Json
+  /// 누락·번호 초기화 설명
+  note           String?      @db.VarChar(200)
 
   @@index([installationId, detectedAt])
 }
