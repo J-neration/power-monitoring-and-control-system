@@ -837,8 +837,10 @@ test("setBasic filters to v3v4 allowed keys and renames tc→tpf", async () => {
       reactiveSwitch: 1,
       k0: 100,
       tc: 0.98,
-      ectrs: 1200, // not allowed on v3v4
-      thdup: 5, // not allowed
+      ectrs: 1200, // 200A 외부 CT비 (허용)
+      thdup: 5, // 200A THDuP 값 (허용)
+      pcs: 55.5, // 150A 전용: not allowed
+      ictrs: 100, // 150A 전용: not allowed
     },
   });
 
@@ -851,6 +853,8 @@ test("setBasic filters to v3v4 allowed keys and renames tc→tpf", async () => {
     reactiveSwitch: 1,
     k0: 100,
     tpf: 0.98,
+    ectrs: 1200,
+    thdup: 5,
   });
 });
 
