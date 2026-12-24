@@ -221,6 +221,26 @@ describe("setPassword command (HMI screen password)", () => {
     assert.equal(row.fields, null);
   });
 
+  it("history?power=setPassword shows the last change without the password", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await createSetPassword(tokens.admin, { fields: { password: "2468" } });
+    await http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, module: 1, power: "refresh" },
+      { token: tokens.admin },
+    );
+    const res = await http(t.app).get(
+      `/receiver/commands/history?installationId=${IDS.lotteInst}&power=setPassword&limit=1`,
+      { token: tokens.admin },
+    );
+    assert.equal(res.statusCode, 200);
+    const [last] = res.json().commands;
+    assert.equal(last.power, "setPassword");
+    assert.equal(last.status, "pending");
+    assert.equal(last.fields, null);
+    assert.ok(!JSON.stringify(res.json()).includes("2468"));
+  });
+
   it("is for admins only", async () => {
     const { tokens } = await seedWorld(t.app);
     for (const token of [tokens.viewer, tokens.client, tokens.site]) {

@@ -76,6 +76,8 @@ type AckInput = {
 type HistoryInput = {
   installationId: string;
   limit?: number;
+  /** Only this command type (e.g. setPassword: a screen shows its last change after a reload) */
+  power?: string | null;
 };
 
 type CommandRepository = {
@@ -123,7 +125,7 @@ type CommandRepository = {
     ackedAt: Date,
     ackMessage?: string | null,
   ): Promise<DeviceCommand>;
-  listHistory(installationId: string, limit: number): Promise<DeviceCommand[]>;
+  listHistory(installationId: string, limit: number, power?: DeviceCommandPower): Promise<DeviceCommand[]>;
   /** Latest ota commands of this installation, newest first. */
   listOtaCommands(installationId: string, limit: number): Promise<DeviceCommand[]>;
   /** pending/sent -> cancelled. null when the command is no longer active. */
@@ -327,9 +329,13 @@ class PrismaCommandRepository implements CommandRepository {
     });
   }
 
-  async listHistory(installationId: string, limit: number): Promise<DeviceCommand[]> {
+  async listHistory(
+    installationId: string,
+    limit: number,
+    power?: DeviceCommandPower,
+  ): Promise<DeviceCommand[]> {
     return prisma.deviceCommand.findMany({
-      where: { installationId },
+      where: power ? { installationId, power } : { installationId },
       orderBy: { createdAt: "desc" },
       take: limit,
     });
@@ -884,7 +890,18 @@ export const createCommandService = (
         throw new CommandError(400, "INVALID_INSTALLATION_ID", "installationId is required");
       }
       const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
-      return (await repo.listHistory(installationId, limit)).map(redactCommand);
+      let power: DeviceCommandPower | undefined;
+      if (input.power) {
+        const parsed = parsePower(input.power);
+        if (!parsed) {
+          throw new CommandError(400, "INVALID_POWER", `unknown power '${input.power}'`);
+        }
+        power = parsed;
+      }
+      // Expired commands are settled first, so a reloaded screen does not show
+      // a command as still waiting after its time ran out.
+      await repo.expireCommands(new Date());
+      return (await repo.listHistory(installationId, limit, power)).map(redactCommand);
     },
 
     /**
