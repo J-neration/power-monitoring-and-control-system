@@ -14427,6 +14427,22 @@ body.pmcs-control-room .global-header:hover {
   color: rgba(255, 255, 255, 0.55);
 }
 
+/* HMI 비밀번호 (DeviceHmiPasswordPanel): 입력 칸 2개, 휴대폰에서는 위아래로 */
+.device-hmi-pw-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+
+.device-hmi-pw-fields .device-settings-field {
+  flex: 1 1 200px;
+  max-width: 260px;
+}
+
+.device-hmi-pw-fields .device-harm-pw-input {
+  margin-top: 6px;
+}
+
 /* 모듈 고조파 설정 card (DeviceHarmonicSettingsPanel)
  * 패널이 혼자인 layout 에서는 :first-child 규칙(flex 0 0 auto)에 걸려 줄어들지 않아,
  * 내용이 길면 탭 본문(overflow hidden)에 아래가 잘린다. 줄어들고 패널 안에서 스크롤되게 한다. */
