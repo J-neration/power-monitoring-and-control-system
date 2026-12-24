@@ -15522,6 +15522,22 @@ button.device-harm-onoff:disabled {
 .admin-sites-clear-btn {
   white-space: nowrap;
 }
+/* 숨긴 현장 — 현장관리 화면에서만 보임 */
+.admin-sites-hidden-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+.admin-sites-card--hidden .admin-sites-card-header-left {
+  opacity: 0.55;
+}
 
 /* 알람 띠: 서버 알람 기준 상태 표시 */
 .alarm-ticker--acked {

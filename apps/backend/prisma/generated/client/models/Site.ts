@@ -32,6 +32,7 @@ export type SiteMinAggregateOutputType = {
   client: string | null
   region: string | null
   address: string | null
+  hidden: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -42,6 +43,7 @@ export type SiteMaxAggregateOutputType = {
   client: string | null
   region: string | null
   address: string | null
+  hidden: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -52,6 +54,7 @@ export type SiteCountAggregateOutputType = {
   client: number
   region: number
   address: number
+  hidden: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -64,6 +67,7 @@ export type SiteMinAggregateInputType = {
   client?: true
   region?: true
   address?: true
+  hidden?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -74,6 +78,7 @@ export type SiteMaxAggregateInputType = {
   client?: true
   region?: true
   address?: true
+  hidden?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -84,6 +89,7 @@ export type SiteCountAggregateInputType = {
   client?: true
   region?: true
   address?: true
+  hidden?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -167,6 +173,7 @@ export type SiteGroupByOutputType = {
   client: string
   region: string
   address: string
+  hidden: boolean
   createdAt: Date
   updatedAt: Date
   _count: SiteCountAggregateOutputType | null
@@ -198,6 +205,7 @@ export type SiteWhereInput = {
   client?: Prisma.StringFilter<"Site"> | string
   region?: Prisma.StringFilter<"Site"> | string
   address?: Prisma.StringFilter<"Site"> | string
+  hidden?: Prisma.BoolFilter<"Site"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   installations?: Prisma.InstallationListRelationFilter
@@ -210,6 +218,7 @@ export type SiteOrderByWithRelationInput = {
   client?: Prisma.SortOrder
   region?: Prisma.SortOrder
   address?: Prisma.SortOrder
+  hidden?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   installations?: Prisma.InstallationOrderByRelationAggregateInput
@@ -225,6 +234,7 @@ export type SiteWhereUniqueInput = Prisma.AtLeast<{
   client?: Prisma.StringFilter<"Site"> | string
   region?: Prisma.StringFilter<"Site"> | string
   address?: Prisma.StringFilter<"Site"> | string
+  hidden?: Prisma.BoolFilter<"Site"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   installations?: Prisma.InstallationListRelationFilter
@@ -237,6 +247,7 @@ export type SiteOrderByWithAggregationInput = {
   client?: Prisma.SortOrder
   region?: Prisma.SortOrder
   address?: Prisma.SortOrder
+  hidden?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.SiteCountOrderByAggregateInput
@@ -253,6 +264,7 @@ export type SiteScalarWhereWithAggregatesInput = {
   client?: Prisma.StringWithAggregatesFilter<"Site"> | string
   region?: Prisma.StringWithAggregatesFilter<"Site"> | string
   address?: Prisma.StringWithAggregatesFilter<"Site"> | string
+  hidden?: Prisma.BoolWithAggregatesFilter<"Site"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Site"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Site"> | Date | string
 }
@@ -263,6 +275,7 @@ export type SiteCreateInput = {
   client?: string
   region: string
   address: string
+  hidden?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   installations?: Prisma.InstallationCreateNestedManyWithoutSiteInput
@@ -275,6 +288,7 @@ export type SiteUncheckedCreateInput = {
   client?: string
   region: string
   address: string
+  hidden?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   installations?: Prisma.InstallationUncheckedCreateNestedManyWithoutSiteInput
@@ -287,6 +301,7 @@ export type SiteUpdateInput = {
   client?: Prisma.StringFieldUpdateOperationsInput | string
   region?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   installations?: Prisma.InstallationUpdateManyWithoutSiteNestedInput
@@ -299,6 +314,7 @@ export type SiteUncheckedUpdateInput = {
   client?: Prisma.StringFieldUpdateOperationsInput | string
   region?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   installations?: Prisma.InstallationUncheckedUpdateManyWithoutSiteNestedInput
@@ -311,6 +327,7 @@ export type SiteCreateManyInput = {
   client?: string
   region: string
   address: string
+  hidden?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -321,6 +338,7 @@ export type SiteUpdateManyMutationInput = {
   client?: Prisma.StringFieldUpdateOperationsInput | string
   region?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -331,6 +349,7 @@ export type SiteUncheckedUpdateManyInput = {
   client?: Prisma.StringFieldUpdateOperationsInput | string
   region?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -346,6 +365,7 @@ export type SiteCountOrderByAggregateInput = {
   client?: Prisma.SortOrder
   region?: Prisma.SortOrder
   address?: Prisma.SortOrder
+  hidden?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -356,6 +376,7 @@ export type SiteMaxOrderByAggregateInput = {
   client?: Prisma.SortOrder
   region?: Prisma.SortOrder
   address?: Prisma.SortOrder
+  hidden?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -366,6 +387,7 @@ export type SiteMinOrderByAggregateInput = {
   client?: Prisma.SortOrder
   region?: Prisma.SortOrder
   address?: Prisma.SortOrder
+  hidden?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -411,6 +433,7 @@ export type SiteCreateWithoutUsersInput = {
   client?: string
   region: string
   address: string
+  hidden?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   installations?: Prisma.InstallationCreateNestedManyWithoutSiteInput
@@ -422,6 +445,7 @@ export type SiteUncheckedCreateWithoutUsersInput = {
   client?: string
   region: string
   address: string
+  hidden?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   installations?: Prisma.InstallationUncheckedCreateNestedManyWithoutSiteInput
@@ -449,6 +473,7 @@ export type SiteUpdateWithoutUsersInput = {
   client?: Prisma.StringFieldUpdateOperationsInput | string
   region?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   installations?: Prisma.InstallationUpdateManyWithoutSiteNestedInput
@@ -460,6 +485,7 @@ export type SiteUncheckedUpdateWithoutUsersInput = {
   client?: Prisma.StringFieldUpdateOperationsInput | string
   region?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   installations?: Prisma.InstallationUncheckedUpdateManyWithoutSiteNestedInput
@@ -471,6 +497,7 @@ export type SiteCreateWithoutInstallationsInput = {
   client?: string
   region: string
   address: string
+  hidden?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   users?: Prisma.UserCreateNestedManyWithoutSiteInput
@@ -482,6 +509,7 @@ export type SiteUncheckedCreateWithoutInstallationsInput = {
   client?: string
   region: string
   address: string
+  hidden?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   users?: Prisma.UserUncheckedCreateNestedManyWithoutSiteInput
@@ -509,6 +537,7 @@ export type SiteUpdateWithoutInstallationsInput = {
   client?: Prisma.StringFieldUpdateOperationsInput | string
   region?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   users?: Prisma.UserUpdateManyWithoutSiteNestedInput
@@ -520,6 +549,7 @@ export type SiteUncheckedUpdateWithoutInstallationsInput = {
   client?: Prisma.StringFieldUpdateOperationsInput | string
   region?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   users?: Prisma.UserUncheckedUpdateManyWithoutSiteNestedInput
@@ -571,6 +601,7 @@ export type SiteSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   client?: boolean
   region?: boolean
   address?: boolean
+  hidden?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   installations?: boolean | Prisma.Site$installationsArgs<ExtArgs>
@@ -584,6 +615,7 @@ export type SiteSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   client?: boolean
   region?: boolean
   address?: boolean
+  hidden?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["site"]>
@@ -594,6 +626,7 @@ export type SiteSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   client?: boolean
   region?: boolean
   address?: boolean
+  hidden?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["site"]>
@@ -604,11 +637,12 @@ export type SiteSelectScalar = {
   client?: boolean
   region?: boolean
   address?: boolean
+  hidden?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type SiteOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "client" | "region" | "address" | "createdAt" | "updatedAt", ExtArgs["result"]["site"]>
+export type SiteOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "client" | "region" | "address" | "hidden" | "createdAt" | "updatedAt", ExtArgs["result"]["site"]>
 export type SiteInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   installations?: boolean | Prisma.Site$installationsArgs<ExtArgs>
   users?: boolean | Prisma.Site$usersArgs<ExtArgs>
@@ -629,6 +663,10 @@ export type $SitePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     client: string
     region: string
     address: string
+    /**
+     * 관리자가 숨긴 현장 — 대시보드·현장 목록·알람에서 빠진다. 관리자 현장관리 화면에서만 보이고 되돌릴 수 있다.
+     */
+    hidden: boolean
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["site"]>
@@ -1061,6 +1099,7 @@ export interface SiteFieldRefs {
   readonly client: Prisma.FieldRef<"Site", 'String'>
   readonly region: Prisma.FieldRef<"Site", 'String'>
   readonly address: Prisma.FieldRef<"Site", 'String'>
+  readonly hidden: Prisma.FieldRef<"Site", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"Site", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Site", 'DateTime'>
 }

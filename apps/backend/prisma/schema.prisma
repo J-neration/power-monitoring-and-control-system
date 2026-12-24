@@ -119,6 +119,9 @@ model Site {
   region        String                           // e.g. "인천"
   address       String
 
+  /// 관리자가 숨긴 현장 — 대시보드·현장 목록·알람에서 빠진다. 관리자 현장관리 화면에서만 보이고 되돌릴 수 있다.
+  hidden        Boolean  @default(false)
+
   installations Installation[]
   users         User[]
 
