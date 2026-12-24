@@ -562,8 +562,12 @@ export default function DeviceSettingsPanel({
       ? "HMI 응답 대기 중…"
       : `모듈 ${moduleNo} 변경사항 적용`;
   const editableFields = fieldDefs.filter((f) => !f.readOnly);
-  const switchFields = editableFields.filter((f) => f.kind === "switch");
-  const valueFields = editableFields.filter((f) => f.kind !== "switch");
+  const mainFields = editableFields.filter((f) => f.group !== "advanced");
+  const switchFields = mainFields.filter((f) => f.kind === "switch");
+  const valueFields = mainFields.filter((f) => f.kind !== "switch");
+  const advancedFields = editableFields.filter((f) => f.group === "advanced");
+  const advancedSwitches = advancedFields.filter((f) => f.kind === "switch");
+  const advancedValues = advancedFields.filter((f) => f.kind !== "switch");
   const dirty =
     currentRow != null &&
     currentBaseline != null &&
@@ -617,6 +621,107 @@ export default function DeviceSettingsPanel({
     );
   }
 
+  const renderSwitch = (f: SettingFieldDef) => {
+    const on = Number(currentRow[f.key] ?? 0) !== 0;
+    const changed =
+      currentBaseline != null &&
+      !valuesEqual(f, currentBaseline[f.key], currentRow[f.key]);
+    return (
+      <button
+        key={f.key}
+        type="button"
+        role="switch"
+        aria-checked={on}
+        title={f.hint}
+        className={`dsf-switch-card${on ? " on" : ""}${changed ? " changed" : ""}`}
+        disabled={commandLocked}
+        onClick={() => updateField(f.key, on ? 0 : 1)}
+      >
+        <span className="dsf-switch-label">{f.label}</span>
+        <span className="mpw-toggle-track" aria-hidden>
+          <span className="mpw-toggle-thumb" />
+        </span>
+        <span className="dsf-switch-state">{on ? "ON" : "OFF"}</span>
+      </button>
+    );
+  };
+
+  const renderValue = (f: SettingFieldDef) => {
+    const changed =
+      currentBaseline != null &&
+      !valuesEqual(f, currentBaseline[f.key], currentRow[f.key]);
+    const fieldClass = `dsf-field${changed ? " changed" : ""}`;
+    if (f.kind === "select" && f.options?.length) {
+      const matched = matchSelectOption(f, currentRow[f.key]);
+      const useSegment = f.options.length <= 2;
+      const wide = f.options.length > 4;
+      if (useSegment) {
+        return (
+          <div key={f.key} className={fieldClass} title={f.hint}>
+            <span className="dsf-label">{f.label}</span>
+            <div
+              className="dsf-segment"
+              role="radiogroup"
+              aria-label={f.label}
+            >
+              {f.options.map((o) => {
+                const active = matched != null && o.value === matched.value;
+                return (
+                  <button
+                    key={String(o.value)}
+                    type="button"
+                    role="radio"
+                    className={`dsf-segment-btn${active ? " active" : ""}`}
+                    aria-checked={active}
+                    disabled={commandLocked}
+                    onClick={() => updateField(f.key, o.value)}
+                  >
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      }
+      return (
+        <div
+          key={f.key}
+          className={`${fieldClass}${wide ? " dsf-field--wide" : ""}`}
+          title={f.hint}
+        >
+          <span className="dsf-label">{f.label}</span>
+          <SettingsDropdown
+            label={f.label}
+            options={f.options}
+            value={matched?.value}
+            disabled={commandLocked}
+            onChange={(next) => updateField(f.key, next)}
+          />
+        </div>
+      );
+    }
+    const raw = Number(currentRow[f.key] ?? 0);
+    return (
+      <label key={f.key} className={fieldClass} title={f.hint}>
+        <span className="dsf-label">{f.label}</span>
+        <input
+          type="number"
+          className="dsf-input"
+          step={f.step ?? 1}
+          min={f.min}
+          max={f.max}
+          value={Number.isFinite(raw) ? raw : 0}
+          disabled={commandLocked}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            if (Number.isFinite(n)) updateField(f.key, n);
+          }}
+        />
+      </label>
+    );
+  };
+
   return (
     <section className="device-settings-section">
       <div className="chart-card chart-card-wide device-settings-panel">
@@ -660,30 +765,7 @@ export default function DeviceSettingsPanel({
           <div className="dsf-group">
             <h4 className="dsf-group-title">보상 기능</h4>
             <div className="dsf-switch-row">
-              {switchFields.map((f) => {
-                const on = Number(currentRow[f.key] ?? 0) !== 0;
-                const changed =
-                  currentBaseline != null &&
-                  !valuesEqual(f, currentBaseline[f.key], currentRow[f.key]);
-                return (
-                  <button
-                    key={f.key}
-                    type="button"
-                    role="switch"
-                    aria-checked={on}
-                    title={f.hint}
-                    className={`dsf-switch-card${on ? " on" : ""}${changed ? " changed" : ""}`}
-                    disabled={commandLocked}
-                    onClick={() => updateField(f.key, on ? 0 : 1)}
-                  >
-                    <span className="dsf-switch-label">{f.label}</span>
-                    <span className="mpw-toggle-track" aria-hidden>
-                      <span className="mpw-toggle-thumb" />
-                    </span>
-                    <span className="dsf-switch-state">{on ? "ON" : "OFF"}</span>
-                  </button>
-                );
-              })}
+              {switchFields.map(renderSwitch)}
             </div>
           </div>
         ) : null}
@@ -692,83 +774,21 @@ export default function DeviceSettingsPanel({
         <div className="dsf-group">
           <h4 className="dsf-group-title">운전 설정</h4>
           <div className="dsf-grid">
-          {valueFields.map((f) => {
-            const changed =
-              currentBaseline != null &&
-              !valuesEqual(f, currentBaseline[f.key], currentRow[f.key]);
-            const fieldClass = `dsf-field${changed ? " changed" : ""}`;
-            if (f.kind === "select" && f.options?.length) {
-              const matched = matchSelectOption(f, currentRow[f.key]);
-              const useSegment = f.options.length <= 2;
-              const wide = f.options.length > 4;
-              if (useSegment) {
-                return (
-                  <div key={f.key} className={fieldClass} title={f.hint}>
-                    <span className="dsf-label">{f.label}</span>
-                    <div
-                      className="dsf-segment"
-                      role="radiogroup"
-                      aria-label={f.label}
-                    >
-                      {f.options.map((o) => {
-                        const active = matched != null && o.value === matched.value;
-                        return (
-                          <button
-                            key={String(o.value)}
-                            type="button"
-                            role="radio"
-                            className={`dsf-segment-btn${active ? " active" : ""}`}
-                            aria-checked={active}
-                            disabled={commandLocked}
-                            onClick={() => updateField(f.key, o.value)}
-                          >
-                            {o.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              }
-              return (
-                <div
-                  key={f.key}
-                  className={`${fieldClass}${wide ? " dsf-field--wide" : ""}`}
-                  title={f.hint}
-                >
-                  <span className="dsf-label">{f.label}</span>
-                  <SettingsDropdown
-                    label={f.label}
-                    options={f.options}
-                    value={matched?.value}
-                    disabled={commandLocked}
-                    onChange={(next) => updateField(f.key, next)}
-                  />
-                </div>
-              );
-            }
-            const raw = Number(currentRow[f.key] ?? 0);
-            return (
-              <label key={f.key} className={fieldClass} title={f.hint}>
-                <span className="dsf-label">{f.label}</span>
-                <input
-                  type="number"
-                  className="dsf-input"
-                  step={f.step ?? 1}
-                  min={f.min}
-                  max={f.max}
-                  value={Number.isFinite(raw) ? raw : 0}
-                  disabled={commandLocked}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    if (Number.isFinite(n)) updateField(f.key, n);
-                  }}
-                />
-              </label>
-            );
-          })}
+          {valueFields.map(renderValue)}
           </div>
         </div>
+        ) : null}
+
+        {advancedFields.length > 0 ? (
+          <div className="dsf-group">
+            <h4 className="dsf-group-title">보호·고급 설정</h4>
+            {advancedSwitches.length > 0 ? (
+              <div className="dsf-switch-row">{advancedSwitches.map(renderSwitch)}</div>
+            ) : null}
+            {advancedValues.length > 0 ? (
+              <div className="dsf-grid">{advancedValues.map(renderValue)}</div>
+            ) : null}
+          </div>
         ) : null}
 
         {editableFields.length > 0 ? (

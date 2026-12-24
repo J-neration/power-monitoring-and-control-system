@@ -62,6 +62,8 @@ export type SettingFieldDef = {
   mapIndex?: boolean;
   /** Snapshot-only. Shown in the form, never sent on setBasic. */
   readOnly?: boolean;
+  /** "advanced": shown in the 보호·고급 설정 group instead of the main ones. */
+  group?: "advanced";
 };
 
 const MODULE_CAPACITY_FIELD: SettingFieldDef = {
@@ -88,6 +90,7 @@ const V3V4_FIELDS: SettingFieldDef[] = [
       { value: 1, label: "Grid Side" },
     ],
   },
+  { key: "ectrs", label: "외부 CT비", kind: "number", step: 1, min: 0 },
   { key: "k0", label: "K0", kind: "number", step: 1 },
   {
     key: "ccr",
@@ -101,6 +104,42 @@ const V3V4_FIELDS: SettingFieldDef[] = [
     kind: "number",
     step: 0.01,
   },
+  {
+    key: "cm",
+    label: "보상 모드",
+    kind: "select",
+    options: [
+      { value: 0, label: "PF Mode" },
+      { value: 1, label: "Imbalance Mode" },
+      { value: 2, label: "Harmonic Mode" },
+      { value: 3, label: "Vrate Mode" },
+      { value: 4, label: "Irate Mode" },
+    ],
+  },
+  { key: "numOfMods", label: "모듈 수", kind: "number", step: 1, min: 1, max: 6 },
+  {
+    key: "phaseOrder",
+    label: "상순",
+    kind: "select",
+    options: [
+      { value: 1, label: "P" },
+      { value: 0, label: "N" },
+    ],
+  },
+  // 보호·고급 설정 (HMI 기본 설정 2~3페이지, 라벨은 HMI 화면 그대로)
+  { key: "resonpSwitch", label: "ResonP", kind: "switch", group: "advanced" },
+  { key: "thdupSwitch", label: "THDuP", kind: "switch", group: "advanced" },
+  { key: "vbuslowSwitch", label: "Vbus low", kind: "switch", group: "advanced" },
+  { key: "vnetphighSwitch", label: "Vnetp high", kind: "switch", group: "advanced" },
+  { key: "dynamicBusSwitch", label: "Dynamic Bus", kind: "switch", group: "advanced" },
+  { key: "softStartSwitch", label: "Soft Start", kind: "switch", group: "advanced" },
+  { key: "closedLoop", label: "Closed Loop", kind: "switch", group: "advanced" },
+  { key: "phase", label: "3 phase 4 wire", kind: "switch", group: "advanced" },
+  { key: "thdup", label: "THDuP 값", kind: "number", step: 0.1, group: "advanced" },
+  { key: "thermp", label: "ThermP 값", kind: "number", step: 0.1, group: "advanced" },
+  { key: "qoffset", label: "Q offset", kind: "number", step: 1, group: "advanced" },
+  { key: "iratemode", label: "Irate Mode", kind: "number", step: 1, group: "advanced" },
+  { key: "filterWave", label: "Filter Wave", kind: "number", step: 1, group: "advanced" },
   MODULE_CAPACITY_FIELD,
 ];
 
