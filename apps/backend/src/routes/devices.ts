@@ -153,6 +153,21 @@ export const deviceRoutes: FastifyPluginAsync = async (server) => {
   });
 
   /**
+   * GET /devices/:id/settings-changes?limit=
+   * 설정 변경 이력 (최근 것부터): 관제 명령(누가) / 관제 외(현장) · 항목별 전→후.
+   */
+  server.get("/:id/settings-changes", { preHandler: requireAdmin }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { limit } = request.query as { limit?: string };
+    const device = await deviceService.get({ id }, request.user);
+    if (!device) {
+      return reply.status(404).send({ message: "Device not found" });
+    }
+    const changes = await settingsService.listChanges(id, Number(limit) || 100);
+    return reply.send({ changes });
+  });
+
+  /**
    * POST /devices/admin-session/stop-all
    * Logout: clear every installation session owned by this admin.
    * Registered before /:id so "admin-session" is never treated as an id.

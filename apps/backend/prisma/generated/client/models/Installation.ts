@@ -290,6 +290,7 @@ export type InstallationWhereInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateListRelationFilter
   moduleFaultLogs?: Prisma.ModuleFaultLogListRelationFilter
   deviceSettings?: Prisma.XOR<Prisma.InstallationDeviceSettingsNullableScalarRelationFilter, Prisma.InstallationDeviceSettingsWhereInput> | null
+  settingsChanges?: Prisma.SettingsChangeLogListRelationFilter
   otaStatusEvents?: Prisma.OtaStatusEventListRelationFilter
   harmonicRecords?: Prisma.HarmonicRecordListRelationFilter
   alarms?: Prisma.AlarmListRelationFilter
@@ -323,6 +324,7 @@ export type InstallationOrderByWithRelationInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateOrderByRelationAggregateInput
   moduleFaultLogs?: Prisma.ModuleFaultLogOrderByRelationAggregateInput
   deviceSettings?: Prisma.InstallationDeviceSettingsOrderByWithRelationInput
+  settingsChanges?: Prisma.SettingsChangeLogOrderByRelationAggregateInput
   otaStatusEvents?: Prisma.OtaStatusEventOrderByRelationAggregateInput
   harmonicRecords?: Prisma.HarmonicRecordOrderByRelationAggregateInput
   alarms?: Prisma.AlarmOrderByRelationAggregateInput
@@ -359,6 +361,7 @@ export type InstallationWhereUniqueInput = Prisma.AtLeast<{
   moduleFaultStates?: Prisma.ModuleFaultStateListRelationFilter
   moduleFaultLogs?: Prisma.ModuleFaultLogListRelationFilter
   deviceSettings?: Prisma.XOR<Prisma.InstallationDeviceSettingsNullableScalarRelationFilter, Prisma.InstallationDeviceSettingsWhereInput> | null
+  settingsChanges?: Prisma.SettingsChangeLogListRelationFilter
   otaStatusEvents?: Prisma.OtaStatusEventListRelationFilter
   harmonicRecords?: Prisma.HarmonicRecordListRelationFilter
   alarms?: Prisma.AlarmListRelationFilter
@@ -437,6 +440,7 @@ export type InstallationCreateInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -469,6 +473,7 @@ export type InstallationUncheckedCreateInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -501,6 +506,7 @@ export type InstallationUpdateInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -533,6 +539,7 @@ export type InstallationUncheckedUpdateInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -728,6 +735,20 @@ export type InstallationUpdateOneRequiredWithoutDeviceSettingsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.InstallationUpdateToOneWithWhereWithoutDeviceSettingsInput, Prisma.InstallationUpdateWithoutDeviceSettingsInput>, Prisma.InstallationUncheckedUpdateWithoutDeviceSettingsInput>
 }
 
+export type InstallationCreateNestedOneWithoutSettingsChangesInput = {
+  create?: Prisma.XOR<Prisma.InstallationCreateWithoutSettingsChangesInput, Prisma.InstallationUncheckedCreateWithoutSettingsChangesInput>
+  connectOrCreate?: Prisma.InstallationCreateOrConnectWithoutSettingsChangesInput
+  connect?: Prisma.InstallationWhereUniqueInput
+}
+
+export type InstallationUpdateOneRequiredWithoutSettingsChangesNestedInput = {
+  create?: Prisma.XOR<Prisma.InstallationCreateWithoutSettingsChangesInput, Prisma.InstallationUncheckedCreateWithoutSettingsChangesInput>
+  connectOrCreate?: Prisma.InstallationCreateOrConnectWithoutSettingsChangesInput
+  upsert?: Prisma.InstallationUpsertWithoutSettingsChangesInput
+  connect?: Prisma.InstallationWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.InstallationUpdateToOneWithWhereWithoutSettingsChangesInput, Prisma.InstallationUpdateWithoutSettingsChangesInput>, Prisma.InstallationUncheckedUpdateWithoutSettingsChangesInput>
+}
+
 export type InstallationCreateNestedOneWithoutDeviceInput = {
   create?: Prisma.XOR<Prisma.InstallationCreateWithoutDeviceInput, Prisma.InstallationUncheckedCreateWithoutDeviceInput>
   connectOrCreate?: Prisma.InstallationCreateOrConnectWithoutDeviceInput
@@ -908,6 +929,7 @@ export type InstallationCreateWithoutSiteInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -939,6 +961,7 @@ export type InstallationUncheckedCreateWithoutSiteInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -1019,6 +1042,7 @@ export type InstallationCreateWithoutDeviceSettingsInput = {
   faultEvents?: Prisma.FaultEventCreateNestedManyWithoutInstallationInput
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -1050,6 +1074,7 @@ export type InstallationUncheckedCreateWithoutDeviceSettingsInput = {
   faultEvents?: Prisma.FaultEventUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -1097,6 +1122,7 @@ export type InstallationUpdateWithoutDeviceSettingsInput = {
   faultEvents?: Prisma.FaultEventUpdateManyWithoutInstallationNestedInput
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -1128,6 +1154,151 @@ export type InstallationUncheckedUpdateWithoutDeviceSettingsInput = {
   faultEvents?: Prisma.FaultEventUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
+  otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
+  harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
+  alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
+}
+
+export type InstallationCreateWithoutSettingsChangesInput = {
+  id: string
+  label: string
+  iccid?: string | null
+  moduleName?: string | null
+  historyVisible?: boolean
+  maintenanceSince?: Date | string | null
+  maintenanceUntil?: Date | string | null
+  maintenanceBy?: string | null
+  maintenanceNote?: string | null
+  webSettingsActive?: boolean
+  webSettingsHeartbeatAt?: Date | string | null
+  adminSessionActive?: boolean
+  adminSessionHeartbeatAt?: Date | string | null
+  adminSessionUserId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  site: Prisma.SiteCreateNestedOneWithoutInstallationsInput
+  device?: Prisma.DeviceCreateNestedOneWithoutInstallationInput
+  telemetryRecords?: Prisma.TelemetryRecordCreateNestedManyWithoutInstallationInput
+  hourlySummaries?: Prisma.TelemetryHourlySummaryCreateNestedManyWithoutInstallationInput
+  dailySummaries?: Prisma.TelemetryDailySummaryCreateNestedManyWithoutInstallationInput
+  commands?: Prisma.DeviceCommandCreateNestedManyWithoutInstallationInput
+  faultEvents?: Prisma.FaultEventCreateNestedManyWithoutInstallationInput
+  moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
+  moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
+  deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
+  harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
+  alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
+}
+
+export type InstallationUncheckedCreateWithoutSettingsChangesInput = {
+  id: string
+  siteId: string
+  label: string
+  iccid?: string | null
+  moduleName?: string | null
+  historyVisible?: boolean
+  maintenanceSince?: Date | string | null
+  maintenanceUntil?: Date | string | null
+  maintenanceBy?: string | null
+  maintenanceNote?: string | null
+  webSettingsActive?: boolean
+  webSettingsHeartbeatAt?: Date | string | null
+  adminSessionActive?: boolean
+  adminSessionHeartbeatAt?: Date | string | null
+  adminSessionUserId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  device?: Prisma.DeviceUncheckedCreateNestedOneWithoutInstallationInput
+  telemetryRecords?: Prisma.TelemetryRecordUncheckedCreateNestedManyWithoutInstallationInput
+  hourlySummaries?: Prisma.TelemetryHourlySummaryUncheckedCreateNestedManyWithoutInstallationInput
+  dailySummaries?: Prisma.TelemetryDailySummaryUncheckedCreateNestedManyWithoutInstallationInput
+  commands?: Prisma.DeviceCommandUncheckedCreateNestedManyWithoutInstallationInput
+  faultEvents?: Prisma.FaultEventUncheckedCreateNestedManyWithoutInstallationInput
+  moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
+  moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
+  deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
+  harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
+  alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
+}
+
+export type InstallationCreateOrConnectWithoutSettingsChangesInput = {
+  where: Prisma.InstallationWhereUniqueInput
+  create: Prisma.XOR<Prisma.InstallationCreateWithoutSettingsChangesInput, Prisma.InstallationUncheckedCreateWithoutSettingsChangesInput>
+}
+
+export type InstallationUpsertWithoutSettingsChangesInput = {
+  update: Prisma.XOR<Prisma.InstallationUpdateWithoutSettingsChangesInput, Prisma.InstallationUncheckedUpdateWithoutSettingsChangesInput>
+  create: Prisma.XOR<Prisma.InstallationCreateWithoutSettingsChangesInput, Prisma.InstallationUncheckedCreateWithoutSettingsChangesInput>
+  where?: Prisma.InstallationWhereInput
+}
+
+export type InstallationUpdateToOneWithWhereWithoutSettingsChangesInput = {
+  where?: Prisma.InstallationWhereInput
+  data: Prisma.XOR<Prisma.InstallationUpdateWithoutSettingsChangesInput, Prisma.InstallationUncheckedUpdateWithoutSettingsChangesInput>
+}
+
+export type InstallationUpdateWithoutSettingsChangesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.StringFieldUpdateOperationsInput | string
+  iccid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  moduleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  historyVisible?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  maintenanceSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  maintenanceUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  maintenanceBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  maintenanceNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  webSettingsActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  webSettingsHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  site?: Prisma.SiteUpdateOneRequiredWithoutInstallationsNestedInput
+  device?: Prisma.DeviceUpdateOneWithoutInstallationNestedInput
+  telemetryRecords?: Prisma.TelemetryRecordUpdateManyWithoutInstallationNestedInput
+  hourlySummaries?: Prisma.TelemetryHourlySummaryUpdateManyWithoutInstallationNestedInput
+  dailySummaries?: Prisma.TelemetryDailySummaryUpdateManyWithoutInstallationNestedInput
+  commands?: Prisma.DeviceCommandUpdateManyWithoutInstallationNestedInput
+  faultEvents?: Prisma.FaultEventUpdateManyWithoutInstallationNestedInput
+  moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
+  moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
+  deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
+  harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
+  alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
+}
+
+export type InstallationUncheckedUpdateWithoutSettingsChangesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  siteId?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.StringFieldUpdateOperationsInput | string
+  iccid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  moduleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  historyVisible?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  maintenanceSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  maintenanceUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  maintenanceBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  maintenanceNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  webSettingsActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  webSettingsHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  adminSessionActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  adminSessionHeartbeatAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  adminSessionUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  device?: Prisma.DeviceUncheckedUpdateOneWithoutInstallationNestedInput
+  telemetryRecords?: Prisma.TelemetryRecordUncheckedUpdateManyWithoutInstallationNestedInput
+  hourlySummaries?: Prisma.TelemetryHourlySummaryUncheckedUpdateManyWithoutInstallationNestedInput
+  dailySummaries?: Prisma.TelemetryDailySummaryUncheckedUpdateManyWithoutInstallationNestedInput
+  commands?: Prisma.DeviceCommandUncheckedUpdateManyWithoutInstallationNestedInput
+  faultEvents?: Prisma.FaultEventUncheckedUpdateManyWithoutInstallationNestedInput
+  moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
+  moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
+  deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -1159,6 +1330,7 @@ export type InstallationCreateWithoutDeviceInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -1190,6 +1362,7 @@ export type InstallationUncheckedCreateWithoutDeviceInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -1237,6 +1410,7 @@ export type InstallationUpdateWithoutDeviceInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -1268,6 +1442,7 @@ export type InstallationUncheckedUpdateWithoutDeviceInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -1299,6 +1474,7 @@ export type InstallationCreateWithoutTelemetryRecordsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -1330,6 +1506,7 @@ export type InstallationUncheckedCreateWithoutTelemetryRecordsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -1377,6 +1554,7 @@ export type InstallationUpdateWithoutTelemetryRecordsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -1408,6 +1586,7 @@ export type InstallationUncheckedUpdateWithoutTelemetryRecordsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -1439,6 +1618,7 @@ export type InstallationCreateWithoutHourlySummariesInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -1470,6 +1650,7 @@ export type InstallationUncheckedCreateWithoutHourlySummariesInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -1517,6 +1698,7 @@ export type InstallationUpdateWithoutHourlySummariesInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -1548,6 +1730,7 @@ export type InstallationUncheckedUpdateWithoutHourlySummariesInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -1579,6 +1762,7 @@ export type InstallationCreateWithoutDailySummariesInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -1610,6 +1794,7 @@ export type InstallationUncheckedCreateWithoutDailySummariesInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -1657,6 +1842,7 @@ export type InstallationUpdateWithoutDailySummariesInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -1688,6 +1874,7 @@ export type InstallationUncheckedUpdateWithoutDailySummariesInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -1719,6 +1906,7 @@ export type InstallationCreateWithoutFaultEventsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -1750,6 +1938,7 @@ export type InstallationUncheckedCreateWithoutFaultEventsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -1797,6 +1986,7 @@ export type InstallationUpdateWithoutFaultEventsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -1828,6 +2018,7 @@ export type InstallationUncheckedUpdateWithoutFaultEventsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -1859,6 +2050,7 @@ export type InstallationCreateWithoutModuleFaultStatesInput = {
   faultEvents?: Prisma.FaultEventCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -1890,6 +2082,7 @@ export type InstallationUncheckedCreateWithoutModuleFaultStatesInput = {
   faultEvents?: Prisma.FaultEventUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -1937,6 +2130,7 @@ export type InstallationUpdateWithoutModuleFaultStatesInput = {
   faultEvents?: Prisma.FaultEventUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -1968,6 +2162,7 @@ export type InstallationUncheckedUpdateWithoutModuleFaultStatesInput = {
   faultEvents?: Prisma.FaultEventUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -1999,6 +2194,7 @@ export type InstallationCreateWithoutModuleFaultLogsInput = {
   faultEvents?: Prisma.FaultEventCreateNestedManyWithoutInstallationInput
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -2030,6 +2226,7 @@ export type InstallationUncheckedCreateWithoutModuleFaultLogsInput = {
   faultEvents?: Prisma.FaultEventUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -2077,6 +2274,7 @@ export type InstallationUpdateWithoutModuleFaultLogsInput = {
   faultEvents?: Prisma.FaultEventUpdateManyWithoutInstallationNestedInput
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -2108,6 +2306,7 @@ export type InstallationUncheckedUpdateWithoutModuleFaultLogsInput = {
   faultEvents?: Prisma.FaultEventUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -2140,6 +2339,7 @@ export type InstallationCreateWithoutAlarmsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
 }
@@ -2171,6 +2371,7 @@ export type InstallationUncheckedCreateWithoutAlarmsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
 }
@@ -2218,6 +2419,7 @@ export type InstallationUpdateWithoutAlarmsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
 }
@@ -2249,6 +2451,7 @@ export type InstallationUncheckedUpdateWithoutAlarmsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
 }
@@ -2279,6 +2482,7 @@ export type InstallationCreateWithoutCommandsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
@@ -2310,6 +2514,7 @@ export type InstallationUncheckedCreateWithoutCommandsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
@@ -2357,6 +2562,7 @@ export type InstallationUpdateWithoutCommandsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -2388,6 +2594,7 @@ export type InstallationUncheckedUpdateWithoutCommandsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -2420,6 +2627,7 @@ export type InstallationCreateWithoutOtaStatusEventsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
 }
@@ -2451,6 +2659,7 @@ export type InstallationUncheckedCreateWithoutOtaStatusEventsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
 }
@@ -2498,6 +2707,7 @@ export type InstallationUpdateWithoutOtaStatusEventsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
 }
@@ -2529,6 +2739,7 @@ export type InstallationUncheckedUpdateWithoutOtaStatusEventsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
 }
@@ -2560,6 +2771,7 @@ export type InstallationCreateWithoutHarmonicRecordsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmCreateNestedManyWithoutInstallationInput
 }
@@ -2591,6 +2803,7 @@ export type InstallationUncheckedCreateWithoutHarmonicRecordsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedCreateNestedManyWithoutInstallationInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedCreateNestedManyWithoutInstallationInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedCreateNestedOneWithoutInstallationInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedCreateNestedManyWithoutInstallationInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedCreateNestedManyWithoutInstallationInput
   alarms?: Prisma.AlarmUncheckedCreateNestedManyWithoutInstallationInput
 }
@@ -2638,6 +2851,7 @@ export type InstallationUpdateWithoutHarmonicRecordsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
 }
@@ -2669,6 +2883,7 @@ export type InstallationUncheckedUpdateWithoutHarmonicRecordsInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
 }
@@ -2718,6 +2933,7 @@ export type InstallationUpdateWithoutSiteInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUpdateManyWithoutInstallationNestedInput
@@ -2749,6 +2965,7 @@ export type InstallationUncheckedUpdateWithoutSiteInput = {
   moduleFaultStates?: Prisma.ModuleFaultStateUncheckedUpdateManyWithoutInstallationNestedInput
   moduleFaultLogs?: Prisma.ModuleFaultLogUncheckedUpdateManyWithoutInstallationNestedInput
   deviceSettings?: Prisma.InstallationDeviceSettingsUncheckedUpdateOneWithoutInstallationNestedInput
+  settingsChanges?: Prisma.SettingsChangeLogUncheckedUpdateManyWithoutInstallationNestedInput
   otaStatusEvents?: Prisma.OtaStatusEventUncheckedUpdateManyWithoutInstallationNestedInput
   harmonicRecords?: Prisma.HarmonicRecordUncheckedUpdateManyWithoutInstallationNestedInput
   alarms?: Prisma.AlarmUncheckedUpdateManyWithoutInstallationNestedInput
@@ -2786,6 +3003,7 @@ export type InstallationCountOutputType = {
   faultEvents: number
   moduleFaultStates: number
   moduleFaultLogs: number
+  settingsChanges: number
   otaStatusEvents: number
   harmonicRecords: number
   alarms: number
@@ -2799,6 +3017,7 @@ export type InstallationCountOutputTypeSelect<ExtArgs extends runtime.Types.Exte
   faultEvents?: boolean | InstallationCountOutputTypeCountFaultEventsArgs
   moduleFaultStates?: boolean | InstallationCountOutputTypeCountModuleFaultStatesArgs
   moduleFaultLogs?: boolean | InstallationCountOutputTypeCountModuleFaultLogsArgs
+  settingsChanges?: boolean | InstallationCountOutputTypeCountSettingsChangesArgs
   otaStatusEvents?: boolean | InstallationCountOutputTypeCountOtaStatusEventsArgs
   harmonicRecords?: boolean | InstallationCountOutputTypeCountHarmonicRecordsArgs
   alarms?: boolean | InstallationCountOutputTypeCountAlarmsArgs
@@ -2866,6 +3085,13 @@ export type InstallationCountOutputTypeCountModuleFaultLogsArgs<ExtArgs extends 
 /**
  * InstallationCountOutputType without action
  */
+export type InstallationCountOutputTypeCountSettingsChangesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.SettingsChangeLogWhereInput
+}
+
+/**
+ * InstallationCountOutputType without action
+ */
 export type InstallationCountOutputTypeCountOtaStatusEventsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.OtaStatusEventWhereInput
 }
@@ -2913,6 +3139,7 @@ export type InstallationSelect<ExtArgs extends runtime.Types.Extensions.Internal
   moduleFaultStates?: boolean | Prisma.Installation$moduleFaultStatesArgs<ExtArgs>
   moduleFaultLogs?: boolean | Prisma.Installation$moduleFaultLogsArgs<ExtArgs>
   deviceSettings?: boolean | Prisma.Installation$deviceSettingsArgs<ExtArgs>
+  settingsChanges?: boolean | Prisma.Installation$settingsChangesArgs<ExtArgs>
   otaStatusEvents?: boolean | Prisma.Installation$otaStatusEventsArgs<ExtArgs>
   harmonicRecords?: boolean | Prisma.Installation$harmonicRecordsArgs<ExtArgs>
   alarms?: boolean | Prisma.Installation$alarmsArgs<ExtArgs>
@@ -2993,6 +3220,7 @@ export type InstallationInclude<ExtArgs extends runtime.Types.Extensions.Interna
   moduleFaultStates?: boolean | Prisma.Installation$moduleFaultStatesArgs<ExtArgs>
   moduleFaultLogs?: boolean | Prisma.Installation$moduleFaultLogsArgs<ExtArgs>
   deviceSettings?: boolean | Prisma.Installation$deviceSettingsArgs<ExtArgs>
+  settingsChanges?: boolean | Prisma.Installation$settingsChangesArgs<ExtArgs>
   otaStatusEvents?: boolean | Prisma.Installation$otaStatusEventsArgs<ExtArgs>
   harmonicRecords?: boolean | Prisma.Installation$harmonicRecordsArgs<ExtArgs>
   alarms?: boolean | Prisma.Installation$alarmsArgs<ExtArgs>
@@ -3018,6 +3246,7 @@ export type $InstallationPayload<ExtArgs extends runtime.Types.Extensions.Intern
     moduleFaultStates: Prisma.$ModuleFaultStatePayload<ExtArgs>[]
     moduleFaultLogs: Prisma.$ModuleFaultLogPayload<ExtArgs>[]
     deviceSettings: Prisma.$InstallationDeviceSettingsPayload<ExtArgs> | null
+    settingsChanges: Prisma.$SettingsChangeLogPayload<ExtArgs>[]
     otaStatusEvents: Prisma.$OtaStatusEventPayload<ExtArgs>[]
     harmonicRecords: Prisma.$HarmonicRecordPayload<ExtArgs>[]
     alarms: Prisma.$AlarmPayload<ExtArgs>[]
@@ -3470,6 +3699,7 @@ export interface Prisma__InstallationClient<T, Null = never, ExtArgs extends run
   moduleFaultStates<T extends Prisma.Installation$moduleFaultStatesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Installation$moduleFaultStatesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ModuleFaultStatePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   moduleFaultLogs<T extends Prisma.Installation$moduleFaultLogsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Installation$moduleFaultLogsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ModuleFaultLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   deviceSettings<T extends Prisma.Installation$deviceSettingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Installation$deviceSettingsArgs<ExtArgs>>): Prisma.Prisma__InstallationDeviceSettingsClient<runtime.Types.Result.GetResult<Prisma.$InstallationDeviceSettingsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  settingsChanges<T extends Prisma.Installation$settingsChangesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Installation$settingsChangesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SettingsChangeLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   otaStatusEvents<T extends Prisma.Installation$otaStatusEventsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Installation$otaStatusEventsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OtaStatusEventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   harmonicRecords<T extends Prisma.Installation$harmonicRecordsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Installation$harmonicRecordsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$HarmonicRecordPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   alarms<T extends Prisma.Installation$alarmsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Installation$alarmsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AlarmPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -4118,6 +4348,30 @@ export type Installation$deviceSettingsArgs<ExtArgs extends runtime.Types.Extens
    */
   include?: Prisma.InstallationDeviceSettingsInclude<ExtArgs> | null
   where?: Prisma.InstallationDeviceSettingsWhereInput
+}
+
+/**
+ * Installation.settingsChanges
+ */
+export type Installation$settingsChangesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the SettingsChangeLog
+   */
+  select?: Prisma.SettingsChangeLogSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the SettingsChangeLog
+   */
+  omit?: Prisma.SettingsChangeLogOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.SettingsChangeLogInclude<ExtArgs> | null
+  where?: Prisma.SettingsChangeLogWhereInput
+  orderBy?: Prisma.SettingsChangeLogOrderByWithRelationInput | Prisma.SettingsChangeLogOrderByWithRelationInput[]
+  cursor?: Prisma.SettingsChangeLogWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.SettingsChangeLogScalarFieldEnum | Prisma.SettingsChangeLogScalarFieldEnum[]
 }
 
 /**

@@ -57,6 +57,7 @@ export const ModelName = {
   Site: 'Site',
   Installation: 'Installation',
   InstallationDeviceSettings: 'InstallationDeviceSettings',
+  SettingsChangeLog: 'SettingsChangeLog',
   Device: 'Device',
   TelemetryRecord: 'TelemetryRecord',
   TelemetryHourlySummary: 'TelemetryHourlySummary',
@@ -183,6 +184,19 @@ export const InstallationDeviceSettingsScalarFieldEnum = {
 } as const
 
 export type InstallationDeviceSettingsScalarFieldEnum = (typeof InstallationDeviceSettingsScalarFieldEnum)[keyof typeof InstallationDeviceSettingsScalarFieldEnum]
+
+
+export const SettingsChangeLogScalarFieldEnum = {
+  id: 'id',
+  installationId: 'installationId',
+  detectedAt: 'detectedAt',
+  source: 'source',
+  actor: 'actor',
+  commandId: 'commandId',
+  changes: 'changes'
+} as const
+
+export type SettingsChangeLogScalarFieldEnum = (typeof SettingsChangeLogScalarFieldEnum)[keyof typeof SettingsChangeLogScalarFieldEnum]
 
 
 export const DeviceScalarFieldEnum = {

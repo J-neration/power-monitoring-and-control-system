@@ -480,3 +480,65 @@ describe("remote commands on a 30/60-min telemetry period (lib/remoteReach.ts)",
     assert.equal(idle.adminSessionActive, false);
   });
 });
+
+describe("settings change history (GET /devices/:id/settings-changes)", () => {
+  const changesOf = async (token: string) =>
+    (await http(t.app).get(`/devices/${IDS.lotteInst}/settings-changes`, { token })).json().changes as Array<{
+      source: string;
+      actor: string | null;
+      commandId: string | null;
+      changes: Array<{ group: string; mod: number | null; key: string; from: unknown; to: unknown }>;
+    }>;
+
+  it("logs nothing for the first snapshot or an unchanged one", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    assert.deepEqual(await changesOf(tokens.admin), []);
+  });
+
+  it("splits a snapshot into the admin's setBasic change and an outside change", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+
+    const created = await http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, module: 0, power: "setBasic", fields: { tpf: 0.97 } },
+      { token: tokens.admin },
+    );
+    assert.equal(created.statusCode, 201);
+    const commandId = created.json().command.id as string;
+    // HMI 가 명령을 가져가고(sentAt) 적용한 뒤 스냅샷을 올린다. 그 사이 현장에서 모듈 2 harmSwitch 도 바뀜.
+    await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`);
+    const snap = v3v4Snapshot();
+    snap.settings.basic[0] = { ...snap.settings.basic[0], tpf: 0.97 };
+    snap.settings.basic[1] = { ...snap.settings.basic[1], harmSwitch: 0 };
+    assert.equal((await hmi(t.app).post("/receiver/settings", snap)).statusCode, 200);
+
+    const log = await changesOf(tokens.admin);
+    assert.equal(log.length, 2);
+    const remote = log.find((l) => l.source === "remote");
+    const outside = log.find((l) => l.source === "outside");
+    assert.equal(remote?.actor, "admin-reg");
+    assert.equal(remote?.commandId, commandId);
+    assert.deepEqual(remote?.changes, [{ group: "basic", mod: 0, key: "tpf", from: 0.95, to: 0.97 }]);
+    assert.equal(outside?.actor, null);
+    assert.deepEqual(outside?.changes.map((c) => [c.mod, c.key]), [[1, "harmSwitch"]]);
+  });
+
+  it("treats a change with no command sent since the last snapshot as outside", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot({ lte: { postPeriodMin: 10 } }));
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot({ lte: { postPeriodMin: 60 } }));
+    const log = await changesOf(tokens.admin);
+    assert.equal(log.length, 1);
+    assert.equal(log[0].source, "outside");
+    assert.deepEqual(log[0].changes, [{ group: "lte", mod: null, key: "postPeriodMin", from: 10, to: 60 }]);
+  });
+
+  it("is admin only", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const res = await http(t.app).get(`/devices/${IDS.lotteInst}/settings-changes`, { token: tokens.client });
+    assert.equal(res.statusCode, 403);
+  });
+});

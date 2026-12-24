@@ -9,6 +9,12 @@ import {
   canonicalizeSettingsValue,
 } from "../lib/deviceSettingsKeys.js";
 import { prisma } from "../lib/prisma.js";
+import {
+  attributeChanges,
+  diffSettings,
+  type SettingChange,
+  type SettingsSide,
+} from "../lib/settingsChangeDiff.js";
 
 export type ModuleType = "v1v2" | "v3v4" | "v5";
 
@@ -271,6 +277,64 @@ const migrateStoredBasic = (
     .map((row) => normalizeBasicRow(row, moduleType))
     .filter((row): row is BasicSettingRow => row !== null);
 
+/** 설정을 바꾸는 명령. HMI 가 가져간 것(sentAt)만 변경 원인 후보가 된다. */
+const SET_COMMAND_POWERS = ["setBasic", "setLte", "setHarmonic"] as const;
+
+export type SettingsChangeEntry = {
+  id: number;
+  detectedAt: string;
+  /** remote: 관제 명령 · outside: 관제 명령으로 설명 안 됨 (현장에서 바뀜) */
+  source: string;
+  actor: string | null;
+  commandId: string | null;
+  changes: SettingChange[];
+};
+
+/**
+ * 이전 스냅샷과 비교해 바뀐 항목을 이력 행으로 만든다. 이전 스냅샷 이후 HMI 가 가져간
+ * 설정 명령으로 설명되는 변경은 그 명령의 관리자로, 나머지는 outside 로 남긴다.
+ */
+const buildChangeLogs = async (
+  installationId: string,
+  prev: {
+    moduleType: string;
+    numOfMods: number;
+    basic: unknown;
+    lte: unknown;
+    harmonic: unknown;
+    updatedAt: Date;
+  },
+  next: SettingsSide,
+): Promise<Prisma.SettingsChangeLogCreateManyInput[]> => {
+  const before: SettingsSide = {
+    moduleType: prev.moduleType,
+    numOfMods: prev.numOfMods,
+    basic: migrateStoredBasic(Array.isArray(prev.basic) ? (prev.basic as BasicSettingRow[]) : [], prev.moduleType),
+    lte: readStoredLte(prev.lte),
+    harmonic: prev.harmonic == null ? null : normalizeHarmonicRows(prev.harmonic),
+  };
+  const changes = diffSettings(before, next);
+  if (changes.length === 0) return [];
+  const commands = await prisma.deviceCommand.findMany({
+    where: {
+      installationId,
+      power: { in: [...SET_COMMAND_POWERS] },
+      sentAt: { gte: prev.updatedAt },
+    },
+    select: { id: true, power: true, module: true, requestedBy: true, fields: true, sentAt: true },
+  });
+  return attributeChanges(
+    changes,
+    commands.flatMap((c) => (c.sentAt ? [{ ...c, sentAt: c.sentAt }] : [])),
+  ).map((g) => ({
+    installationId,
+    source: g.commandId ? "remote" : "outside",
+    actor: g.actor,
+    commandId: g.commandId,
+    changes: g.changes as unknown as Prisma.InputJsonValue,
+  }));
+};
+
 export const settingsService = {
   async upsertFromReceiver(input: {
     iccid: string;
@@ -286,7 +350,7 @@ export const settingsService = {
      * Omitted, or no valid module in it, keeps the stored value.
      */
     harmonic?: unknown[];
-  }): Promise<{ installationId: string }> {
+  }): Promise<{ installationId: string; changes: { outside: number; remote: number } }> {
     const moduleType = input.moduleType.trim().toLowerCase();
     if (!MODULE_TYPES.has(moduleType)) {
       throw new SettingsError(
@@ -337,7 +401,20 @@ export const settingsService = {
           }
         : {};
 
-    await prisma.installationDeviceSettings.upsert({
+    const prev = await prisma.installationDeviceSettings.findUnique({
+      where: { installationId: identity.installationId },
+    });
+    const logs = prev
+      ? await buildChangeLogs(identity.installationId, prev, {
+          moduleType,
+          numOfMods,
+          basic: storedBasic,
+          lte: input.lte ?? null,
+          harmonic: harmonicRows.length > 0 ? harmonicRows : null,
+        })
+      : [];
+
+    const upsert = prisma.installationDeviceSettings.upsert({
       where: { installationId: identity.installationId },
       create: {
         installationId: identity.installationId,
@@ -356,6 +433,11 @@ export const settingsService = {
         ...harmonicData,
       },
     });
+    if (logs.length > 0) {
+      await prisma.$transaction([upsert, prisma.settingsChangeLog.createMany({ data: logs })]);
+    } else {
+      await upsert;
+    }
 
     if (moduleCapacity) {
       await prisma.device.updateMany({
@@ -364,7 +446,30 @@ export const settingsService = {
       });
     }
 
-    return { installationId: identity.installationId };
+    return {
+      installationId: identity.installationId,
+      changes: {
+        outside: logs.filter((l) => l.source === "outside").length,
+        remote: logs.filter((l) => l.source === "remote").length,
+      },
+    };
+  },
+
+  /** 설정 변경 이력, 최근 것부터 */
+  async listChanges(installationId: string, limit = 100): Promise<SettingsChangeEntry[]> {
+    const rows = await prisma.settingsChangeLog.findMany({
+      where: { installationId },
+      orderBy: { detectedAt: "desc" },
+      take: Math.min(Math.max(Math.trunc(limit) || 100, 1), 500),
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      detectedAt: r.detectedAt.toISOString(),
+      source: r.source,
+      actor: r.actor,
+      commandId: r.commandId,
+      changes: Array.isArray(r.changes) ? (r.changes as unknown as SettingChange[]) : [],
+    }));
   },
 
   async getByInstallationId(

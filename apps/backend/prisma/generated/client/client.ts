@@ -76,6 +76,13 @@ export type Installation = Prisma.InstallationModel
  */
 export type InstallationDeviceSettings = Prisma.InstallationDeviceSettingsModel
 /**
+ * Model SettingsChangeLog
+ * 설정 변경 이력. 새 설정 스냅샷이 이전 것과 다를 때 바뀐 항목을 남긴다.
+ * 관제 명령(setBasic / setLte / setHarmonic)으로 설명되는 변경은 그 명령·관리자로,
+ * 설명되지 않는 변경은 source = outside (현장에서 바뀜, 경로 모름) 로 남는다.
+ */
+export type SettingsChangeLog = Prisma.SettingsChangeLogModel
+/**
  * Model Device
  * =========================
  *  * 3) Device (최신 텔레메트리)

@@ -390,6 +390,7 @@ export const ModelName = {
   Site: 'Site',
   Installation: 'Installation',
   InstallationDeviceSettings: 'InstallationDeviceSettings',
+  SettingsChangeLog: 'SettingsChangeLog',
   Device: 'Device',
   TelemetryRecord: 'TelemetryRecord',
   TelemetryHourlySummary: 'TelemetryHourlySummary',
@@ -420,7 +421,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "clientOption" | "roleOption" | "site" | "installation" | "installationDeviceSettings" | "device" | "telemetryRecord" | "telemetryHourlySummary" | "telemetryDailySummary" | "aggregationState" | "aggregationLog" | "faultEvent" | "moduleFaultState" | "moduleFaultLog" | "alarm" | "deviceCommand" | "otaFile" | "otaStatusEvent" | "harmonicRecord" | "receiverLog"
+    modelProps: "user" | "clientOption" | "roleOption" | "site" | "installation" | "installationDeviceSettings" | "settingsChangeLog" | "device" | "telemetryRecord" | "telemetryHourlySummary" | "telemetryDailySummary" | "aggregationState" | "aggregationLog" | "faultEvent" | "moduleFaultState" | "moduleFaultLog" | "alarm" | "deviceCommand" | "otaFile" | "otaStatusEvent" | "harmonicRecord" | "receiverLog"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -865,6 +866,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.InstallationDeviceSettingsCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.InstallationDeviceSettingsCountAggregateOutputType> | number
+        }
+      }
+    }
+    SettingsChangeLog: {
+      payload: Prisma.$SettingsChangeLogPayload<ExtArgs>
+      fields: Prisma.SettingsChangeLogFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SettingsChangeLogFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SettingsChangeLogFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload>
+        }
+        findFirst: {
+          args: Prisma.SettingsChangeLogFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SettingsChangeLogFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload>
+        }
+        findMany: {
+          args: Prisma.SettingsChangeLogFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload>[]
+        }
+        create: {
+          args: Prisma.SettingsChangeLogCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload>
+        }
+        createMany: {
+          args: Prisma.SettingsChangeLogCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SettingsChangeLogCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload>[]
+        }
+        delete: {
+          args: Prisma.SettingsChangeLogDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload>
+        }
+        update: {
+          args: Prisma.SettingsChangeLogUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload>
+        }
+        deleteMany: {
+          args: Prisma.SettingsChangeLogDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SettingsChangeLogUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SettingsChangeLogUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload>[]
+        }
+        upsert: {
+          args: Prisma.SettingsChangeLogUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SettingsChangeLogPayload>
+        }
+        aggregate: {
+          args: Prisma.SettingsChangeLogAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSettingsChangeLog>
+        }
+        groupBy: {
+          args: Prisma.SettingsChangeLogGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SettingsChangeLogGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SettingsChangeLogCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SettingsChangeLogCountAggregateOutputType> | number
         }
       }
     }
@@ -2112,6 +2187,19 @@ export const InstallationDeviceSettingsScalarFieldEnum = {
 export type InstallationDeviceSettingsScalarFieldEnum = (typeof InstallationDeviceSettingsScalarFieldEnum)[keyof typeof InstallationDeviceSettingsScalarFieldEnum]
 
 
+export const SettingsChangeLogScalarFieldEnum = {
+  id: 'id',
+  installationId: 'installationId',
+  detectedAt: 'detectedAt',
+  source: 'source',
+  actor: 'actor',
+  commandId: 'commandId',
+  changes: 'changes'
+} as const
+
+export type SettingsChangeLogScalarFieldEnum = (typeof SettingsChangeLogScalarFieldEnum)[keyof typeof SettingsChangeLogScalarFieldEnum]
+
+
 export const DeviceScalarFieldEnum = {
   installationId: 'installationId',
   model: 'model',
@@ -2718,6 +2806,7 @@ export type GlobalOmitConfig = {
   site?: Prisma.SiteOmit
   installation?: Prisma.InstallationOmit
   installationDeviceSettings?: Prisma.InstallationDeviceSettingsOmit
+  settingsChangeLog?: Prisma.SettingsChangeLogOmit
   device?: Prisma.DeviceOmit
   telemetryRecord?: Prisma.TelemetryRecordOmit
   telemetryHourlySummary?: Prisma.TelemetryHourlySummaryOmit

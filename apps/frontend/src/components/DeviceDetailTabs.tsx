@@ -12,6 +12,7 @@ import DeviceSettingsSyncBar from "./DeviceSettingsSyncBar";
 import DeviceLteSettingsPanel from "./DeviceLteSettingsPanel";
 import DeviceHmiPasswordPanel from "./DeviceHmiPasswordPanel";
 import DeviceHarmonicSettingsPanel from "./DeviceHarmonicSettingsPanel";
+import DeviceSettingsChangeLogPanel from "./DeviceSettingsChangeLogPanel";
 import DeviceDataRefreshButton from "./DeviceDataRefreshButton";
 import DeviceFaultHistory from "./DeviceFaultHistory";
 import ViewingBanner from "./ViewingBanner";
@@ -31,7 +32,7 @@ import { useWsEvents } from "../hooks/useWsEvents";
 type Tab = "monitor" | "analytics" | "settings" | "firmware" | "faults";
 
 /** 설정 탭 안의 하위 탭 */
-type SettingsSubTab = "module" | "harmonic" | "lte" | "password";
+type SettingsSubTab = "module" | "harmonic" | "lte" | "password" | "changes";
 
 const TABS: readonly Tab[] = ["monitor", "analytics", "settings", "firmware", "faults"];
 
@@ -361,6 +362,15 @@ export default function DeviceDetailTabs({
             >
               HMI 비밀번호
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settingsSubTab === "changes"}
+              className={`monitor-view-chip${settingsSubTab === "changes" ? " active" : ""}`}
+              onClick={() => setSettingsSubTab("changes")}
+            >
+              변경 이력
+            </button>
           </div>
           {settingsSubTab === "module" && (
           <>
@@ -465,6 +475,11 @@ export default function DeviceDetailTabs({
             />
           </div>
           </>
+          )}
+          {settingsSubTab === "changes" && (
+          <div className="device-settings-layout">
+            <DeviceSettingsChangeLogPanel installationId={device.installationId} />
+          </div>
           )}
           {settingsSubTab === "password" && isAdmin && (
           <div className="device-settings-layout">
