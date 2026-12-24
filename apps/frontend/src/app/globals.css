@@ -16410,6 +16410,618 @@ button.device-harm-onoff:disabled {
   color: rgba(255, 255, 255, 0.7);
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   설정 탭 · 모듈 상태/보상 기능 카드 (mpw-) + 기본 설정 폼 (dsf-)
+═══════════════════════════════════════════════════════════════ */
+
+.device-settings-console .device-module-power-head .chart-title,
+.device-settings-console .device-settings-panel-head .chart-title {
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: rgba(241, 245, 249, 0.92);
+  font-weight: 700;
+}
+
+.mpw-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mpw-card {
+  --mpw-c: #94a3b8;
+  --mpw-bg: rgba(148, 163, 184, 0.06);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 12px 12px 14px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--mpw-c) 30%, transparent);
+  background: var(--mpw-bg);
+  overflow: hidden;
+}
+
+.mpw-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--mpw-c);
+}
+
+.mpw-card--running { --mpw-c: #34d399; --mpw-bg: rgba(52, 211, 153, 0.08); }
+.mpw-card--start   { --mpw-c: #60a5fa; --mpw-bg: rgba(96, 165, 250, 0.08); }
+.mpw-card--standby { --mpw-c: #fbbf24; --mpw-bg: rgba(251, 191, 36, 0.07); }
+.mpw-card--fault   { --mpw-c: #f87171; --mpw-bg: rgba(248, 113, 113, 0.1); }
+.mpw-card--offline { --mpw-c: #9ca3af; --mpw-bg: rgba(156, 163, 175, 0.05); }
+.mpw-card--empty {
+  --mpw-c: rgba(148, 163, 184, 0.35);
+  --mpw-bg: rgba(255, 255, 255, 0.015);
+  opacity: 0.55;
+}
+
+.mpw-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mpw-id {
+  font-size: 18px;
+  font-weight: 800;
+  color: #f1f5f9;
+  letter-spacing: 0.02em;
+}
+
+.mpw-cap {
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.85);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mpw-cap small {
+  margin-left: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.55);
+}
+
+.mpw-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 30px;
+}
+
+.mpw-state-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mpw-c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mpw-c) 22%, transparent);
+  flex: 0 0 auto;
+}
+
+.mpw-card--running .mpw-state-dot,
+.mpw-card--start .mpw-state-dot {
+  animation: mpw-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes mpw-pulse {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--mpw-c) 8%, transparent);
+  }
+}
+
+.mpw-state-ko {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--mpw-c);
+  line-height: 1.1;
+}
+
+.mpw-state-en {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--mpw-c) 70%, #94a3b8);
+}
+
+.mpw-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.mpw-toggle-row--empty {
+  justify-content: center;
+  min-height: 39px;
+  font-size: 13px;
+  color: rgba(226, 232, 240, 0.45);
+}
+
+.mpw-toggle-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.8);
+  white-space: nowrap;
+}
+
+/* iOS 형태 토글 (보상 기능 / 기본 설정 스위치 공용) */
+.mpw-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mpw-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.mpw-toggle-track {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  transition: background 0.18s, border-color 0.18s;
+}
+
+.mpw-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  transition: transform 0.18s;
+}
+
+.mpw-toggle.on .mpw-toggle-track,
+.dsf-switch-card.on .mpw-toggle-track {
+  background: #10b981;
+  border-color: #34d399;
+}
+
+.mpw-toggle.on .mpw-toggle-thumb,
+.dsf-switch-card.on .mpw-toggle-thumb {
+  transform: translateX(20px);
+  background: #fff;
+}
+
+.mpw-toggle.waiting .mpw-toggle-track {
+  background: rgba(56, 189, 248, 0.35);
+  border-color: #38bdf8;
+}
+
+.mpw-toggle-text {
+  min-width: 30px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: rgba(226, 232, 240, 0.55);
+}
+
+.mpw-toggle.on .mpw-toggle-text {
+  color: #34d399;
+}
+
+.mpw-toggle.waiting .mpw-toggle-text {
+  color: #7dd3fc;
+}
+
+/* ── 기본 설정 폼 ── */
+
+.device-settings-panel-head .module-slot-grid--settings .module-slot {
+  padding: 7px 12px;
+}
+
+.device-settings-panel-head .module-slot-grid--settings .module-slot-id,
+.device-settings-panel-head .module-slot-grid--settings .module-slot-cap,
+.device-settings-panel-head .module-slot-grid--settings .module-slot-state {
+  height: 16px;
+  font-size: 13px;
+}
+
+.device-settings-panel-head .module-slot-grid--settings .module-slot-grid-title {
+  font-size: 13px;
+  color: rgba(226, 232, 240, 0.6);
+}
+
+.device-settings-mod-tab {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+.dsf-group {
+  margin-top: 14px;
+}
+
+.dsf-group + .dsf-group {
+  margin-top: 20px;
+}
+
+.dsf-group-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(148, 163, 184, 0.9);
+}
+
+.dsf-group-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.dsf-switch-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.dsf-switch-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(255, 255, 255, 0.025);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dsf-switch-card:hover:not(:disabled) {
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.dsf-switch-card.on {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.dsf-switch-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dsf-switch-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.dsf-switch-state {
+  min-width: 30px;
+  font-size: 14px;
+  font-weight: 800;
+  color: rgba(226, 232, 240, 0.5);
+}
+
+.dsf-switch-card.on .dsf-switch-state {
+  color: #34d399;
+}
+
+.dsf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px 18px;
+}
+
+.dsf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dsf-field--wide {
+  grid-column: span 2;
+}
+
+.dsf-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.82);
+}
+
+.dsf-field.changed .dsf-label::after,
+.dsf-switch-card.changed .dsf-switch-label::after {
+  content: "변경됨";
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.14);
+  vertical-align: 2px;
+}
+
+.dsf-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(0, 0, 0, 0.28);
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsf-input:focus {
+  outline: none;
+  border-color: rgba(45, 212, 191, 0.6);
+  box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.15);
+}
+
+.dsf-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dsf-field.changed .dsf-input,
+.dsf-field.changed .dsf-segment,
+.dsf-field.changed .device-settings-dropdown-btn {
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.dsf-segment {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: 40px;
+  border-radius: var(--pmcs-radius);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+
+.dsf-segment-btn {
+  border: none;
+  border-right: 1px solid rgba(148, 163, 184, 0.18);
+  background: transparent;
+  color: rgba(226, 232, 240, 0.6);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dsf-segment-btn:last-child {
+  border-right: none;
+}
+
+.dsf-segment-btn.active {
+  background: rgba(45, 212, 191, 0.2);
+  color: #ccfbf1;
+  font-weight: 700;
+}
+
+.dsf-segment-btn:hover:not(:disabled):not(.active) {
+  background: rgba(255, 255, 255, 0.05);
+  color: #f1f5f9;
+}
+
+.dsf-segment-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dsf-field .device-settings-dropdown-btn {
+  height: 40px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dsf-field .device-settings-dropdown-item {
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.dsf-actions {
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.dsf-actions .device-settings-save {
+  height: 40px;
+  font-size: 14px;
+}
+
+.dsf-dirty-note {
+  font-size: 13px;
+  color: #fde68a;
+}
+
+@media (max-width: 1024px) {
+  .mpw-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .mpw-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dsf-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dsf-field--wide {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 480px) {
+  .dsf-grid,
+  .dsf-switch-row {
+    grid-template-columns: 1fr;
+  }
+
+  .dsf-field--wide {
+    grid-column: auto;
+  }
+}
+
+/* 모듈 상태 카드 축소 — 기본 설정에 공간을 더 주기 위해 2줄 카드로 압축 */
+.device-settings-console .device-module-power-panel {
+  padding: 8px 12px 10px;
+}
+
+.device-settings-console .device-module-power-head {
+  min-height: 22px;
+  margin-bottom: 6px;
+}
+
+.device-settings-console .device-module-power-head .chart-title {
+  font-size: 13px;
+}
+
+.mpw-grid {
+  gap: 6px;
+}
+
+.mpw-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head head"
+    "state toggle";
+  align-items: center;
+  gap: 4px 6px;
+  padding: 7px 9px 7px 11px;
+  border-radius: 4px;
+}
+
+.mpw-card::before {
+  width: 3px;
+}
+
+.mpw-card-head {
+  grid-area: head;
+}
+
+.mpw-id {
+  font-size: 14px;
+}
+
+.mpw-cap {
+  font-size: 12px;
+}
+
+.mpw-cap small {
+  font-size: 10px;
+}
+
+.mpw-state {
+  grid-area: state;
+  min-height: 0;
+  gap: 2px 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.mpw-state-dot {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mpw-c) 22%, transparent);
+}
+
+.mpw-state-ko {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.mpw-state-en {
+  display: none;
+}
+
+.mpw-toggle-row {
+  grid-area: toggle;
+  padding-top: 0;
+  border-top: none;
+}
+
+.mpw-toggle-row--empty {
+  min-height: 0;
+  font-size: 11px;
+}
+
+.mpw-toggle-label {
+  display: none;
+}
+
+.mpw-toggle {
+  gap: 5px;
+}
+
+.mpw-toggle .mpw-toggle-track {
+  width: 34px;
+  height: 20px;
+}
+
+.mpw-toggle .mpw-toggle-thumb {
+  width: 14px;
+  height: 14px;
+}
+
+.mpw-toggle.on .mpw-toggle-thumb {
+  transform: translateX(14px);
+}
+
+.mpw-toggle-text {
+  min-width: 24px;
+  font-size: 11px;
+}
+
+/* 기본 설정 패널이 남는 높이를 모두 쓰도록 */
+.device-settings-console .device-settings-panel {
+  padding: 12px 16px 16px;
+}
+
 .device-settings-change-notecell {
   color: rgba(255, 255, 255, 0.6);
   font-size: 12.5px;

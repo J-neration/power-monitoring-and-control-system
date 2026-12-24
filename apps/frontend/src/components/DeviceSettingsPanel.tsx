@@ -562,6 +562,12 @@ export default function DeviceSettingsPanel({
       ? "HMI 응답 대기 중…"
       : `모듈 ${moduleNo} 변경사항 적용`;
   const editableFields = fieldDefs.filter((f) => !f.readOnly);
+  const switchFields = editableFields.filter((f) => f.kind === "switch");
+  const valueFields = editableFields.filter((f) => f.kind !== "switch");
+  const dirty =
+    currentRow != null &&
+    currentBaseline != null &&
+    diffFields(currentBaseline, currentRow, fieldDefs) !== null;
   const useSlotPicker = hasVisibleModuleSlots(moduleStatus, numOfMods);
 
   if (load.status === "loading") {
@@ -650,40 +656,57 @@ export default function DeviceSettingsPanel({
 
         {status ? <StatusCard status={status} /> : null}
 
-        {editableFields.length > 0 ? (
-        <div className="device-settings-grid">
-          {editableFields.map((f) => {
-            if (f.kind === "switch") {
-              const on = Number(currentRow[f.key] ?? 0) !== 0;
-              return (
-                <label key={f.key} className="device-settings-field" title={f.hint}>
-                  <span className="device-settings-field-label">{f.label}</span>
+        {switchFields.length > 0 ? (
+          <div className="dsf-group">
+            <h4 className="dsf-group-title">보상 기능</h4>
+            <div className="dsf-switch-row">
+              {switchFields.map((f) => {
+                const on = Number(currentRow[f.key] ?? 0) !== 0;
+                const changed =
+                  currentBaseline != null &&
+                  !valuesEqual(f, currentBaseline[f.key], currentRow[f.key]);
+                return (
                   <button
+                    key={f.key}
                     type="button"
-                    className={`device-settings-switch${on ? " on" : ""}`}
-                    aria-pressed={on}
+                    role="switch"
+                    aria-checked={on}
+                    title={f.hint}
+                    className={`dsf-switch-card${on ? " on" : ""}${changed ? " changed" : ""}`}
                     disabled={commandLocked}
                     onClick={() => updateField(f.key, on ? 0 : 1)}
                   >
-                    {on ? "ON" : "OFF"}
+                    <span className="dsf-switch-label">{f.label}</span>
+                    <span className="mpw-toggle-track" aria-hidden>
+                      <span className="mpw-toggle-thumb" />
+                    </span>
+                    <span className="dsf-switch-state">{on ? "ON" : "OFF"}</span>
                   </button>
-                </label>
-              );
-            }
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {valueFields.length > 0 ? (
+        <div className="dsf-group">
+          <h4 className="dsf-group-title">운전 설정</h4>
+          <div className="dsf-grid">
+          {valueFields.map((f) => {
+            const changed =
+              currentBaseline != null &&
+              !valuesEqual(f, currentBaseline[f.key], currentRow[f.key]);
+            const fieldClass = `dsf-field${changed ? " changed" : ""}`;
             if (f.kind === "select" && f.options?.length) {
               const matched = matchSelectOption(f, currentRow[f.key]);
               const useSegment = f.options.length <= 2;
               const wide = f.options.length > 4;
               if (useSegment) {
                 return (
-                  <div
-                    key={f.key}
-                    className="device-settings-field"
-                    title={f.hint}
-                  >
-                    <span className="device-settings-field-label">{f.label}</span>
+                  <div key={f.key} className={fieldClass} title={f.hint}>
+                    <span className="dsf-label">{f.label}</span>
                     <div
-                      className="device-settings-segment"
+                      className="dsf-segment"
                       role="radiogroup"
                       aria-label={f.label}
                     >
@@ -694,7 +717,7 @@ export default function DeviceSettingsPanel({
                             key={String(o.value)}
                             type="button"
                             role="radio"
-                            className={`device-settings-segment-btn${active ? " active" : ""}`}
+                            className={`dsf-segment-btn${active ? " active" : ""}`}
                             aria-checked={active}
                             disabled={commandLocked}
                             onClick={() => updateField(f.key, o.value)}
@@ -710,10 +733,10 @@ export default function DeviceSettingsPanel({
               return (
                 <div
                   key={f.key}
-                  className={`device-settings-field${wide ? " device-settings-field--wide" : ""}`}
+                  className={`${fieldClass}${wide ? " dsf-field--wide" : ""}`}
                   title={f.hint}
                 >
-                  <span className="device-settings-field-label">{f.label}</span>
+                  <span className="dsf-label">{f.label}</span>
                   <SettingsDropdown
                     label={f.label}
                     options={f.options}
@@ -726,11 +749,11 @@ export default function DeviceSettingsPanel({
             }
             const raw = Number(currentRow[f.key] ?? 0);
             return (
-              <label key={f.key} className="device-settings-field" title={f.hint}>
-                <span className="device-settings-field-label">{f.label}</span>
+              <label key={f.key} className={fieldClass} title={f.hint}>
+                <span className="dsf-label">{f.label}</span>
                 <input
                   type="number"
-                  className="device-settings-input"
+                  className="dsf-input"
                   step={f.step ?? 1}
                   min={f.min}
                   max={f.max}
@@ -744,11 +767,12 @@ export default function DeviceSettingsPanel({
               </label>
             );
           })}
+          </div>
         </div>
         ) : null}
 
         {editableFields.length > 0 ? (
-        <div className="device-settings-actions">
+        <div className="device-settings-actions dsf-actions">
           <button
             type="button"
             className="device-settings-save"
@@ -757,6 +781,9 @@ export default function DeviceSettingsPanel({
           >
             {saveLabel}
           </button>
+          {dirty && !commandLocked ? (
+            <span className="dsf-dirty-note">바뀐 항목이 있습니다 · 적용해야 HMI에 반영됩니다</span>
+          ) : null}
         </div>
         ) : null}
       </div>
