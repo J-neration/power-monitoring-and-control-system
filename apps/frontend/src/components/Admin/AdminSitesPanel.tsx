@@ -38,6 +38,7 @@ function toSiteRows(initialSites: SiteListFromApi[] | null | undefined): SiteRow
         region: s.region ?? "기타",
         address: s.address ?? "",
         inspection: s.inspection === true,
+        hidden: s.hidden === true,
         installations: (s.installations ?? []).flatMap((i) => {
           if (!i || typeof i.id !== "string") return [];
           return [
@@ -100,6 +101,8 @@ type SiteRow = {
   address: string;
   /** 출고검사 현장 — 설치지점 일괄 삭제 버튼 표시 */
   inspection?: boolean;
+  /** 숨긴 현장 — 대시보드·현장 목록·알람에서 빠짐 */
+  hidden?: boolean;
   installations: InstRow[];
 };
 
@@ -280,6 +283,7 @@ export default function AdminSitesPanel({
     Record<string, { type: "ok" | "err"; text: string }>
   >({});
   const [deletingSite, setDeletingSite] = useState<string | null>(null);
+  const [togglingHidden, setTogglingHidden] = useState<string | null>(null);
   /** 출고검사 현장 설치지점 일괄 삭제 중인 siteId */
   const [clearingSite, setClearingSite] = useState<string | null>(null);
   const [deletingInst, setDeletingInst] = useState<string | null>(null);
@@ -539,6 +543,43 @@ export default function AdminSitesPanel({
       showFlash("err", "네트워크 오류");
     } finally {
       setDeletingSite(null);
+    }
+  }
+
+  // ── 현장 숨기기 / 다시 보이기 ─────────────────────────
+  async function handleToggleHidden(site: SiteRow) {
+    const nextHidden = !site.hidden;
+    if (
+      nextHidden &&
+      !confirm(
+        `"${site.name}" 현장을 숨기시겠습니까?\n` +
+          `대시보드·현장 목록·알람에서 빠지고, 이 화면에서만 보입니다. 데이터는 지워지지 않습니다.`,
+      )
+    )
+      return;
+    setTogglingHidden(site.siteId);
+    try {
+      const res = await fetch(
+        `/api/admin/sites/${encodeURIComponent(site.siteId)}/hidden`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hidden: nextHidden }),
+        },
+      );
+      const data = (await res.json().catch(() => ({}))) as { message?: string };
+      if (!res.ok) {
+        showFlash("err", data.message ?? `오류 (${res.status})`);
+        return;
+      }
+      setSites((prev) =>
+        prev.map((s) => (s.siteId === site.siteId ? { ...s, hidden: nextHidden } : s)),
+      );
+      showFlash("ok", nextHidden ? "현장을 숨겼습니다." : "현장을 다시 보이게 했습니다.");
+    } catch {
+      showFlash("err", "네트워크 오류");
+    } finally {
+      setTogglingHidden(null);
     }
   }
 
@@ -944,7 +985,10 @@ export default function AdminSitesPanel({
           {sites.map((site) => {
             const isOpen = expanded.has(site.siteId);
             return (
-              <div key={site.siteId} className="admin-sites-card">
+              <div
+                key={site.siteId}
+                className={`admin-sites-card${site.hidden ? " admin-sites-card--hidden" : ""}`}
+              >
                 {/* 현장 헤더 */}
                 <div
                   className="admin-sites-card-header"
@@ -960,6 +1004,9 @@ export default function AdminSitesPanel({
                       </span>
                       {site.inspection && (
                         <span className="admin-sites-inspection-tag">출고검사</span>
+                      )}
+                      {site.hidden && (
+                        <span className="admin-sites-hidden-tag">숨김</span>
                       )}
                       <span className="admin-sites-meta">
                         {clientLabelMap[site.client] ?? site.client} · {site.region} · 설치지점{" "}
@@ -987,6 +1034,23 @@ export default function AdminSitesPanel({
                           : `지점 전체 삭제 (${site.installations.length})`}
                       </button>
                     )}
+                    <button
+                      type="button"
+                      className="admin-sites-edit-btn"
+                      disabled={togglingHidden === site.siteId}
+                      onClick={() => handleToggleHidden(site)}
+                      title={
+                        site.hidden
+                          ? "대시보드·현장 목록·알람에 다시 보이게 합니다"
+                          : "대시보드·현장 목록·알람에서 숨깁니다 (데이터는 유지)"
+                      }
+                    >
+                      {togglingHidden === site.siteId
+                        ? "처리 중…"
+                        : site.hidden
+                          ? "보이기"
+                          : "숨기기"}
+                    </button>
                     {editingSiteId !== site.siteId ? (
                       <button
                         type="button"

@@ -134,10 +134,10 @@ export function alarmState(row: { clearedAt: Date | null; ackedAt: Date | null }
   return row.ackedAt == null ? "cleared_unacked" : "cleared_acked";
 }
 
-/** 로그인 계정이 볼 수 있는 현장 + 출고검사 현장 제외 */
+/** 로그인 계정이 볼 수 있는 현장 + 출고검사·숨긴 현장 제외 */
 const visibleAlarmWhere = (ctx: UserContext) => ({
   installation: {
-    site: { ...siteWhereFilter(ctx), ...NOT_INSPECTION_SITE.site },
+    site: { ...siteWhereFilter(ctx), ...NOT_INSPECTION_SITE.site, hidden: false },
   },
 });
 
@@ -237,7 +237,7 @@ const maintenanceActiveWhere = (now: Date) => ({
 });
 
 const visibleInstallationWhere = (ctx: UserContext) => ({
-  site: { ...siteWhereFilter(ctx), ...NOT_INSPECTION_SITE.site },
+  site: { ...siteWhereFilter(ctx), ...NOT_INSPECTION_SITE.site, hidden: false },
 });
 
 export async function listMaintenance(ctx: UserContext, now = new Date()): Promise<MaintenanceDto[]> {

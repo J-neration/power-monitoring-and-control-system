@@ -73,6 +73,10 @@ const updateSiteSchema = z.object({
   address: z.string().min(1),
 });
 
+const setSiteHiddenSchema = z.object({
+  hidden: z.boolean(),
+});
+
 const setHistoryVisibleSchema = z.object({
   visible: z.boolean(),
 });
@@ -213,6 +217,18 @@ export const adminRoutes: FastifyPluginAsync = async (server) => {
       return reply.status(400).send({ message: "입력값이 올바르지 않습니다.", errors: parsed.error.flatten() });
     }
     const site = await siteService.update(siteId, parsed.data);
+    if (!site) return reply.status(404).send({ message: "현장을 찾을 수 없습니다." });
+    return reply.send({ site });
+  });
+
+  /* ── PATCH /admin/sites/:siteId/hidden ──────────── 현장 숨기기/다시 보이기 (관리자 전용) */
+  server.patch("/sites/:siteId/hidden", { preHandler: requireAdmin }, async (request, reply) => {
+    const { siteId } = request.params as { siteId: string };
+    const parsed = setSiteHiddenSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ message: "입력값이 올바르지 않습니다." });
+    }
+    const site = await siteService.setHidden(siteId, parsed.data.hidden);
     if (!site) return reply.status(404).send({ message: "현장을 찾을 수 없습니다." });
     return reply.send({ site });
   });
