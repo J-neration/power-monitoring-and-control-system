@@ -2179,6 +2179,7 @@ export const InstallationDeviceSettingsScalarFieldEnum = {
   numOfMods: 'numOfMods',
   basic: 'basic',
   lte: 'lte',
+  hmiPassword: 'hmiPassword',
   harmonic: 'harmonic',
   harmonicUpdatedAt: 'harmonicUpdatedAt',
   createdAt: 'createdAt',

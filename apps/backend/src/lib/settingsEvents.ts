@@ -109,7 +109,13 @@ export type StoredSettings = {
   basic: BasicRow[];
   lte: { postPeriodMin: number } | null;
   harmonic: HarmonicRow[] | null;
+  /** HMI 화면 비밀번호 (숫자 4자리) */
+  hmiPassword: string | null;
 };
+
+/** HMI 화면 비밀번호 규칙: 숫자 4자리 */
+export const isHmiPasswordValue = (v: unknown): v is string =>
+  typeof v === "string" && /^[0-9]{4}$/.test(v);
 
 const LTE_PERIODS = new Set([10, 30, 60]);
 
@@ -120,7 +126,10 @@ const LTE_PERIODS = new Set([10, 30, 60]);
 export function applyEvents(
   stored: StoredSettings,
   events: SettingChange[],
-): { next: StoredSettings; changed: { basic: boolean; lte: boolean; harmonic: boolean } } {
+): {
+  next: StoredSettings;
+  changed: { basic: boolean; lte: boolean; harmonic: boolean; hmi: boolean };
+} {
   const basic = stored.basic.map((r) => ({ ...r }));
   let lte = stored.lte ? { ...stored.lte } : null;
   const harmonic = stored.harmonic
@@ -133,7 +142,8 @@ export function applyEvents(
         kcmp: [...r.kcmp],
       }))
     : null;
-  const changed = { basic: false, lte: false, harmonic: false };
+  let hmiPassword = stored.hmiPassword;
+  const changed = { basic: false, lte: false, harmonic: false, hmi: false };
   const allowed = allowedKeysForModuleType(stored.moduleType);
 
   for (const e of events) {
@@ -157,6 +167,10 @@ export function applyEvents(
       if (e.key !== "postPeriodMin" || typeof e.to !== "number" || !LTE_PERIODS.has(e.to)) continue;
       lte = { postPeriodMin: e.to };
       changed.lte = true;
+    } else if (e.group === "hmi") {
+      if (e.key !== "password" || !isHmiPasswordValue(e.to)) continue;
+      hmiPassword = e.to;
+      changed.hmi = true;
     } else {
       const parsed = parseHarmonicFieldKey(e.key);
       const row = harmonic?.find((r) => r.mod === e.mod);
@@ -167,11 +181,13 @@ export function applyEvents(
       changed.harmonic = true;
     }
   }
-  return { next: { moduleType: stored.moduleType, basic, lte, harmonic }, changed };
+  return { next: { moduleType: stored.moduleType, basic, lte, harmonic, hmiPassword }, changed };
 }
 
 /** 메일·알람용 한 줄: "M2 ccr 0.95 → 0.8" */
 export function changeText(c: SettingChange): string {
+  // 메일·알람에는 비밀번호 값을 싣지 않는다 (관리자 화면에서만 본다)
+  if (c.group === "hmi" && c.key === "password") return "HMI 비밀번호 변경";
   const where = c.mod === null ? "" : `M${c.mod + 1} `;
   const v = (x: SettingValue) => (x === null ? "—" : String(x));
   return `${where}${c.key} ${v(c.from)} → ${v(c.to)}`;

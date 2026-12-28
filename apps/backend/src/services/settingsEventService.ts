@@ -29,8 +29,8 @@ export const SETTINGS_ALARM_KIND = "settings";
 /** 알람·메일에 쓰는 경로 이름 */
 export const SOURCE_TEXT: Record<string, string> = {
   screen: "HMI 화면에서 변경",
-  module: "모듈 안에서 변경 (HMI가 쓰지 않음)",
-  boot: "HMI가 꺼져 있던 사이에 변경",
+  module: "HMI 외부 변경 (모듈 자체 또는 다른 장비로 직접 변경)",
+  boot: "HMI 외부 변경 (HMI가 꺼져 있던 동안, 켜진 뒤 확인)",
   remote: "관제 명령",
   algo: "HMI 알고리즘",
 };
@@ -114,10 +114,11 @@ export const settingsEventService = {
             ),
             lte: readStoredLte(stored.lte),
             harmonic: stored.harmonic == null ? null : normalizeHarmonicRows(stored.harmonic),
+            hmiPassword: stored.hmiPassword,
           },
           plan.fresh.map(toChange),
         );
-        if (changed.basic || changed.lte || changed.harmonic) {
+        if (changed.basic || changed.lte || changed.harmonic || changed.hmi) {
           await tx.installationDeviceSettings.update({
             where: { installationId },
             data: {
@@ -126,6 +127,7 @@ export const settingsEventService = {
               ...(changed.harmonic && next.harmonic
                 ? { harmonic: next.harmonic as unknown as Prisma.InputJsonValue }
                 : {}),
+              ...(changed.hmi ? { hmiPassword: next.hmiPassword } : {}),
             },
           });
         }

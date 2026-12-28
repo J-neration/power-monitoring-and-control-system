@@ -67,6 +67,7 @@ const stored = (): StoredSettings => ({
     { mod: 1, ccr: 0.95, harmSwitch: true },
   ],
   lte: { postPeriodMin: 10 },
+  hmiPassword: "1234",
   harmonic: [
     {
       mod: 1,
@@ -86,8 +87,10 @@ test("applyEvents: writes basic, lte and harmonic values into a copy", () => {
     ev(2, { group: "lte", mod: null, key: "postPeriodMin", from: 10, to: 30 }),
     ev(3, { group: "harmonic", mod: 1, key: "en2", from: 1, to: 0 }),
     ev(4, { group: "harmonic", mod: 1, key: "amp13", from: 1, to: 0.5 }),
+    ev(5, { group: "hmi", mod: null, key: "password", from: "1234", to: "0420" }),
   ]);
-  assert.deepEqual(changed, { basic: true, lte: true, harmonic: true });
+  assert.deepEqual(changed, { basic: true, lte: true, harmonic: true, hmi: true });
+  assert.equal(next.hmiPassword, "0420");
   assert.equal(next.basic[1].ccr, 0.8);
   assert.deepEqual(next.lte, { postPeriodMin: 30 });
   assert.equal(next.harmonic?.[0].on[1], false);
@@ -103,13 +106,19 @@ test("applyEvents: skips unknown modules, foreign or read-only keys and bad valu
     ev(4, { group: "lte", mod: null, key: "postPeriodMin", to: 15 }),
     ev(5, { group: "harmonic", mod: 1, key: "ord1", to: 99 }),
     ev(6, { group: "harmonic", mod: 0, key: "ord1", to: 7 }),
+    ev(7, { group: "hmi", mod: null, key: "password", to: "12345" }),
+    ev(8, { group: "hmi", mod: null, key: "password", to: 1234 }),
   ]);
-  assert.deepEqual(changed, { basic: false, lte: false, harmonic: false });
+  assert.deepEqual(changed, { basic: false, lte: false, harmonic: false, hmi: false });
   assert.deepEqual(next, stored());
 });
 
 test("changeText", () => {
   assert.equal(changeText(ev(1, { mod: 1 })), "M2 ccr 0.95 → 0.8");
+  assert.equal(
+    changeText(ev(2, { group: "hmi", mod: null, key: "password", from: "1234", to: "0420" })),
+    "HMI 비밀번호 변경",
+  );
   assert.equal(
     changeText(ev(1, { group: "lte", mod: null, key: "postPeriodMin", from: null, to: 30 })),
     "postPeriodMin — → 30",

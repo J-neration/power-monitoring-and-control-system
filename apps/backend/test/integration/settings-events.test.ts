@@ -24,6 +24,7 @@ const snapshot = () => ({
     ],
   },
   lte: { postPeriodMin: 10 },
+  hmi: { password: "1234" },
 });
 
 type Ev = {
@@ -113,6 +114,36 @@ describe("POST /receiver/settings-events", () => {
     assert.equal(row.source, "remote");
     assert.equal(row.actor, "admin-reg");
     assert.equal(row.commandId, commandId);
+  });
+
+  it("keeps the HMI password from the snapshot and its changes (who, from, to) for admins", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", snapshot());
+    const settings = async () =>
+      (await http(t.app).get(`/devices/${IDS.lotteInst}/settings`, { token: tokens.admin })).json().settings;
+    assert.equal((await settings()).hmiPassword, "1234");
+
+    const created = await http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, module: 0, power: "setPassword", fields: { password: "0420" } },
+      { token: tokens.admin },
+    );
+    const commandId = created.json().command.id as string;
+    await send([
+      event({ seq: 1, source: "remote", commandId, group: "hmi", mod: null, key: "password", from: "1234", to: "0420" }),
+      event({ seq: 2, agoSec: 0, source: "screen", group: "hmi", mod: null, key: "password", from: "0420", to: "7777" }),
+    ]);
+
+    assert.equal((await settings()).hmiPassword, "7777");
+    const rows = await history(tokens.admin);
+    const remote = rows.find((r) => r.source === "remote");
+    assert.equal(remote?.actor, "admin-reg");
+    assert.deepEqual(remote?.changes, [{ group: "hmi", mod: null, key: "password", from: "1234", to: "0420" }]);
+    assert.ok(rows.some((r) => r.source === "screen"));
+
+    // 고객 계정은 설정·이력 자체를 볼 수 없다
+    const asClient = await http(t.app).get(`/devices/${IDS.lotteInst}/settings`, { token: tokens.client });
+    assert.equal(asClient.statusCode, 403);
   });
 
   it("raises one acknowledgeable settings alarm for screen / module / boot changes, admins only", async () => {

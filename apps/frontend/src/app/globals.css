@@ -16394,6 +16394,7 @@ button.device-harm-onoff:disabled {
 /* 설정 탭 > 변경 이력 */
 .device-settings-change-note {
   margin: 0 0 12px;
+  padding-left: 18px;
   font-size: 12.5px;
   line-height: 1.6;
   color: rgba(255, 255, 255, 0.5);
@@ -17172,4 +17173,42 @@ button.device-harm-onoff:disabled {
   margin-left: 6px;
   border-radius: 50%;
   background: #fbbf24;
+}
+
+/* HMI 비밀번호: 현재 값 · 보기 버튼 · 변경 기록 */
+.device-hmi-pw-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.device-hmi-pw-value {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.12em;
+}
+
+.device-hmi-pw-unknown {
+  color: rgba(226, 232, 240, 0.55);
+  font-size: 12.5px;
+}
+
+.device-hmi-pw-reveal {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: transparent;
+  color: rgba(226, 232, 240, 0.85);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.device-hmi-pw-reveal:hover {
+  border-color: rgba(45, 212, 191, 0.5);
+  color: #5eead4;
+}
+
+.device-hmi-pw-history {
+  margin: 18px 0 8px;
 }

@@ -10,7 +10,7 @@ export type SettingValue = number | string | boolean | null;
 
 export type SettingChange = {
   /** basic: 모듈 기본 설정 · lte: LTE 통신 설정 · harmonic: 200A 모듈 고조파 설정 */
-  group: "basic" | "lte" | "harmonic";
+  group: "basic" | "lte" | "harmonic" | "hmi";
   /** 0-based 모듈 번호. 장치 전체 항목(numOfMods, moduleType, postPeriodMin)은 null */
   mod: number | null;
   /** basic: 설정 키 · lte: postPeriodMin · harmonic: enN/ordN/ampN/degN/kcmpN (N 1..13, setHarmonic 필드 이름과 같다) */
@@ -177,6 +177,8 @@ const explains = (cmd: SentSetCommand, change: SettingChange): boolean => {
         cmd.module === change.mod &&
         (keys.has("reset") || keys.has(change.key))
       );
+    case "hmi":
+      return cmd.power === "setPassword" && change.key === "password";
   }
 };
 

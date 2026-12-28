@@ -15,6 +15,8 @@ export type DeviceSettingsSnapshot = {
   harmonic?: HarmonicSettingRow[] | null;
   /** harmonic 을 마지막으로 받은 시각(ISO). 없으면 null */
   harmonicUpdatedAt?: string | null;
+  /** HMI 화면 비밀번호 (숫자 4자리). 알려 주지 않는 펌웨어면 null */
+  hmiPassword?: string | null;
   updatedAt: string;
 };
 
