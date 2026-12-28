@@ -49,6 +49,8 @@ export type DeviceSettingsSnapshot = {
   basic: BasicSettingRow[];
   /** LTE settings reported by the HMI; null when the firmware never sent them. */
   lte: LteSettings | null;
+  /** HMI 화면 비밀번호 (숫자 4자리). 알려 주지 않는 펌웨어면 null. 관리자 API 에만 나간다 */
+  hmiPassword: string | null;
   /** 200A harmonic settings; null until the HMI was asked for them once. */
   harmonic: HarmonicSettingRow[] | null;
   /** When harmonic was last received (ISO); null if never. */
@@ -348,6 +350,8 @@ export const settingsService = {
     basic: unknown[];
     /** Validated LTE settings; omitted keeps the stored value (older firmware). */
     lte?: LteSettings;
+    /** HMI screen password (4 digits); omitted keeps the stored value. */
+    hmiPassword?: string;
     /**
      * settings.harmonic[] (200A, only after refreshHarmonicSettings / setHarmonic).
      * Omitted, or no valid module in it, keeps the stored value.
@@ -434,6 +438,7 @@ export const settingsService = {
         numOfMods,
         basic: storedBasic as Prisma.InputJsonValue,
         ...(lte !== undefined ? { lte } : {}),
+        ...(input.hmiPassword !== undefined ? { hmiPassword: input.hmiPassword } : {}),
         ...harmonicData,
       },
       update: {
@@ -442,6 +447,7 @@ export const settingsService = {
         basic: storedBasic as Prisma.InputJsonValue,
         // Absent lte (older firmware) leaves the stored value as is.
         ...(lte !== undefined ? { lte } : {}),
+        ...(input.hmiPassword !== undefined ? { hmiPassword: input.hmiPassword } : {}),
         ...harmonicData,
       },
     });
@@ -502,6 +508,7 @@ export const settingsService = {
       numOfMods: row.numOfMods,
       basic: migrateStoredBasic(rawBasic, row.moduleType),
       lte: readStoredLte(row.lte),
+      hmiPassword: row.hmiPassword ?? null,
       harmonic: row.harmonic == null ? null : normalizeHarmonicRows(row.harmonic),
       harmonicUpdatedAt: row.harmonicUpdatedAt?.toISOString() ?? null,
       updatedAt: row.updatedAt.toISOString(),

@@ -212,6 +212,11 @@ const receiverSettingsSchema = z.object({
     })
     .optional()
     .catch(undefined),
+  /** HMI 자체 설정: { password: 숫자 4자리 } (관리자 화면에만 보인다). 잘못된 값은 버린다 */
+  hmi: z
+    .object({ password: z.string().regex(/^[0-9]{4}$/) })
+    .optional()
+    .catch(undefined),
 });
 
 const settingValueSchema = z.union([z.number().finite(), z.string().max(32), z.boolean(), z.null()]);
@@ -231,7 +236,7 @@ const receiverSettingsEventsSchema = z.object({
         agoSec: z.number().int().min(0).max(30 * 24 * 3600),
         source: z.enum(SETTINGS_EVENT_SOURCES),
         commandId: z.string().max(64).optional().nullable(),
-        group: z.enum(["basic", "lte", "harmonic"]),
+        group: z.enum(["basic", "lte", "harmonic", "hmi"]),
         mod: z.number().int().min(0).max(5).nullable(),
         key: z.string().min(1).max(32),
         from: settingValueSchema,
@@ -898,6 +903,7 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
         moduleCapacity: parsed.data.moduleCapacity,
         basic: parsed.data.settings.basic,
         lte: parsed.data.lte,
+        hmiPassword: parsed.data.hmi?.password,
         harmonic: parsed.data.settings.harmonic,
       });
       wsHub.broadcast({

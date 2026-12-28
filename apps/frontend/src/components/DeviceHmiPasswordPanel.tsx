@@ -35,6 +35,32 @@ const LAST_STATUS_TEXT: Record<string, { text: string; tone: "ok" | "err" | "pen
   cancelled: { text: "취소됨 — 비밀번호 안 바뀜", tone: "err" },
 };
 
+/** 설정 변경 이력 중 비밀번호 한 건 */
+type PasswordChange = {
+  id: number;
+  time: string;
+  source: string;
+  actor: string | null;
+  from: string | null;
+  to: string | null;
+};
+
+type ChangeEntry = {
+  id: number;
+  detectedAt: string;
+  changedAt: string | null;
+  source: string;
+  actor: string | null;
+  changes: Array<{ group: string; key: string; from: unknown; to: unknown }>;
+};
+
+const SOURCE_TEXT: Record<string, string> = {
+  remote: "관제",
+  screen: "HMI 화면",
+};
+
+const asPw = (v: unknown): string | null => (typeof v === "string" ? v : null);
+
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleString("ko-KR", {
     timeZone: "Asia/Seoul",
@@ -50,7 +76,8 @@ function formatTime(iso: string): string {
 /**
  * 설정 탭 > HMI 비밀번호: HMI 화면 비밀번호를 원격으로 바꾼다 (관리자만, 설정 탭 자체가 관리자 전용).
  * setPassword 명령(module 0). HMI 는 EEPROM 저장·화면 적용 후 ACK 한다.
- * 현재 비밀번호는 조회하지 않고, 보낸 비밀번호도 화면·서버에 남기지 않는다.
+ * 현재 비밀번호와 변경 기록(이전 → 새, 누가, 언제)은 HMI 가 알려 준 값이다 (설정 스냅샷·변경 이벤트).
+ * 기본은 가려 두고 「보기」를 눌러야 보인다.
  */
 export default function DeviceHmiPasswordPanel({ installationId, requestedBy }: Props) {
   const [pw, setPw] = useState("");
@@ -63,6 +90,54 @@ export default function DeviceHmiPasswordPanel({ installationId, requestedBy }: 
 
   /** undefined = 불러오는 중, null = 기록 없음 */
   const [last, setLast] = useState<LastCommand | null | undefined>(undefined);
+  /** HMI 가 알려 준 현재 비밀번호. undefined = 불러오는 중, null = 모름 */
+  const [current, setCurrent] = useState<string | null | undefined>(undefined);
+  const [changes, setChanges] = useState<PasswordChange[] | undefined>(undefined);
+  const [reveal, setReveal] = useState(false);
+
+  /** 현재 비밀번호(설정 스냅샷)와 비밀번호 변경 기록(설정 변경 이력) */
+  const loadInfo = useCallback(async () => {
+    const id = encodeURIComponent(installationId);
+    try {
+      const [settingsRes, changesRes] = await Promise.all([
+        fetch(`/api/devices/${id}/settings`, { credentials: "same-origin", cache: "no-store" }),
+        fetch(`/api/devices/${id}/settings-changes?limit=500`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        }),
+      ]);
+      const settings = settingsRes.ok
+        ? ((await settingsRes.json().catch(() => ({}))) as { settings?: { hmiPassword?: unknown } | null })
+        : {};
+      setCurrent(asPw(settings.settings?.hmiPassword));
+      const data = changesRes.ok
+        ? ((await changesRes.json().catch(() => ({}))) as { changes?: ChangeEntry[] })
+        : {};
+      setChanges(
+        (data.changes ?? []).flatMap((e) =>
+          e.changes
+            .filter((c) => c.group === "hmi" && c.key === "password")
+            .map((c) => ({
+              id: e.id,
+              time: e.changedAt ?? e.detectedAt,
+              source: e.source,
+              actor: e.actor,
+              from: asPw(c.from),
+              to: asPw(c.to),
+            })),
+        ),
+      );
+    } catch {
+      setCurrent(null);
+      setChanges([]);
+    }
+  }, [installationId]);
+
+  useEffect(() => {
+    void loadInfo();
+  }, [loadInfo]);
+
+  const shown = (pwValue: string | null) => (pwValue == null ? "—" : reveal ? pwValue : "••••");
 
   const pendingRef = useRef<string | null>(null);
   pendingRef.current = pendingCommandId;
@@ -142,6 +217,9 @@ export default function DeviceHmiPasswordPanel({ installationId, requestedBy }: 
   };
 
   useWsEvents((msg) => {
+    if (msg.type === "settings_updated" && msg.installationId === installationId) {
+      void loadInfo();
+    }
     if (
       msg.type === "command_acked" &&
       msg.installationId === installationId &&
@@ -234,6 +312,30 @@ export default function DeviceHmiPasswordPanel({ installationId, requestedBy }: 
         >
           <dl className="device-lte-current">
             <div className="device-lte-current-row">
+              <dt className="device-settings-field-label">현재 비밀번호</dt>
+              <dd className="device-hmi-pw-current">
+                {current === undefined ? (
+                  "불러오는 중…"
+                ) : current === null ? (
+                  <span className="device-hmi-pw-unknown">
+                    알 수 없음 — 비밀번호를 알려 주는 HMI 펌웨어로 업데이트한 뒤 「갱신」하면 표시됩니다
+                  </span>
+                ) : (
+                  <>
+                    <span className="device-hmi-pw-value">{shown(current)}</span>
+                    <button
+                      type="button"
+                      className="device-hmi-pw-reveal"
+                      aria-pressed={reveal}
+                      onClick={() => setReveal((v) => !v)}
+                    >
+                      {reveal ? "숨기기" : "보기"}
+                    </button>
+                  </>
+                )}
+              </dd>
+            </div>
+            <div className="device-lte-current-row">
               <dt className="device-settings-field-label">마지막 원격 변경</dt>
               <dd
                 className={`device-hmi-pw-last${last ? ` device-hmi-pw-last--${LAST_STATUS_TEXT[last.status]?.tone ?? "err"}` : ""}`}
@@ -309,9 +411,49 @@ export default function DeviceHmiPasswordPanel({ installationId, requestedBy }: 
             </button>
           </div>
 
+          <div className="device-hmi-pw-history">
+            <h4 className="dsf-group-title">변경 기록</h4>
+            {changes === undefined ? (
+              <p className="fault-empty">불러오는 중…</p>
+            ) : changes.length === 0 ? (
+              <p className="fault-empty">기록된 비밀번호 변경이 없습니다.</p>
+            ) : (
+              <div className="fault-table-wrap">
+                <table className="fault-table">
+                  <thead>
+                    <tr>
+                      <th>시각</th>
+                      <th>누가 · 어디서</th>
+                      <th>변경 전</th>
+                      <th>변경 후</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {changes.map((c, i) => (
+                      <tr key={`${c.id}-${i}`}>
+                        <td>{formatTime(c.time)}</td>
+                        <td>
+                          {SOURCE_TEXT[c.source] ?? c.source}
+                          {c.actor ? ` · ${c.actor}` : ""}
+                        </td>
+                        <td className="device-hmi-pw-value">{shown(c.from)}</td>
+                        <td className="device-hmi-pw-value">
+                          <strong>{shown(c.to)}</strong>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
           <ul className="device-lte-help">
             <li>HMI 화면에서 설정 메뉴에 들어갈 때 쓰는 비밀번호입니다. 숫자 4자리만 쓸 수 있습니다.</li>
-            <li>현재 비밀번호는 보안상 조회할 수 없습니다. 보낸 비밀번호도 서버에 남지 않습니다.</li>
+            <li>
+              현재 비밀번호와 변경 기록은 HMI가 알려 준 값이며 관리자에게만 보입니다. HMI 화면에서 바꾼 것도
+              기록됩니다.
+            </li>
             <li>HMI가 원격 연결로 명령을 가져갈 때 적용되며, 재시작 후에도 유지됩니다.</li>
           </ul>
         </form>

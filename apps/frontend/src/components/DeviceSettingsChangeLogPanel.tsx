@@ -17,7 +17,7 @@ type SettingValue = number | string | boolean | null;
 
 /** 백엔드 settingsChangeDiff 의 SettingChange 와 같다 */
 type SettingChange = {
-  group: "basic" | "lte" | "harmonic";
+  group: "basic" | "lte" | "harmonic" | "hmi";
   mod: number | null;
   key: string;
   from: SettingValue;
@@ -50,12 +50,20 @@ const HARMONIC_KIND_LABEL: Record<string, string> = {
   kcmp: "c_kcmp",
 };
 
-/** 경로 이름과 색. alert: 관제가 하지 않은 변경 (알람 대상) */
-const SOURCE_INFO: Record<string, { label: string; tone: "alert" | "warn" | "plain" }> = {
+/** 경로 이름·설명·색. alert: 관제가 하지 않은 변경 (알람 대상) */
+const SOURCE_INFO: Record<string, { label: string; hint?: string; tone: "alert" | "warn" | "plain" }> = {
   remote: { label: "관제", tone: "plain" },
-  screen: { label: "HMI 화면", tone: "alert" },
-  module: { label: "모듈 안 (HMI가 쓰지 않음)", tone: "alert" },
-  boot: { label: "HMI 꺼진 사이", tone: "alert" },
+  screen: { label: "HMI 화면", hint: "HMI 화면에서 직접 바꿈", tone: "alert" },
+  module: {
+    label: "HMI 외부 변경",
+    hint: "HMI가 쓰지 않았는데 모듈 값이 바뀜: 모듈 자체 변경, 또는 다른 HMI·PC를 모듈에 직접 연결해 변경",
+    tone: "alert",
+  },
+  boot: {
+    label: "HMI 외부 변경 (HMI 꺼짐 중)",
+    hint: "HMI가 꺼져 있던 동안 모듈 값이 바뀜 (HMI가 켜진 뒤 확인): 모듈 자체 변경, 또는 다른 장비로 직접 변경",
+    tone: "alert",
+  },
   algo: { label: "HMI 알고리즘", tone: "plain" },
   outside: { label: "관제 외 (현장)", tone: "alert" },
   missed: { label: "기록 누락", tone: "warn" },
@@ -89,6 +97,7 @@ const fieldDef = (moduleType: ModuleType | null, key: string): SettingFieldDef |
 
 function itemLabel(c: SettingChange, moduleType: ModuleType | null): string {
   if (c.group === "lte") return "텔레메트리 전송 주기";
+  if (c.group === "hmi") return c.key === "password" ? "HMI 비밀번호" : c.key;
   if (c.group === "harmonic") {
     const m = /^(en|ord|amp|deg|kcmp)(\d+)$/.exec(c.key);
     return m ? `고조파 슬롯 ${m[2]} ${HARMONIC_KIND_LABEL[m[1]]}` : c.key;
@@ -113,7 +122,8 @@ function valueLabel(c: SettingChange, v: SettingValue, moduleType: ModuleType | 
   return String(v);
 }
 
-const moduleText = (mod: number | null) => (mod === null ? "전체" : `M${mod + 1}`);
+const moduleText = (c: SettingChange) =>
+  c.group === "hmi" ? "HMI" : c.mod === null ? "전체" : `M${c.mod + 1}`;
 
 /**
  * 설정 탭 > 변경 이력: 설정 스냅샷이 바뀔 때마다 서버가 남긴 기록.
@@ -168,12 +178,23 @@ export default function DeviceSettingsChangeLogPanel({ installationId }: Props) 
         <div className="device-settings-panel-head">
           <h3 className="chart-title">설정 변경 이력</h3>
         </div>
-        <p className="device-settings-change-note">
-          관제에서 바꾼 것은 보낸 관리자를, 현장에서 바뀐 것은 경로(
-          <strong>HMI 화면</strong> · <strong>모듈 안</strong> · <strong>HMI 꺼진 사이</strong>)를 표시하고
-          관리자 알람을 보냅니다. 경로를 알려 주지 않는 옛 HMI 펌웨어는 설정을 올릴 때 이전 값과 비교해{" "}
-          <strong>관제 외 (현장)</strong>으로만 표시하며, 이때 시각은 서버가 변경을 확인한 때입니다.
-        </p>
+        <ul className="device-settings-change-note">
+          <li>
+            관제에서 바꾼 것은 보낸 관리자를, 현장에서 바뀐 것은 경로를 표시하고 관리자 알람을 보냅니다.
+          </li>
+          <li>
+            <strong>HMI 화면</strong>: HMI 화면에서 직접 바꿈 · <strong>HMI 외부 변경</strong>: HMI가 쓰지
+            않았는데 모듈 값이 바뀜 (모듈 자체 변경, 또는 다른 HMI·PC를 모듈에 직접 연결해 변경). HMI가 꺼져
+            있던 동안 바뀐 것은 켜진 뒤 확인해 <strong>(HMI 꺼짐 중)</strong>으로 표시합니다.
+          </li>
+          <li>
+            <strong>모듈 고조파 설정(200A)</strong> 변경은 아직 이 이력에 기록되지 않습니다.
+          </li>
+          <li>
+            경로를 알려 주지 않는 옛 HMI 펌웨어는 <strong>관제 외 (현장)</strong>으로만 표시하며, 이때 시각은
+            서버가 변경을 확인한 때입니다.
+          </li>
+        </ul>
 
         {load.status === "loading" ? (
           <p className="fault-empty">불러오는 중…</p>
@@ -211,7 +232,9 @@ export default function DeviceSettingsChangeLogPanel({ installationId }: Props) 
                         </div>
                       </td>
                       <td rowSpan={span}>
-                        <span className={`fault-status-chip ${TONE_CHIP[info.tone]}`}>{info.label}</span>
+                        <span className={`fault-status-chip ${TONE_CHIP[info.tone]}`} title={info.hint}>
+                          {info.label}
+                        </span>
                         {entry.actor ? (
                           <span className="device-settings-change-actor">{entry.actor}</span>
                         ) : null}
@@ -232,7 +255,7 @@ export default function DeviceSettingsChangeLogPanel({ installationId }: Props) 
                     <tr key={`${entry.id}-${i}`} className={rowClass}>
                       {i === 0 ? head : null}
                       <td>
-                        <span className="fault-module-badge">{moduleText(c.mod)}</span>
+                        <span className="fault-module-badge">{moduleText(c)}</span>
                       </td>
                       <td>{itemLabel(c, load.moduleType)}</td>
                       <td>{valueLabel(c, c.from, load.moduleType)}</td>

@@ -16394,6 +16394,7 @@ button.device-harm-onoff:disabled {
 /* 설정 탭 > 변경 이력 */
 .device-settings-change-note {
   margin: 0 0 12px;
+  padding-left: 18px;
   font-size: 12.5px;
   line-height: 1.6;
   color: rgba(255, 255, 255, 0.5);
@@ -17030,4 +17031,184 @@ button.device-harm-onoff:disabled {
 .alarm-row-kind--settings .alarm-row-kind {
   background: rgba(168, 85, 247, 0.22);
   color: #e9d5ff;
+}
+
+/* 모듈 기본 설정: 반영 지연 안내 한 줄 (오른쪽 구석) */
+.device-settings-corner-note {
+  margin: 0 0 6px;
+  text-align: right;
+  font-size: 12px;
+  color: rgba(226, 232, 240, 0.55);
+}
+
+.dsf-mod-picker {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.dsf-mod-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.55);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dsf-mod-btn:hover {
+  color: rgba(226, 232, 240, 0.9);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dsf-mod-btn.active {
+  color: #ecfeff;
+  background: rgba(45, 212, 191, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.4);
+}
+
+.dsf-mod-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.dsf-mod-dot--running { background: #34d399; }
+.dsf-mod-dot--start { background: #38bdf8; }
+.dsf-mod-dot--standby { background: #fbbf24; }
+.dsf-mod-dot--fault { background: #f87171; }
+
+/* 기본 설정: 보상·운전 / 보호·고급 탭 (밑줄형) */
+/* 탭(왼쪽) + 모듈 선택(오른쪽) 한 줄 */
+.dsf-tabbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 18px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.dsf-tabs {
+  display: flex;
+  gap: 28px;
+  align-self: stretch;
+}
+
+.dsf-tabbar .dsf-mod-picker {
+  margin: 0 0 6px auto;
+}
+
+/* 보상 모드·모듈 수: 위 스위치 카드와 같은 칸 폭으로 맞춘다 */
+.dsf-grid.dsf-grid--under-switches {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px 10px;
+  margin-top: 14px;
+}
+
+.dsf-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 2px 11px;
+  border: none;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.5);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dsf-tab:hover {
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.dsf-tab.active {
+  color: #5eead4;
+}
+
+.dsf-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: #2dd4bf;
+}
+
+.dsf-tab-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #fbbf24;
+}
+
+/* 스위치 이름이 두 줄로 깨지지 않게: 카드 폭을 넓히고 이름은 한 줄 */
+.dsf-switch-row {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+.dsf-switch-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dsf-tab-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #fbbf24;
+}
+
+/* HMI 비밀번호: 현재 값 · 보기 버튼 · 변경 기록 */
+.device-hmi-pw-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.device-hmi-pw-value {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.12em;
+}
+
+.device-hmi-pw-unknown {
+  color: rgba(226, 232, 240, 0.55);
+  font-size: 12.5px;
+}
+
+.device-hmi-pw-reveal {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: transparent;
+  color: rgba(226, 232, 240, 0.85);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.device-hmi-pw-reveal:hover {
+  border-color: rgba(45, 212, 191, 0.5);
+  color: #5eead4;
+}
+
+.device-hmi-pw-history {
+  margin: 18px 0 8px;
 }

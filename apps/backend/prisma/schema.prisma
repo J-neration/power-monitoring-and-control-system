@@ -207,6 +207,9 @@ model InstallationDeviceSettings {
   /// HMI 가 보고한 LTE 설정 { postPeriodMin: 10 | 30 | 60 }. 이 값을 보내지 않는 펌웨어면 null
   lte            Json?
 
+  /// HMI 화면 비밀번호 (숫자 4자리). 설정 스냅샷·변경 이벤트로 받는다. 보내지 않는 펌웨어면 null
+  hmiPassword    String?      @db.VarChar(8)
+
   /// 200A 모듈 고조파 설정 [{ mod, on[13], ord[13], amp[13], deg[13], kcmp[13] }].
   /// refreshHarmonicSettings / setHarmonic 때만 HMI 가 보낸다. 없는 스냅샷은 이 값을 그대로 둔다
   harmonic          Json?
