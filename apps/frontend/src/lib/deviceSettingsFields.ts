@@ -62,8 +62,11 @@ export type SettingFieldDef = {
   mapIndex?: boolean;
   /** Snapshot-only. Shown in the form, never sent on setBasic. */
   readOnly?: boolean;
-  /** "advanced": shown in the 보호·고급 설정 group instead of the main ones. */
-  group?: "advanced";
+  /**
+   * "comp": 보상 기능 묶음(스위치 아래). "advanced": 보호·고급 설정 탭.
+   * 없으면 운전 설정 묶음.
+   */
+  group?: "comp" | "advanced";
 };
 
 const MODULE_CAPACITY_FIELD: SettingFieldDef = {
@@ -108,6 +111,7 @@ const V3V4_FIELDS: SettingFieldDef[] = [
     key: "cm",
     label: "보상 모드",
     kind: "select",
+    group: "comp",
     options: [
       { value: 0, label: "PF Mode" },
       { value: 1, label: "Imbalance Mode" },
@@ -116,7 +120,7 @@ const V3V4_FIELDS: SettingFieldDef[] = [
       { value: 4, label: "Irate Mode" },
     ],
   },
-  { key: "numOfMods", label: "모듈 수", kind: "number", step: 1, min: 1, max: 6 },
+  { key: "numOfMods", label: "모듈 수", kind: "number", step: 1, min: 1, max: 6, group: "comp" },
   {
     key: "phaseOrder",
     label: "상순",

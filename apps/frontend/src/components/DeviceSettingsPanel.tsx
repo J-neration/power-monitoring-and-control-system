@@ -14,7 +14,7 @@ import {
   type SettingOption,
 } from "../lib/deviceSettingsFields";
 import { useWsEvents } from "../hooks/useWsEvents";
-import ModuleSlotGrid, { hasVisibleModuleSlots } from "./ModuleSlotGrid";
+import { moduleStatusLabelKo, moduleStatusVariant } from "../lib/moduleStatus";
 import { commandDeadlineMs, commandTtlText, useCommandWatch } from "../lib/commandExpiry";
 
 type Props = {
@@ -264,6 +264,8 @@ export default function DeviceSettingsPanel({
   const [rows, setRows] = useState<BasicSettingRow[]>([]);
   const [baseline, setBaseline] = useState<BasicSettingRow[]>([]);
   const [selectedMod, setSelectedMod] = useState(0);
+  /** 기본(보상 기능·운전 설정) / 보호·고급 설정 탭 */
+  const [fieldTab, setFieldTab] = useState<"main" | "advanced">("main");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<StatusBanner | null>(null);
   const [pendingCommandId, setPendingCommandId] = useState<string | null>(null);
@@ -564,15 +566,22 @@ export default function DeviceSettingsPanel({
   const editableFields = fieldDefs.filter((f) => !f.readOnly);
   const mainFields = editableFields.filter((f) => f.group !== "advanced");
   const switchFields = mainFields.filter((f) => f.kind === "switch");
-  const valueFields = mainFields.filter((f) => f.kind !== "switch");
+  const compValues = mainFields.filter((f) => f.kind !== "switch" && f.group === "comp");
+  const valueFields = mainFields.filter((f) => f.kind !== "switch" && f.group !== "comp");
   const advancedFields = editableFields.filter((f) => f.group === "advanced");
   const advancedSwitches = advancedFields.filter((f) => f.kind === "switch");
   const advancedValues = advancedFields.filter((f) => f.kind !== "switch");
+  const isChanged = (f: SettingFieldDef) =>
+    currentRow != null &&
+    currentBaseline != null &&
+    !valuesEqual(f, currentBaseline[f.key], currentRow[f.key]);
+  const mainChanged = mainFields.some(isChanged);
+  const advancedChanged = advancedFields.some(isChanged);
+  const activeTab = advancedFields.length > 0 ? fieldTab : "main";
   const dirty =
     currentRow != null &&
     currentBaseline != null &&
     diffFields(currentBaseline, currentRow, fieldDefs) !== null;
-  const useSlotPicker = hasVisibleModuleSlots(moduleStatus, numOfMods);
 
   if (load.status === "loading") {
     return (
@@ -654,7 +663,7 @@ export default function DeviceSettingsPanel({
     if (f.kind === "select" && f.options?.length) {
       const matched = matchSelectOption(f, currentRow[f.key]);
       const useSegment = f.options.length <= 2;
-      const wide = f.options.length > 4;
+      const wide = f.options.length > 6;
       if (useSegment) {
         return (
           <div key={f.key} className={fieldClass} title={f.hint}>
@@ -723,73 +732,107 @@ export default function DeviceSettingsPanel({
   };
 
   return (
-    <section className="device-settings-section">
+    <section className="device-settings-section" aria-label="모듈 기본 설정">
       <div className="chart-card chart-card-wide device-settings-panel">
-        <div className="device-settings-panel-head">
-          <h3 className="chart-title">기본 설정</h3>
-          {useSlotPicker ? (
-            <ModuleSlotGrid
-              compact
-              className="module-slot-grid--settings"
-              moduleStatus={moduleStatus}
-              numOfMods={numOfMods}
-              moduleCapacity={moduleCapacity}
-              capUnit={capUnit}
-              selectedIndex={selectedMod}
-              onSelect={setSelectedMod}
-            />
-          ) : (
-            <div className="device-settings-mod-tabs" role="tablist">
-              {rows.map((row) => {
-                const mod = Number(row.mod);
-                return (
-                  <button
-                    key={mod}
-                    type="button"
-                    role="tab"
-                    aria-selected={mod === selectedMod}
-                    className={`device-settings-mod-tab${mod === selectedMod ? " active" : ""}`}
-                    onClick={() => setSelectedMod(mod)}
-                  >
-                    M{mod + 1}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
         {status ? <StatusCard status={status} /> : null}
 
-        {switchFields.length > 0 ? (
-          <div className="dsf-group">
-            <h4 className="dsf-group-title">보상 기능</h4>
-            <div className="dsf-switch-row">
-              {switchFields.map(renderSwitch)}
-            </div>
+        {advancedFields.length > 0 || rows.length > 1 ? (
+          <div className="dsf-tabbar">
+            {advancedFields.length > 0 ? (
+              <div className="dsf-tabs" role="tablist" aria-label="설정 묶음">
+                {(
+                  [
+                    ["main", "보상·운전 설정", mainChanged],
+                    ["advanced", "보호·고급 설정", advancedChanged],
+                  ] as const
+                ).map(([key, label, changed]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === key}
+                    className={`dsf-tab${activeTab === key ? " active" : ""}`}
+                    onClick={() => setFieldTab(key)}
+                  >
+                    {label}
+                    {changed ? <span className="dsf-tab-dot" aria-label="바뀐 항목 있음" /> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {rows.length > 1 ? (
+              <div className="dsf-mod-picker" role="tablist" aria-label="모듈 선택">
+                {rows.map((row) => {
+                  const mod = Number(row.mod);
+                  const code = moduleStatus?.[mod];
+                  const cap = moduleCapacity?.[mod];
+                  const tip = [
+                    `${mod + 1}번 모듈`,
+                    cap != null && cap > 0 ? `${cap}${capUnit}` : null,
+                    moduleStatusLabelKo(code),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  const active = mod === selectedMod;
+                  return (
+                    <button
+                      key={mod}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      title={tip}
+                      className={`dsf-mod-btn${active ? " active" : ""}`}
+                      onClick={() => setSelectedMod(mod)}
+                    >
+                      <span
+                        className={`dsf-mod-dot dsf-mod-dot--${moduleStatusVariant(code)}`}
+                        aria-hidden
+                      />
+                      M{mod + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
-        {valueFields.length > 0 ? (
-        <div className="dsf-group">
-          <h4 className="dsf-group-title">운전 설정</h4>
-          <div className="dsf-grid">
-          {valueFields.map(renderValue)}
-          </div>
-        </div>
-        ) : null}
-
-        {advancedFields.length > 0 ? (
-          <div className="dsf-group">
-            <h4 className="dsf-group-title">보호·고급 설정</h4>
+        {activeTab === "main" ? (
+          <>
+            {switchFields.length > 0 || compValues.length > 0 ? (
+              <div className="dsf-group">
+                <h4 className="dsf-group-title">보상 기능</h4>
+                {switchFields.length > 0 ? (
+                  <div className="dsf-switch-row">{switchFields.map(renderSwitch)}</div>
+                ) : null}
+                {compValues.length > 0 ? (
+                  <div className="dsf-grid dsf-grid--under-switches">{compValues.map(renderValue)}</div>
+                ) : null}
+              </div>
+            ) : null}
+            {valueFields.length > 0 ? (
+              <div className="dsf-group">
+                <h4 className="dsf-group-title">운전 설정</h4>
+                <div className="dsf-grid">{valueFields.map(renderValue)}</div>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <>
             {advancedSwitches.length > 0 ? (
-              <div className="dsf-switch-row">{advancedSwitches.map(renderSwitch)}</div>
+              <div className="dsf-group">
+                <h4 className="dsf-group-title">보호 스위치</h4>
+                <div className="dsf-switch-row">{advancedSwitches.map(renderSwitch)}</div>
+              </div>
             ) : null}
             {advancedValues.length > 0 ? (
-              <div className="dsf-grid">{advancedValues.map(renderValue)}</div>
+              <div className="dsf-group">
+                <h4 className="dsf-group-title">고급 값</h4>
+                <div className="dsf-grid">{advancedValues.map(renderValue)}</div>
+              </div>
             ) : null}
-          </div>
-        ) : null}
+          </>
+        )}
 
         {editableFields.length > 0 ? (
         <div className="device-settings-actions dsf-actions">
