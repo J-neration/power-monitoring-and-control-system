@@ -17,6 +17,7 @@ import {
 type AdminUser = {
   id: string;
   username: string;
+  displayName: string | null;
   role: "ADMIN" | "CLIENT" | "SITE" | "VIEWER" | "INSPECTOR";
   clientKey: string | null;
   siteId: string | null;

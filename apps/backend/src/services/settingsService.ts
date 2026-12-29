@@ -9,6 +9,7 @@ import {
   canonicalizeSettingsValue,
 } from "../lib/deviceSettingsKeys.js";
 import { prisma } from "../lib/prisma.js";
+import { displayNamesFor } from "../modules/auth/auth.service.js";
 import {
   attributeChanges,
   diffSettings,
@@ -290,6 +291,8 @@ export type SettingsChangeEntry = {
   /** remote · screen · module · boot · algo · outside · missed · seq_reset (SettingsChangeLog.source) */
   source: string;
   actor: string | null;
+  /** actor 계정의 표시 이름 (없으면 null) */
+  actorName: string | null;
   commandId: string | null;
   changes: SettingChange[];
   note: string | null;
@@ -480,12 +483,14 @@ export const settingsService = {
       orderBy: [{ detectedAt: "desc" }, { id: "desc" }],
       take: Math.min(Math.max(Math.trunc(limit) || 100, 1), 500),
     });
+    const names = await displayNamesFor(rows.flatMap((r) => (r.actor ? [r.actor] : [])));
     return rows.map((r) => ({
       id: r.id,
       detectedAt: r.detectedAt.toISOString(),
       changedAt: r.changedAt?.toISOString() ?? null,
       source: r.source,
       actor: r.actor,
+      actorName: r.actor ? (names.get(r.actor) ?? null) : null,
       commandId: r.commandId,
       changes: Array.isArray(r.changes) ? (r.changes as unknown as SettingChange[]) : [],
       note: r.note,

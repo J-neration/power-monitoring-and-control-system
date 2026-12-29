@@ -1,5 +1,6 @@
 "use client";
 
+import { actorLabel } from "../lib/actorLabel";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWsEvents } from "../hooks/useWsEvents";
 import { StatusCard, type StatusBanner } from "./DeviceSettingsPanel";
@@ -51,6 +52,7 @@ type ChangeEntry = {
   changedAt: string | null;
   source: string;
   actor: string | null;
+  actorName?: string | null;
   changes: Array<{ group: string; key: string; from: unknown; to: unknown }>;
 };
 
@@ -121,7 +123,7 @@ export default function DeviceHmiPasswordPanel({ installationId, requestedBy }: 
               id: e.id,
               time: e.changedAt ?? e.detectedAt,
               source: e.source,
-              actor: e.actor,
+              actor: actorLabel(e.actor, e.actorName),
               from: asPw(c.from),
               to: asPw(c.to),
             })),

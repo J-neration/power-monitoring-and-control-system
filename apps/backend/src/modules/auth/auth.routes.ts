@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   login,
   toUserContext,
+  displayNamesFor,
   changeOwnPassword,
   PasswordChangeError,
   LOGIN_INVALID_MESSAGE,
@@ -138,7 +139,9 @@ export const authRoutes: FastifyPluginAsync = async (server) => {
       return reply.status(401).send({ message: SESSION_REVOKED_MESSAGE });
     }
     try {
-      return reply.send({ user: toUserContext(payload) });
+      const user = toUserContext(payload);
+      const names = await displayNamesFor([payload.username]);
+      return reply.send({ user: { ...user, displayName: names.get(payload.username) ?? null } });
     } catch {
       return reply.status(401).send({ message: "유효하지 않은 토큰입니다." });
     }
