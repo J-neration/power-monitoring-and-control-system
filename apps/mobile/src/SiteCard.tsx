@@ -38,7 +38,33 @@ export function sortSitesByUrgency(sites: Site[]): Site[] {
 }
 
 /** 현장 카드. 설치지점이 하나면 카드 전체가, 여럿이면 각 줄이 장비 상세로 가는 버튼이다. */
-export default function SiteCard({ site, filter }: { site: Site; filter: StatusFilter }) {
+/** 하트(즐겨찾기) 버튼. 누르면 목록 맨 위에 고정된다 */
+function FavoriteButton({ name, on, onPress }: { name: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.heart, pressed && styles.heartPressed]}
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={on ? `${name} 즐겨찾기 해제` : `${name} 즐겨찾기`}
+      accessibilityState={{ selected: on }}
+    >
+      <Text style={[styles.heartText, on && styles.heartOn]}>{on ? "♥" : "♡"}</Text>
+    </Pressable>
+  );
+}
+
+export default function SiteCard({
+  site,
+  filter,
+  favorite = false,
+  onToggleFavorite,
+}: {
+  site: Site;
+  filter: StatusFilter;
+  favorite?: boolean;
+  onToggleFavorite?: () => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const installations = site.installations
     .filter((inst) =>
@@ -48,6 +74,9 @@ export default function SiteCard({ site, filter }: { site: Site; filter: StatusF
 
   const name = formatIccidListName(site.name).text;
   const place = `${CLIENT_LABELS[site.client] ?? site.client} · ${site.region}`;
+  const heart = onToggleFavorite ? (
+    <FavoriteButton name={name} on={favorite} onPress={onToggleFavorite} />
+  ) : null;
 
   if (!siteHasInstallations(site)) {
     return (
@@ -57,6 +86,7 @@ export default function SiteCard({ site, filter }: { site: Site; filter: StatusF
             {name}
           </Text>
           <StatusBadge status="offline" label="지점 없음" />
+          {heart}
         </View>
         <Text style={styles.sub}>{place}</Text>
       </View>
@@ -82,6 +112,7 @@ export default function SiteCard({ site, filter }: { site: Site; filter: StatusF
             {name}
           </Text>
           <StatusBadge status={status} label={STATUS_LABEL[status]} />
+          {heart}
           <Text style={styles.arrow}>›</Text>
         </View>
         <View style={styles.line}>
@@ -100,9 +131,12 @@ export default function SiteCard({ site, filter }: { site: Site; filter: StatusF
   return (
     <View style={[styles.card, edge]}>
       <View style={styles.head}>
-        <Text style={styles.name} numberOfLines={2}>
-          {name}
-        </Text>
+        <View style={styles.line}>
+          <Text style={[styles.name, styles.grow]} numberOfLines={2}>
+            {name}
+          </Text>
+          {heart}
+        </View>
         <Text style={styles.sub} numberOfLines={1}>
           {place} · 설치지점{" "}
           {installations.length === site.installations.length
@@ -138,6 +172,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.chipBg,
   },
   pressed: { backgroundColor: colors.accentDim },
+  heart: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 18,
+  },
+  heartPressed: { backgroundColor: "rgba(251,113,133,0.12)" },
+  heartText: { color: colors.textFaint, fontSize: 20, lineHeight: 24 },
+  heartOn: { color: "#fb7185" },
   head: { gap: 4, paddingVertical: 12, paddingHorizontal: 14 },
   line: { flexDirection: "row", alignItems: "center", gap: 8 },
   name: { color: colors.textStrong, fontSize: 16, fontWeight: "700" },

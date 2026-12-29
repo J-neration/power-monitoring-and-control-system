@@ -29,7 +29,7 @@ const TIMEOUT_MS = 15_000;
 async function request<T>(
   path: string,
   options: {
-    method?: "GET" | "POST";
+    method?: "GET" | "POST" | "PUT" | "DELETE";
     token?: string;
     body?: unknown;
     /** API_BASE 대신 쓸 전체 주소 (로그인) */
@@ -80,6 +80,20 @@ export const fetchSites = async (token: string): Promise<Site[]> => {
   });
   return sites.map(({ siteId, ...site }) => ({ ...site, id: siteId }));
 };
+
+/** 내가 하트(즐겨찾기)한 현장 id (웹과 같은 계정 기준) */
+export const fetchFavoriteSites = async (token: string): Promise<string[]> => {
+  const { siteIds } = await request<{ siteIds?: string[] }>("/sites/favorites", { token });
+  return siteIds ?? [];
+};
+
+/** 하트 켜기 / 끄기 */
+export const setFavoriteSite = (token: string, siteId: string, on: boolean) =>
+  request<unknown>(`/sites/${encodeURIComponent(siteId)}/favorite`, {
+    token,
+    method: on ? "PUT" : "DELETE",
+    ...(on ? { body: {} } : {}),
+  });
 
 export const fetchDevice = async (token: string, id: string): Promise<DeviceWithInstallation> => {
   try {

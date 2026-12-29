@@ -1,7 +1,10 @@
-import { useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSites } from "./liveData";
-import { LoadState, ScreenTitle, StaleNotice, usePullToRefresh } from "./parts";
+import { Chips, LoadState, ScreenTitle, StaleNotice, usePullToRefresh } from "./parts";
+import { CLIENT_LABELS } from "./shared/data/clients";
+import { compareKoNumeric } from "./shared/lib/deviceStatus";
 import { isDeviceCommLost } from "./shared/lib/commStatus";
 import { siteMatchesFilter, type StatusFilter } from "./shared/lib/deviceStatus";
 import { siteMatchesSearch } from "./shared/lib/siteSearch";
@@ -9,6 +12,45 @@ import type { Site } from "./shared/types/site";
 import SiteCard, { sortSitesByUrgency } from "./SiteCard";
 import { installationStatus } from "./SiteRow";
 import { colors, statusTone } from "./theme";
+import { useFavoriteSites, useSiteSort, type SiteSort } from "./useSiteList";
+
+const SORTS: { id: SiteSort; label: string }[] = [
+  { id: "urgency", label: "급한 순" },
+  { id: "region", label: "지역별" },
+  { id: "client", label: "건설사별" },
+];
+
+/** 목록 한 줄: 묶음 제목 또는 현장 카드 */
+type Row = { kind: "header"; key: string; label: string; count: number; favorite: boolean } | { kind: "site"; site: Site };
+
+/**
+ * 하트한 현장은 정렬과 상관없이 맨 위 「즐겨찾기」 묶음. 나머지는
+ * 급한 순이면 그대로, 지역별·건설사별이면 묶음(가나다)마다 급한 순으로 놓는다.
+ */
+function buildRows(sites: Site[], favoriteIds: Set<string>, sort: SiteSort): Row[] {
+  const favorites = sortSitesByUrgency(sites.filter((s) => favoriteIds.has(s.id)));
+  const rest = sites.filter((s) => !favoriteIds.has(s.id));
+  const rows: Row[] = [];
+  const section = (key: string, label: string, list: Site[], favorite = false) => {
+    rows.push({ kind: "header", key, label, count: list.length, favorite });
+    for (const site of list) rows.push({ kind: "site", site });
+  };
+  if (favorites.length > 0) section("favorite", "♥ 즐겨찾기", favorites, true);
+  if (sort === "urgency") {
+    if (favorites.length > 0 && rest.length > 0) section("rest", "전체 현장", sortSitesByUrgency(rest));
+    else for (const site of sortSitesByUrgency(rest)) rows.push({ kind: "site", site });
+    return rows;
+  }
+  const groups = new Map<string, Site[]>();
+  for (const site of rest) {
+    const label = sort === "client" ? (CLIENT_LABELS[site.client] ?? site.client) : site.region;
+    groups.set(label, [...(groups.get(label) ?? []), site]);
+  }
+  for (const [label, list] of [...groups].sort(([a], [b]) => compareKoNumeric(a, b))) {
+    section(`${sort}:${label}`, label, sortSitesByUrgency(list));
+  }
+  return rows;
+}
 
 const countByStatus = (sites: Site[]) => {
   const count = { all: 0, running: 0, standby: 0, fault: 0, offline: 0, comm_lost: 0 };
@@ -35,16 +77,23 @@ export default function SitesScreen() {
   const refreshControl = usePullToRefresh(refresh);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StatusFilter>("all");
+  const [sort, setSort] = useSiteSort();
+  const { favoriteIds, toggleFavorite, reloadFavorites } = useFavoriteSites();
+  // 웹에서 바꾼 하트도 이 화면으로 돌아오면 다시 맞춘다
+  useFocusEffect(
+    useCallback(() => {
+      void reloadFavorites();
+    }, [reloadFavorites]),
+  );
 
   const visible = useMemo(
     () =>
-      sortSitesByUrgency(
-        (sites ?? []).filter(
-          (site) => siteMatchesFilter(site, filter) && siteMatchesSearch(site, query),
-        ),
+      (sites ?? []).filter(
+        (site) => siteMatchesFilter(site, filter) && siteMatchesSearch(site, query),
       ),
     [sites, filter, query],
   );
+  const rows = useMemo(() => buildRows(visible, favoriteIds, sort), [visible, favoriteIds, sort]);
 
   if (!sites) {
     return <LoadState error={error} onRetry={refresh} />;
@@ -111,13 +160,28 @@ export default function SitesScreen() {
             </Pressable>
           ) : null}
         </View>
+        <Chips items={SORTS} value={sort} onChange={setSort} label="정렬 기준" />
       </View>
 
       <FlatList
-        key={filter} // 거르는 상태를 바꾸면 맨 위부터 다시 보인다
-        data={visible}
-        keyExtractor={(site) => site.id}
-        renderItem={({ item }) => <SiteCard site={item} filter={filter} />}
+        key={`${filter}:${sort}`} // 거르는 상태·정렬을 바꾸면 맨 위부터 다시 보인다
+        data={rows}
+        keyExtractor={(row) => (row.kind === "header" ? `h:${row.key}` : row.site.id)}
+        renderItem={({ item }) =>
+          item.kind === "header" ? (
+            <View style={styles.groupHead}>
+              <Text style={[styles.groupLabel, item.favorite && styles.groupLabelFavorite]}>{item.label}</Text>
+              <Text style={styles.groupCount}>{item.count}현장</Text>
+            </View>
+          ) : (
+            <SiteCard
+              site={item.site}
+              filter={filter}
+              favorite={favoriteIds.has(item.site.id)}
+              onToggleFavorite={() => void toggleFavorite(item.site.id)}
+            />
+          )
+        }
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         refreshControl={refreshControl}
@@ -179,5 +243,9 @@ const styles = StyleSheet.create({
   tileLabelActive: { color: colors.accentBright },
 
   list: { gap: 10, padding: 12, paddingBottom: 24 },
+  groupHead: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingTop: 6, paddingHorizontal: 2 },
+  groupLabel: { color: colors.text, fontSize: 15, fontWeight: "700" },
+  groupLabelFavorite: { color: "#fda4af" },
+  groupCount: { color: colors.textMuted, fontSize: 12 },
   emptyText: { color: colors.textMuted, fontSize: 15, textAlign: "center", padding: 24 },
 });
