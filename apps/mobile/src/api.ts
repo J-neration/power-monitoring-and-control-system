@@ -387,3 +387,17 @@ export const fetchOtaFiles = async (token: string): Promise<OtaFile[]> =>
 
 export const deleteOtaFile = (token: string, id: string) =>
   request<unknown>(`/receiver/ota/files/${encodeURIComponent(id)}`, { token, method: "DELETE" });
+
+/** 이 폰의 푸시 알림 설정 (계정 기준). admin: 지금은 관리자 폰에만 보낸다 */
+export type PushPrefs = { alarms: boolean; settings: boolean; admin: boolean };
+
+export const registerPushToken = (
+  token: string,
+  body: { token: string; platform: "android" | "ios"; alarms?: boolean; settings?: boolean },
+) => request<PushPrefs>("/push/token", { token, method: "PUT", body });
+
+export const fetchPushPrefs = (token: string, pushToken: string) =>
+  request<PushPrefs>(`/push/token?token=${encodeURIComponent(pushToken)}`, { token });
+
+export const deletePushToken = (token: string, pushToken: string) =>
+  request<unknown>(`/push/token?token=${encodeURIComponent(pushToken)}`, { token, method: "DELETE" });

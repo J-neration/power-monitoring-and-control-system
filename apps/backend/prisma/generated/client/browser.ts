@@ -158,3 +158,9 @@ export type ReceiverLog = Prisma.ReceiverLogModel
  * 계정별 즐겨찾기(하트) 현장. 웹·앱 현장 목록에서 맨 위에 보인다
  */
 export type FavoriteSite = Prisma.FavoriteSiteModel
+/**
+ * Model PushToken
+ * 앱 푸시 알림을 받을 폰 (Expo 푸시 토큰). 앱이 로그인할 때 등록하고 로그아웃하면 지운다.
+ * 지금은 관리자에게만 보낸다 (services/pushService.ts)
+ */
+export type PushToken = Prisma.PushTokenModel

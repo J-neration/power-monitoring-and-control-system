@@ -42,6 +42,8 @@ export type ReceivedEvents = {
   logged: number;
   /** 알람을 올렸으면 메일에 쓸 묶음 */
   alarmed: Array<{ source: string; changes: SettingChange[] }>;
+  /** 새로 남긴 값 변경 전부 (관리자 푸시용, 경로·누가 포함) */
+  changed: Array<{ source: string; actor: string | null; changes: SettingChange[] }>;
 };
 
 const toChange = (e: SettingsEvent): SettingChange => ({
@@ -87,7 +89,13 @@ export const settingsEventService = {
           })
         : [];
       const actorOf = new Map(commands.map((c) => [c.id, c.requestedBy]));
+      const changed: ReceivedEvents["changed"] = [];
       for (const g of groups) {
+        changed.push({
+          source: g.source,
+          actor: g.commandId ? (actorOf.get(g.commandId) ?? null) : null,
+          changes: g.events.map(toChange),
+        });
         logs.push({
           installationId,
           detectedAt: receivedAt,
@@ -162,7 +170,7 @@ export const settingsEventService = {
         }
       }
 
-      return { installationId, lastSeq: plan.lastSeq, logged: logs.length, alarmed };
+      return { installationId, lastSeq: plan.lastSeq, logged: logs.length, alarmed, changed };
     });
   },
 

@@ -9,6 +9,7 @@ import {
   canonicalizeSettingsValue,
 } from "../lib/deviceSettingsKeys.js";
 import { prisma } from "../lib/prisma.js";
+import { notifySettingsChanges } from "./adminAlertService.js";
 import { displayNamesFor } from "../modules/auth/auth.service.js";
 import {
   attributeChanges,
@@ -456,6 +457,15 @@ export const settingsService = {
     });
     if (logs.length > 0) {
       await prisma.$transaction([upsert, prisma.settingsChangeLog.createMany({ data: logs })]);
+      // 관리자 폰 푸시 (설정 변경 이벤트를 보내지 않는 옛 펌웨어: 스냅샷 비교로 찾은 변경)
+      void notifySettingsChanges({
+        installationId: identity.installationId,
+        groups: logs.map((l) => ({
+          source: l.source,
+          actor: l.actor ?? null,
+          changes: l.changes as unknown as SettingChange[],
+        })),
+      }).catch((err: unknown) => console.warn("settings change push failed", err));
     } else {
       await upsert;
     }
