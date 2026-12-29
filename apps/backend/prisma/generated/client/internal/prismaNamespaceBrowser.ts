@@ -73,7 +73,8 @@ export const ModelName = {
   OtaStatusEvent: 'OtaStatusEvent',
   HarmonicRecord: 'HarmonicRecord',
   ReceiverLog: 'ReceiverLog',
-  FavoriteSite: 'FavoriteSite'
+  FavoriteSite: 'FavoriteSite',
+  PushToken: 'PushToken'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -531,6 +532,19 @@ export const FavoriteSiteScalarFieldEnum = {
 } as const
 
 export type FavoriteSiteScalarFieldEnum = (typeof FavoriteSiteScalarFieldEnum)[keyof typeof FavoriteSiteScalarFieldEnum]
+
+
+export const PushTokenScalarFieldEnum = {
+  token: 'token',
+  userId: 'userId',
+  platform: 'platform',
+  alarms: 'alarms',
+  settings: 'settings',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PushTokenScalarFieldEnum = (typeof PushTokenScalarFieldEnum)[keyof typeof PushTokenScalarFieldEnum]
 
 
 export const SortOrder = {
