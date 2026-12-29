@@ -21,7 +21,7 @@ export async function forwardMobileRequest(
   request: NextRequest,
   segments: string[],
 ): Promise<NextResponse> {
-  const path = mobileBackendPath(segments);
+  const path = mobileBackendPath(segments, request.method);
   if (!path) return NextResponse.json({ message: "찾을 수 없는 경로입니다." }, { status: 404 });
 
   const authorization = request.headers.get("authorization");

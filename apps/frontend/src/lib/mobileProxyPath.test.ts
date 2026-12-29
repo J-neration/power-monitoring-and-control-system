@@ -16,8 +16,26 @@ test("mobileBackendPath: re-encodes each segment", () => {
 test("mobileBackendPath: login and HMI receiver are not relayed", () => {
   assert.equal(mobileBackendPath(["auth", "login"]), null);
   assert.equal(mobileBackendPath(["AUTH", "Login"]), null);
-  assert.equal(mobileBackendPath(["receiver"]), null);
-  assert.equal(mobileBackendPath(["receiver", "commands"]), null);
+  assert.equal(mobileBackendPath(["receiver"], "POST"), null);
+  assert.equal(mobileBackendPath(["receiver", "commands"]), null); // HMI 명령 폴링
+  assert.equal(mobileBackendPath(["receiver", "commands", "ack"], "POST"), null);
+  assert.equal(mobileBackendPath(["receiver", "settings"], "POST"), null);
+  assert.equal(mobileBackendPath(["receiver", "ota", "status"], "POST"), null); // HMI OTA 보고
+  assert.equal(mobileBackendPath(["receiver", "ota", "file", "abc"]), null); // HMI 다운로드
+});
+
+test("mobileBackendPath: admin command / fault / OTA routes under /receiver are relayed", () => {
+  assert.equal(mobileBackendPath(["receiver", "commands", "create"], "POST"), "/receiver/commands/create");
+  assert.equal(mobileBackendPath(["receiver", "commands", "c1", "cancel"], "POST"), "/receiver/commands/c1/cancel");
+  assert.equal(mobileBackendPath(["receiver", "commands", "c1"], "GET"), "/receiver/commands/c1");
+  assert.equal(mobileBackendPath(["receiver", "commands", "history"], "GET"), "/receiver/commands/history");
+  assert.equal(mobileBackendPath(["receiver", "faults"], "GET"), "/receiver/faults");
+  assert.equal(mobileBackendPath(["receiver", "ota", "status"], "GET"), "/receiver/ota/status");
+  assert.equal(mobileBackendPath(["receiver", "ota", "files"], "POST"), "/receiver/ota/files");
+  assert.equal(mobileBackendPath(["receiver", "ota", "files", "f1"], "DELETE"), "/receiver/ota/files/f1");
+  // 메서드가 다르면 막는다
+  assert.equal(mobileBackendPath(["receiver", "commands", "c1"], "DELETE"), null);
+  assert.equal(mobileBackendPath(["receiver", "faults"], "POST"), null); // HMI Fault 보고
 });
 
 test("mobileBackendPath: rejects empty and traversal segments", () => {
