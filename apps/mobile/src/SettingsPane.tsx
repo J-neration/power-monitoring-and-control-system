@@ -1,7 +1,8 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { ApiError, fetchLastCommand, fetchSettings, type DeviceCommand } from "./api";
+import { ApiError, fetchLastCommand, fetchSettings, type DeviceCommand, type OtaBusy } from "./api";
+import HarmonicSettings from "./HarmonicSettings";
 import { Button, NoticeCard, Note, Panel } from "./controls";
 import { Chips } from "./parts";
 import {
@@ -30,12 +31,13 @@ import { useSignedIn } from "./useSession";
  * 값을 바꾸는 명령은 모두 확인 창을 거친다.
  */
 
-type Section = "basic" | "lte" | "password";
+type Section = "basic" | "harmonic" | "lte" | "password";
 
 const SECTIONS: { id: Section; label: string }[] = [
-  { id: "basic", label: "기본 설정" },
+  { id: "basic", label: "기본" },
+  { id: "harmonic", label: "고조파" },
   { id: "lte", label: "LTE 주기" },
-  { id: "password", label: "HMI 비밀번호" },
+  { id: "password", label: "비밀번호" },
 ];
 
 /** 명령이 끝난 뒤 새 스냅샷이 들어왔는지 다시 볼 간격 */
@@ -49,13 +51,15 @@ export default function SettingsPane({ device }: { device: DeviceWithInstallatio
   /** undefined = 불러오는 중, null = 스냅샷 없음 */
   const [snapshot, setSnapshot] = useState<DeviceSettingsSnapshot | null | undefined>(undefined);
   const [loadError, setLoadError] = useState("");
+  const [ota, setOta] = useState<OtaBusy>({ busy: false });
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
 
   const reload = useCallback(async (): Promise<DeviceSettingsSnapshot | null | undefined> => {
     try {
-      const next = await fetchSettings(token, id);
+      const { snapshot: next, ota: nextOta } = await fetchSettings(token, id);
       setSnapshot(next);
+      setOta(nextOta);
       setLoadError("");
       return next;
     } catch (err) {
@@ -99,6 +103,8 @@ export default function SettingsPane({ device }: { device: DeviceWithInstallatio
         </Panel>
       ) : section === "basic" ? (
         <BasicSettings device={device} snapshot={snapshot} waitFresh={waitFresh} />
+      ) : section === "harmonic" ? (
+        <HarmonicSettings device={device} snapshot={snapshot} ota={ota} waitFresh={waitFresh} />
       ) : section === "lte" ? (
         <LteSettings id={id} snapshot={snapshot} waitFresh={waitFresh} />
       ) : (
@@ -108,7 +114,7 @@ export default function SettingsPane({ device }: { device: DeviceWithInstallatio
   );
 }
 
-type WaitFresh = (
+export type WaitFresh = (
   since: string | null,
   accept?: (s: DeviceSettingsSnapshot) => boolean,
 ) => Promise<DeviceSettingsSnapshot | null>;
@@ -618,7 +624,7 @@ function PasswordSettings({
         style: "destructive",
         onPress: async () => {
           const ok = await cmd.send({ module: 0, fields: { password: pw } });
-          if (ok) {
+          if (ok === true) {
             // 보낸 비밀번호는 화면에 남기지 않는다
             setPw("");
             setPw2("");

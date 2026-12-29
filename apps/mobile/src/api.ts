@@ -235,7 +235,9 @@ export type CommandPower =
   | "refreshSettings"
   | "setBasic"
   | "setLte"
-  | "setPassword";
+  | "setPassword"
+  | "refreshHarmonicSettings"
+  | "setHarmonic";
 
 export const createCommand = async (
   token: string,
@@ -245,6 +247,8 @@ export const createCommand = async (
     power: CommandPower;
     fields?: Record<string, number | string>;
     moduleType?: string;
+    /** setHarmonic: 고조파 설정 비밀번호 (서버가 확인) */
+    password?: string;
   },
 ): Promise<DeviceCommand> => {
   const { command } = await request<{ command: DeviceCommand }>("/receiver/commands/create", {
@@ -283,14 +287,20 @@ export const fetchLastCommand = async (
   return commands?.[0] ?? null;
 };
 
-/** HMI 가 올린 설정 스냅샷 (없으면 null) */
+/** 펌웨어 업데이트 진행 상태 (서버 otaStatusService.busy) */
+export type OtaBusy = { busy: false } | { busy: true; state: string; since: string };
+
+/** HMI 가 올린 설정 스냅샷 (없으면 null) + 펌웨어 업데이트 진행 여부 */
 export const fetchSettings = async (
   token: string,
   id: string,
-): Promise<DeviceSettingsSnapshot | null> => {
-  const { settings } = await request<{ settings: DeviceSettingsSnapshot | null }>(
-    `/devices/${encodeURIComponent(id)}/settings`,
-    { token },
-  );
-  return settings && Array.isArray(settings.basic) ? settings : null;
+): Promise<{ snapshot: DeviceSettingsSnapshot | null; ota: OtaBusy }> => {
+  const { settings, otaBusy } = await request<{
+    settings: DeviceSettingsSnapshot | null;
+    otaBusy?: OtaBusy;
+  }>(`/devices/${encodeURIComponent(id)}/settings`, { token });
+  return {
+    snapshot: settings && Array.isArray(settings.basic) ? settings : null,
+    ota: otaBusy?.busy ? otaBusy : { busy: false },
+  };
 };

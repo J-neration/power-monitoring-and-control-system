@@ -61,6 +61,8 @@ export function sendErrorText(err: unknown): string {
     if (err.code === "ACTIVE_COMMAND_EXISTS") {
       return "HMI 가 처리 중인 다른 명령이 있습니다. 그 명령이 끝난 뒤 다시 보내세요.";
     }
+    if (err.code === "OTA_IN_PROGRESS") return "펌웨어 업데이트가 진행 중입니다. 끝난 뒤 다시 보내세요.";
+    if (err.code === "NOT_SUPPORTED") return "이 장비는 이 기능을 지원하지 않습니다.";
     if (err.status === 403) return "관리자 계정만 할 수 있습니다.";
     return err.message;
   }
@@ -163,10 +165,21 @@ export function useCommand(
     return () => clearInterval(timer);
   }, [running?.id, token, expire, settle]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** 명령을 보낸다. 성공하면 true */
+  /**
+   * 명령을 보낸다. 성공하면 true, 실패하면 서버 오류 코드(없으면 "ERROR").
+   * quietCodes 에 든 코드는 안내를 띄우지 않고 돌려주기만 한다 (예: 비밀번호 창이 직접 알림).
+   */
   const send = useCallback(
-    async (body: { module: number; fields?: Record<string, number | string>; moduleType?: string }) => {
-      if (runningRef.current) return false;
+    async (
+      body: {
+        module: number;
+        fields?: Record<string, number | string>;
+        moduleType?: string;
+        password?: string;
+      },
+      quietCodes: string[] = [],
+    ): Promise<true | string> => {
+      if (runningRef.current) return "BUSY";
       setSending(true);
       setNotice(null);
       try {
@@ -181,9 +194,12 @@ export function useCommand(
         });
         return true;
       } catch (err) {
+        const code = err instanceof ApiError && err.code ? err.code : "ERROR";
         if (err instanceof ApiError && err.status === 401) expire();
-        else setNotice({ tone: "err", title: `${label} 요청 실패`, detail: sendErrorText(err) });
-        return false;
+        else if (!quietCodes.includes(code)) {
+          setNotice({ tone: "err", title: `${label} 요청 실패`, detail: sendErrorText(err) });
+        }
+        return code;
       } finally {
         setSending(false);
       }
