@@ -153,3 +153,8 @@ export type HarmonicRecord = Prisma.HarmonicRecordModel
  * (RECEIVER_LOG_RETENTION_DAYS, 기본 7일. 끄기: RECEIVER_LOG_ENABLED=false).
  */
 export type ReceiverLog = Prisma.ReceiverLogModel
+/**
+ * Model FavoriteSite
+ * 계정별 즐겨찾기(하트) 현장. 웹·앱 현장 목록에서 맨 위에 보인다
+ */
+export type FavoriteSite = Prisma.FavoriteSiteModel

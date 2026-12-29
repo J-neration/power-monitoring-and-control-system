@@ -209,6 +209,7 @@ export type SiteWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   installations?: Prisma.InstallationListRelationFilter
+  favoritedBy?: Prisma.FavoriteSiteListRelationFilter
   users?: Prisma.UserListRelationFilter
 }
 
@@ -222,6 +223,7 @@ export type SiteOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   installations?: Prisma.InstallationOrderByRelationAggregateInput
+  favoritedBy?: Prisma.FavoriteSiteOrderByRelationAggregateInput
   users?: Prisma.UserOrderByRelationAggregateInput
 }
 
@@ -238,6 +240,7 @@ export type SiteWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   installations?: Prisma.InstallationListRelationFilter
+  favoritedBy?: Prisma.FavoriteSiteListRelationFilter
   users?: Prisma.UserListRelationFilter
 }, "id">
 
@@ -279,6 +282,7 @@ export type SiteCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   installations?: Prisma.InstallationCreateNestedManyWithoutSiteInput
+  favoritedBy?: Prisma.FavoriteSiteCreateNestedManyWithoutSiteInput
   users?: Prisma.UserCreateNestedManyWithoutSiteInput
 }
 
@@ -292,6 +296,7 @@ export type SiteUncheckedCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   installations?: Prisma.InstallationUncheckedCreateNestedManyWithoutSiteInput
+  favoritedBy?: Prisma.FavoriteSiteUncheckedCreateNestedManyWithoutSiteInput
   users?: Prisma.UserUncheckedCreateNestedManyWithoutSiteInput
 }
 
@@ -305,6 +310,7 @@ export type SiteUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   installations?: Prisma.InstallationUpdateManyWithoutSiteNestedInput
+  favoritedBy?: Prisma.FavoriteSiteUpdateManyWithoutSiteNestedInput
   users?: Prisma.UserUpdateManyWithoutSiteNestedInput
 }
 
@@ -318,6 +324,7 @@ export type SiteUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   installations?: Prisma.InstallationUncheckedUpdateManyWithoutSiteNestedInput
+  favoritedBy?: Prisma.FavoriteSiteUncheckedUpdateManyWithoutSiteNestedInput
   users?: Prisma.UserUncheckedUpdateManyWithoutSiteNestedInput
 }
 
@@ -427,6 +434,20 @@ export type SiteUpdateOneRequiredWithoutInstallationsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.SiteUpdateToOneWithWhereWithoutInstallationsInput, Prisma.SiteUpdateWithoutInstallationsInput>, Prisma.SiteUncheckedUpdateWithoutInstallationsInput>
 }
 
+export type SiteCreateNestedOneWithoutFavoritedByInput = {
+  create?: Prisma.XOR<Prisma.SiteCreateWithoutFavoritedByInput, Prisma.SiteUncheckedCreateWithoutFavoritedByInput>
+  connectOrCreate?: Prisma.SiteCreateOrConnectWithoutFavoritedByInput
+  connect?: Prisma.SiteWhereUniqueInput
+}
+
+export type SiteUpdateOneRequiredWithoutFavoritedByNestedInput = {
+  create?: Prisma.XOR<Prisma.SiteCreateWithoutFavoritedByInput, Prisma.SiteUncheckedCreateWithoutFavoritedByInput>
+  connectOrCreate?: Prisma.SiteCreateOrConnectWithoutFavoritedByInput
+  upsert?: Prisma.SiteUpsertWithoutFavoritedByInput
+  connect?: Prisma.SiteWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.SiteUpdateToOneWithWhereWithoutFavoritedByInput, Prisma.SiteUpdateWithoutFavoritedByInput>, Prisma.SiteUncheckedUpdateWithoutFavoritedByInput>
+}
+
 export type SiteCreateWithoutUsersInput = {
   id: string
   name: string
@@ -437,6 +458,7 @@ export type SiteCreateWithoutUsersInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   installations?: Prisma.InstallationCreateNestedManyWithoutSiteInput
+  favoritedBy?: Prisma.FavoriteSiteCreateNestedManyWithoutSiteInput
 }
 
 export type SiteUncheckedCreateWithoutUsersInput = {
@@ -449,6 +471,7 @@ export type SiteUncheckedCreateWithoutUsersInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   installations?: Prisma.InstallationUncheckedCreateNestedManyWithoutSiteInput
+  favoritedBy?: Prisma.FavoriteSiteUncheckedCreateNestedManyWithoutSiteInput
 }
 
 export type SiteCreateOrConnectWithoutUsersInput = {
@@ -477,6 +500,7 @@ export type SiteUpdateWithoutUsersInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   installations?: Prisma.InstallationUpdateManyWithoutSiteNestedInput
+  favoritedBy?: Prisma.FavoriteSiteUpdateManyWithoutSiteNestedInput
 }
 
 export type SiteUncheckedUpdateWithoutUsersInput = {
@@ -489,6 +513,7 @@ export type SiteUncheckedUpdateWithoutUsersInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   installations?: Prisma.InstallationUncheckedUpdateManyWithoutSiteNestedInput
+  favoritedBy?: Prisma.FavoriteSiteUncheckedUpdateManyWithoutSiteNestedInput
 }
 
 export type SiteCreateWithoutInstallationsInput = {
@@ -500,6 +525,7 @@ export type SiteCreateWithoutInstallationsInput = {
   hidden?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoritedBy?: Prisma.FavoriteSiteCreateNestedManyWithoutSiteInput
   users?: Prisma.UserCreateNestedManyWithoutSiteInput
 }
 
@@ -512,6 +538,7 @@ export type SiteUncheckedCreateWithoutInstallationsInput = {
   hidden?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoritedBy?: Prisma.FavoriteSiteUncheckedCreateNestedManyWithoutSiteInput
   users?: Prisma.UserUncheckedCreateNestedManyWithoutSiteInput
 }
 
@@ -540,6 +567,7 @@ export type SiteUpdateWithoutInstallationsInput = {
   hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoritedBy?: Prisma.FavoriteSiteUpdateManyWithoutSiteNestedInput
   users?: Prisma.UserUpdateManyWithoutSiteNestedInput
 }
 
@@ -552,6 +580,75 @@ export type SiteUncheckedUpdateWithoutInstallationsInput = {
   hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoritedBy?: Prisma.FavoriteSiteUncheckedUpdateManyWithoutSiteNestedInput
+  users?: Prisma.UserUncheckedUpdateManyWithoutSiteNestedInput
+}
+
+export type SiteCreateWithoutFavoritedByInput = {
+  id: string
+  name: string
+  client?: string
+  region: string
+  address: string
+  hidden?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  installations?: Prisma.InstallationCreateNestedManyWithoutSiteInput
+  users?: Prisma.UserCreateNestedManyWithoutSiteInput
+}
+
+export type SiteUncheckedCreateWithoutFavoritedByInput = {
+  id: string
+  name: string
+  client?: string
+  region: string
+  address: string
+  hidden?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  installations?: Prisma.InstallationUncheckedCreateNestedManyWithoutSiteInput
+  users?: Prisma.UserUncheckedCreateNestedManyWithoutSiteInput
+}
+
+export type SiteCreateOrConnectWithoutFavoritedByInput = {
+  where: Prisma.SiteWhereUniqueInput
+  create: Prisma.XOR<Prisma.SiteCreateWithoutFavoritedByInput, Prisma.SiteUncheckedCreateWithoutFavoritedByInput>
+}
+
+export type SiteUpsertWithoutFavoritedByInput = {
+  update: Prisma.XOR<Prisma.SiteUpdateWithoutFavoritedByInput, Prisma.SiteUncheckedUpdateWithoutFavoritedByInput>
+  create: Prisma.XOR<Prisma.SiteCreateWithoutFavoritedByInput, Prisma.SiteUncheckedCreateWithoutFavoritedByInput>
+  where?: Prisma.SiteWhereInput
+}
+
+export type SiteUpdateToOneWithWhereWithoutFavoritedByInput = {
+  where?: Prisma.SiteWhereInput
+  data: Prisma.XOR<Prisma.SiteUpdateWithoutFavoritedByInput, Prisma.SiteUncheckedUpdateWithoutFavoritedByInput>
+}
+
+export type SiteUpdateWithoutFavoritedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  client?: Prisma.StringFieldUpdateOperationsInput | string
+  region?: Prisma.StringFieldUpdateOperationsInput | string
+  address?: Prisma.StringFieldUpdateOperationsInput | string
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  installations?: Prisma.InstallationUpdateManyWithoutSiteNestedInput
+  users?: Prisma.UserUpdateManyWithoutSiteNestedInput
+}
+
+export type SiteUncheckedUpdateWithoutFavoritedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  client?: Prisma.StringFieldUpdateOperationsInput | string
+  region?: Prisma.StringFieldUpdateOperationsInput | string
+  address?: Prisma.StringFieldUpdateOperationsInput | string
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  installations?: Prisma.InstallationUncheckedUpdateManyWithoutSiteNestedInput
   users?: Prisma.UserUncheckedUpdateManyWithoutSiteNestedInput
 }
 
@@ -562,11 +659,13 @@ export type SiteUncheckedUpdateWithoutInstallationsInput = {
 
 export type SiteCountOutputType = {
   installations: number
+  favoritedBy: number
   users: number
 }
 
 export type SiteCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   installations?: boolean | SiteCountOutputTypeCountInstallationsArgs
+  favoritedBy?: boolean | SiteCountOutputTypeCountFavoritedByArgs
   users?: boolean | SiteCountOutputTypeCountUsersArgs
 }
 
@@ -590,6 +689,13 @@ export type SiteCountOutputTypeCountInstallationsArgs<ExtArgs extends runtime.Ty
 /**
  * SiteCountOutputType without action
  */
+export type SiteCountOutputTypeCountFavoritedByArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.FavoriteSiteWhereInput
+}
+
+/**
+ * SiteCountOutputType without action
+ */
 export type SiteCountOutputTypeCountUsersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.UserWhereInput
 }
@@ -605,6 +711,7 @@ export type SiteSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   createdAt?: boolean
   updatedAt?: boolean
   installations?: boolean | Prisma.Site$installationsArgs<ExtArgs>
+  favoritedBy?: boolean | Prisma.Site$favoritedByArgs<ExtArgs>
   users?: boolean | Prisma.Site$usersArgs<ExtArgs>
   _count?: boolean | Prisma.SiteCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["site"]>
@@ -645,6 +752,7 @@ export type SiteSelectScalar = {
 export type SiteOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "client" | "region" | "address" | "hidden" | "createdAt" | "updatedAt", ExtArgs["result"]["site"]>
 export type SiteInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   installations?: boolean | Prisma.Site$installationsArgs<ExtArgs>
+  favoritedBy?: boolean | Prisma.Site$favoritedByArgs<ExtArgs>
   users?: boolean | Prisma.Site$usersArgs<ExtArgs>
   _count?: boolean | Prisma.SiteCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -655,6 +763,7 @@ export type $SitePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   name: "Site"
   objects: {
     installations: Prisma.$InstallationPayload<ExtArgs>[]
+    favoritedBy: Prisma.$FavoriteSitePayload<ExtArgs>[]
     users: Prisma.$UserPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -1064,6 +1173,7 @@ readonly fields: SiteFieldRefs;
 export interface Prisma__SiteClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   installations<T extends Prisma.Site$installationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Site$installationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$InstallationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  favoritedBy<T extends Prisma.Site$favoritedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Site$favoritedByArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FavoriteSitePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   users<T extends Prisma.Site$usersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Site$usersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1511,6 +1621,30 @@ export type Site$installationsArgs<ExtArgs extends runtime.Types.Extensions.Inte
   take?: number
   skip?: number
   distinct?: Prisma.InstallationScalarFieldEnum | Prisma.InstallationScalarFieldEnum[]
+}
+
+/**
+ * Site.favoritedBy
+ */
+export type Site$favoritedByArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the FavoriteSite
+   */
+  select?: Prisma.FavoriteSiteSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the FavoriteSite
+   */
+  omit?: Prisma.FavoriteSiteOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FavoriteSiteInclude<ExtArgs> | null
+  where?: Prisma.FavoriteSiteWhereInput
+  orderBy?: Prisma.FavoriteSiteOrderByWithRelationInput | Prisma.FavoriteSiteOrderByWithRelationInput[]
+  cursor?: Prisma.FavoriteSiteWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.FavoriteSiteScalarFieldEnum | Prisma.FavoriteSiteScalarFieldEnum[]
 }
 
 /**
