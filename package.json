@@ -2,7 +2,8 @@
   "name": "power-monitoring-and-control-system",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/backend",
+    "apps/frontend"
   ],
   "scripts": {
     "predev": "node scripts/free-port.mjs 4000",

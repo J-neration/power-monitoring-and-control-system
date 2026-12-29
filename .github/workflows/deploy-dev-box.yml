@@ -15,6 +15,7 @@ on:
       - dev
     paths:
       - "apps/**"
+      - "!apps/mobile/**"
       - "package.json"
       - "yarn.lock"
       - ".node-version"
