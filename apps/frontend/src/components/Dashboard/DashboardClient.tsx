@@ -350,17 +350,14 @@ export default function DashboardClient({
     [sites, selectedSiteId],
   );
 
-  // 하트한 현장은 맨 위 「즐겨찾기」 묶음에만, 나머지는 지역(또는 건설사)별로 묶는다
+  // 하트한 현장은 맨 위 「즐겨찾기」 묶음에 모으고, 원래 지역(또는 건설사) 묶음에도 그대로 둔다
   const regionGroups = useMemo((): SiteGroup[] => {
     const favorites: Site[] = [];
     const map = new Map<string, Site[]>();
     for (const site of sites) {
       if (!siteMatchesFilter(site, statusFilter)) continue;
       if (!siteMatchesSearch(site, searchQuery)) continue;
-      if (favoriteIds.has(site.id)) {
-        favorites.push(site);
-        continue;
-      }
+      if (favoriteIds.has(site.id)) favorites.push(site);
       const key = groupBy === "client" ? clientGroupKey(site) : site.region;
       const arr = map.get(key) ?? [];
       arr.push(site);
@@ -392,7 +389,8 @@ export default function DashboardClient({
 
   const visibleSiteCount = useMemo(
     () =>
-      regionGroups.reduce((sum, group) => sum + group.sites.length, 0),
+      // 즐겨찾기 묶음은 다른 묶음에도 있는 현장이라 세지 않는다
+      regionGroups.reduce((sum, group) => (group.favorite ? sum : sum + group.sites.length), 0),
     [regionGroups],
   );
 
