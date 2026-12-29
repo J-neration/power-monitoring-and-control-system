@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWsConnectionState, useWsEvents } from "../hooks/useWsEvents";
 import { bindPageRefresh, schedulePageRefresh } from "../lib/pageRefresh";
+import { useDataStale } from "./DataClock";
 
 /** 실시간 연결이 끊겼을 때 대신 새로고침하는 간격 */
 const DEFAULT_FALLBACK_SEC = 30;
@@ -42,6 +43,8 @@ export default function PageLiveRefresh({
   const wasLive = useRef(live);
   /** 처음 연결될 때는 방금 받은 화면이라 새로고침하지 않는다 */
   const everLive = useRef(live);
+  /** 새로고침을 놓칠 만큼 화면 데이터가 오래됨 (탭을 숨겼다 돌아옴, 네트워크 끊김 등) */
+  const stale = useDataStale(live ? SAFETY_REFRESH_MS + 60_000 : refreshSec * 3 * 1000);
 
   const triggerRefresh = useCallback(() => {
     schedulePageRefresh(() => {
@@ -84,6 +87,21 @@ export default function PageLiveRefresh({
     }
     triggerRefresh();
   });
+
+  if (stale) {
+    return (
+      <div className={`page-live-refresh ${className}`.trim()}>
+        <div
+          className="live-indicator live-indicator--stale"
+          title="화면 데이터가 오래되어 새 데이터를 받는 중입니다"
+        >
+          <span className="live-dot" />
+          <span className="live-label">LIVE</span>
+          <span className="live-countdown">갱신 중…</span>
+        </div>
+      </div>
+    );
+  }
 
   if (live) {
     return (

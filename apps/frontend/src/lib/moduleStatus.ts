@@ -27,3 +27,35 @@ export function moduleChipClassName(code: number | undefined): string {
 export function moduleTelemetrySuggestsOn(code: number | undefined): boolean {
   return code === 1 || code === 2;
 }
+
+const LABEL_KO: Record<number, string> = {
+  0: "대기",
+  1: "기동",
+  2: "가동중",
+  3: "이상",
+  4: "오프라인",
+};
+
+/** 모듈 상태 한글 표시 (없으면 —) */
+export function moduleStatusLabelKo(code: number | undefined): string {
+  if (code === undefined || code === null || Number.isNaN(code)) return "—";
+  return LABEL_KO[code] ?? `코드 ${code}`;
+}
+
+/** 상태별 색 구분용 이름: running · start · standby · fault · offline · unknown */
+export function moduleStatusVariant(code: number | undefined): string {
+  switch (code) {
+    case 0:
+      return "standby";
+    case 1:
+      return "start";
+    case 2:
+      return "running";
+    case 3:
+      return "fault";
+    case 4:
+      return "offline";
+    default:
+      return "unknown";
+  }
+}

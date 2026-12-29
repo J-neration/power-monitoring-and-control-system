@@ -183,3 +183,46 @@ describe("DELETE /admin/users/:id", () => {
     assert.equal(res.statusCode, 404);
   });
 });
+
+describe("account display name", () => {
+  it("is set on create, changed or cleared by PATCH, and returned by /auth/me", async () => {
+    const { tokens } = await seedWorld(t.app);
+
+    const created = await http(t.app).post(
+      "/admin/users",
+      { username: "jieun", displayName: "  이지은 전임 ", role: "ADMIN", initialPassword: "Fresh#Start9" },
+      { token: tokens.admin },
+    );
+    assert.equal(created.statusCode, 201);
+    assert.equal(created.json().user.displayName, "이지은 전임");
+    const id = created.json().user.id;
+
+    const login = await http(t.app).post("/auth/login", { username: "jieun", password: "Fresh#Start9" });
+    const me = await http(t.app).get("/auth/me", { token: login.json().token });
+    assert.equal(me.json().user.displayName, "이지은 전임");
+
+    const renamed = await http(t.app).patch(
+      `/admin/users/${id}`,
+      { displayName: "이지은 선임" },
+      { token: tokens.admin },
+    );
+    assert.equal(renamed.json().user.displayName, "이지은 선임");
+
+    const cleared = await http(t.app).patch(`/admin/users/${id}`, { displayName: "" }, { token: tokens.admin });
+    assert.equal(cleared.json().user.displayName, null);
+
+    const tooLong = await http(t.app).patch(
+      `/admin/users/${id}`,
+      { displayName: "가".repeat(41) },
+      { token: tokens.admin },
+    );
+    assert.equal(tooLong.statusCode, 400);
+  });
+
+  it("an account without a name has displayName null in /auth/me", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const me = await http(t.app).get("/auth/me", { token: tokens.admin });
+    assert.equal(me.statusCode, 200);
+    assert.equal(me.json().user.displayName, null);
+  });
+});

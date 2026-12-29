@@ -42,6 +42,10 @@ enum DeviceCommandPower {
   /// fields = { enN, ordN, ampN, degN, kcmpN (N 1..13) } 또는 { reset: 1 } (HMI 화면의 기본값 복원).
   /// HMI 는 적용 후 POST /receiver/settings (settings.harmonic 포함) 를 보내고 ACK
   setHarmonic
+  /// HMI 화면 비밀번호 변경 (관리자만). module 0, fields = { password: 숫자 4자리 문자열 }.
+  /// HMI 는 EEPROM 에 저장·화면에 바로 적용 후 ACK. 비밀번호는 HMI 가 가져가는 순간,
+  /// 또는 만료·취소될 때 명령에서 지운다 (DB 에 남기지 않음)
+  setPassword
 }
 
 enum DeviceCommandStatus {
@@ -57,6 +61,9 @@ model User {
   id           String    @id @default(cuid())
   username     String    @unique
   passwordHash String
+
+  /// 화면에 보이는 이름 (예: "이지은 전임"). 없으면 아이디를 보여 준다
+  displayName  String?   @db.VarChar(40)
 
   role         UserRole
 
@@ -115,6 +122,9 @@ model Site {
   region        String                           // e.g. "인천"
   address       String
 
+  /// 관리자가 숨긴 현장 — 대시보드·현장 목록·알람에서 빠진다. 관리자 현장관리 화면에서만 보이고 되돌릴 수 있다.
+  hidden        Boolean  @default(false)
+
   installations Installation[]
   users         User[]
 
@@ -158,6 +168,10 @@ model Installation {
   /// Admin userId that last heartbeated (logout clears by this)
   adminSessionUserId      String?
 
+  /// HMI 설정 변경 이벤트(POST /receiver/settings-events)를 마지막으로 받은 번호.
+  /// null = 이벤트를 보내지 않는 펌웨어 (설정 변경 이력은 스냅샷 비교로 남긴다)
+  settingsEventSeq        Int?
+
   site      Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
   device           Device?                     // 최신 텔레메트리 (1:1)
   telemetryRecords TelemetryRecord[]           // 시계열 이력
@@ -168,6 +182,7 @@ model Installation {
   moduleFaultStates ModuleFaultState[]        // HMI /receiver/faults upsert 상태
   moduleFaultLogs  ModuleFaultLog[]           // HMI /receiver/faults 수신 이벤트 로그
   deviceSettings   InstallationDeviceSettings? // HMI POST /receiver/settings 스냅샷
+  settingsChanges  SettingsChangeLog[]        // 설정 변경 이력 (누가·어떤 경로로·전→후)
   otaStatusEvents  OtaStatusEvent[]           // HMI POST /receiver/ota/status 이력
   harmonicRecords  HarmonicRecord[]           // HMI POST /receiver/harmonics 이력 (200A)
   alarms           Alarm[]                    // 관제 알람 발생·해제·확인 기록
@@ -195,6 +210,9 @@ model InstallationDeviceSettings {
   /// HMI 가 보고한 LTE 설정 { postPeriodMin: 10 | 30 | 60 }. 이 값을 보내지 않는 펌웨어면 null
   lte            Json?
 
+  /// HMI 화면 비밀번호 (숫자 4자리). 설정 스냅샷·변경 이벤트로 받는다. 보내지 않는 펌웨어면 null
+  hmiPassword    String?      @db.VarChar(8)
+
   /// 200A 모듈 고조파 설정 [{ mod, on[13], ord[13], amp[13], deg[13], kcmp[13] }].
   /// refreshHarmonicSettings / setHarmonic 때만 HMI 가 보낸다. 없는 스냅샷은 이 값을 그대로 둔다
   harmonic          Json?
@@ -203,6 +221,35 @@ model InstallationDeviceSettings {
 
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+}
+
+/// 설정 변경 이력.
+/// - 이벤트를 보내는 펌웨어: HMI 가 알려 준 경로(source)와 바뀐 시각으로 남긴다.
+/// - 옛 펌웨어: 새 설정 스냅샷을 이전 것과 비교해, 관제 명령으로 설명되는 변경은 그 명령·관리자로,
+///   설명되지 않는 변경은 source = outside (현장에서 바뀜, 경로 모름) 로 남긴다.
+model SettingsChangeLog {
+  id             Int          @id @default(autoincrement())
+  installationId String
+  installation   Installation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+
+  /// 서버가 변경을 알게 된 시각 (스냅샷 받은 시각)
+  detectedAt     DateTime     @default(now())
+  /// HMI 가 알려 준 실제 변경 시각 (receivedAt - agoSec). 스냅샷 비교로 찾은 변경은 null
+  changedAt      DateTime?
+  /// remote: 관제 명령 · screen: HMI 화면 · module: 모듈 안에서 바뀜(HMI 가 쓴 적 없음) ·
+  /// boot: HMI 가 꺼져 있던 사이에 바뀜 · algo: HMI 알고리즘 · outside: 옛 펌웨어, 관제 명령으로 설명 안 됨 ·
+  /// missed: 이벤트 누락 · seq_reset: HMI 이벤트 번호가 처음부터 다시 시작됨
+  source         String       @db.VarChar(16)
+  /// 관제 명령을 보낸 사용자명 (remote 일 때)
+  actor          String?      @db.VarChar(64)
+  /// 이 변경을 일으킨 DeviceCommand.id (remote 일 때)
+  commandId      String?
+  /// [{ group: basic|lte|harmonic, mod (0-based, 장치 전체는 null), key, from, to }]
+  changes        Json
+  /// 누락·번호 초기화 설명
+  note           String?      @db.VarChar(200)
+
+  @@index([installationId, detectedAt])
 }
 
 /* =========================

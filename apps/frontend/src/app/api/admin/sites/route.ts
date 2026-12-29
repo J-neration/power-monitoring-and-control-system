@@ -10,7 +10,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const res = await fetch(`${API_BASE}/sites`, {
+    // 관리자 화면은 숨긴 현장까지 받는다 (백엔드가 관리자 토큰일 때만 허용)
+    const res = await fetch(`${API_BASE}/sites?includeHidden=1`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });

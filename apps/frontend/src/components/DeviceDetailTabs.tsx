@@ -10,7 +10,9 @@ import DeviceSettingsPanel from "./DeviceSettingsPanel";
 import DeviceFirmwarePanel from "./DeviceFirmwarePanel";
 import DeviceSettingsSyncBar from "./DeviceSettingsSyncBar";
 import DeviceLteSettingsPanel from "./DeviceLteSettingsPanel";
+import DeviceHmiPasswordPanel from "./DeviceHmiPasswordPanel";
 import DeviceHarmonicSettingsPanel from "./DeviceHarmonicSettingsPanel";
+import DeviceSettingsChangeLogPanel from "./DeviceSettingsChangeLogPanel";
 import DeviceDataRefreshButton from "./DeviceDataRefreshButton";
 import DeviceFaultHistory from "./DeviceFaultHistory";
 import ViewingBanner from "./ViewingBanner";
@@ -30,7 +32,7 @@ import { useWsEvents } from "../hooks/useWsEvents";
 type Tab = "monitor" | "analytics" | "settings" | "firmware" | "faults";
 
 /** 설정 탭 안의 하위 탭 */
-type SettingsSubTab = "module" | "harmonic" | "lte";
+type SettingsSubTab = "module" | "harmonic" | "lte" | "password" | "changes";
 
 const TABS: readonly Tab[] = ["monitor", "analytics", "settings", "firmware", "faults"];
 
@@ -351,55 +353,30 @@ export default function DeviceDetailTabs({
             >
               LTE 통신 설정
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settingsSubTab === "password"}
+              className={`monitor-view-chip${settingsSubTab === "password" ? " active" : ""}`}
+              onClick={() => setSettingsSubTab("password")}
+            >
+              HMI 비밀번호
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settingsSubTab === "changes"}
+              className={`monitor-view-chip${settingsSubTab === "changes" ? " active" : ""}`}
+              onClick={() => setSettingsSubTab("changes")}
+            >
+              변경 이력
+            </button>
           </div>
           {settingsSubTab === "module" && (
           <>
-          <details className="device-settings-help">
-            <summary>
-              <span className="device-settings-help-chevron" aria-hidden>
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
-                  <path
-                    d="M6 9l6 6 6-6"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
-              <span className="device-settings-help-kicker">NOTE</span>
-              <span className="device-settings-help-summary">
-                설정·모듈 상태는 자동으로 업데이트 되지 않습니다.
-              </span>
-            </summary>
-            <ol className="device-settings-help-list">
-              <li>
-                <strong>원격 연결 열기</strong>를 누르거나 명령을 보내면 15분간
-                원격 연결이 열립니다. 다시 누르거나 명령을 보내면 그때부터 15분으로
-                연장됩니다. 탭을 열어 두기만 해서는 연결되지 않습니다. 작업이 끝나면
-                <strong>끄기</strong>로 바로 닫을 수 있습니다(HMI는 다음 정기 보고 때
-                명령 조회를 멈춥니다).
-              </li>
-              <li>
-                HMI는 다음 정기 보고 때 연결되므로 첫 명령은 최대 텔레메트리 전송 주기(10·30·60분)만큼,
-                연결된 뒤 명령은 약 1분 안에 반영됩니다. 값을 고르기 전에
-                원격 연결을 먼저 열어 두면 기다리는 시간이 줄어듭니다.
-              </li>
-              <li>
-                <strong>갱신</strong>을 누르면 HMI가 설정 스냅샷과 모듈 상태를
-                한 번 올립니다.
-              </li>
-              <li>
-                모니터 계측값(전압·전류·PF 등)은 이 화면 위쪽의{" "}
-                <strong>데이터 갱신</strong>을 누른 뒤 <strong>모니터</strong>{" "}
-                탭에서 확인하세요.
-              </li>
-              <li>
-                필드 수정 후 <strong>적용</strong>하면 setBasic 명령이 가고,
-                성공 후 스냅샷이 다시 동기화됩니다.
-              </li>
-            </ol>
-          </details>
+          <p className="device-settings-corner-note">
+            HMI 통신 주기에 따라 반영까지 시간이 걸릴 수 있습니다.
+          </p>
           <DeviceSettingsSyncBar
             installationId={device.installationId}
             requestedBy={adminUsername}
@@ -455,6 +432,19 @@ export default function DeviceDetailTabs({
             />
           </div>
           </>
+          )}
+          {settingsSubTab === "changes" && (
+          <div className="device-settings-layout">
+            <DeviceSettingsChangeLogPanel installationId={device.installationId} />
+          </div>
+          )}
+          {settingsSubTab === "password" && isAdmin && (
+          <div className="device-settings-layout">
+            <DeviceHmiPasswordPanel
+              installationId={device.installationId}
+              requestedBy={adminUsername}
+            />
+          </div>
           )}
         </div>
       )}

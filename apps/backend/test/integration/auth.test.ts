@@ -39,6 +39,7 @@ describe("POST /auth/login", () => {
       userId: me.json().user.userId,
       username: "site-user",
       siteId: "gs-a",
+      displayName: null,
     });
   });
 

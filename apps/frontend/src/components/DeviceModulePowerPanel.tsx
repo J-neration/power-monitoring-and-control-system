@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  moduleChipClassName,
   moduleStatusLabel,
+  moduleStatusLabelKo,
+  moduleStatusVariant,
   moduleTelemetrySuggestsOn,
 } from "../lib/moduleStatus";
 import { useWsEvents } from "../hooks/useWsEvents";
@@ -93,12 +94,22 @@ export default function DeviceModulePowerPanel({
     null,
   );
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
+  /** 보낸 명령의 목표 상태. 새 모듈 상태가 들어오면 지움 */
+  const [requested, setRequested] = useState<
+    { module: number; power: CommandPower; acked: boolean } | null
+  >(null);
   const confirmRef = useRef<HTMLDivElement>(null);
+  const statusKey = (moduleStatus ?? []).join(",");
+
+  useEffect(() => {
+    setRequested((prev) => (prev?.acked ? null : prev));
+  }, [statusKey]);
 
   useEffect(() => {
     if (!pendingCommandId) return;
     const timer = setTimeout(() => {
       setPendingCommandId(null);
+      setRequested(null);
       setPendingCommandLabel(null);
       setStatus({
         tone: "err",
@@ -131,6 +142,9 @@ export default function DeviceModulePowerPanel({
       const cmdId = msg.commandId;
       setPendingCommandId(null);
       setPendingCommandLabel(null);
+      setRequested((prev) =>
+        prev && msg.status === "acked" ? { ...prev, acked: true } : null,
+      );
       setStatus(
         msg.status === "acked"
           ? {
@@ -157,12 +171,13 @@ export default function DeviceModulePowerPanel({
 
   const send = async (module: number, power: CommandPower) => {
     const key = `${module}-${power}`;
-    const label = `M${module + 1} 파워 ${power === "on" ? "ON" : "OFF"}`;
+    const label = `M${module + 1} 보상 기능 ${power === "on" ? "ON" : "OFF"}`;
     setConfirm(null);
     setBusy(key);
     setStatus(null);
     setPendingCommandId(null);
     setPendingCommandLabel(label);
+    setRequested({ module, power, acked: false });
     try {
       const res = await fetch("/api/receiver/commands/create", {
         method: "POST",
@@ -182,6 +197,7 @@ export default function DeviceModulePowerPanel({
       };
       if (!res.ok) {
         setPendingCommandLabel(null);
+        setRequested(null);
         setStatus({
           tone: "err",
           title: "명령 등록 실패",
@@ -194,15 +210,16 @@ export default function DeviceModulePowerPanel({
       setStatus({
         tone: "pending",
         title: `${label} 대기 중`,
-        detail: "HMI가 다음 명령 폴링에서 전원을 적용합니다.",
+        detail: "HMI가 다음 명령 폴링에서 적용합니다.",
         commandId: id || undefined,
       });
     } catch {
       setPendingCommandLabel(null);
+      setRequested(null);
       setStatus({
         tone: "err",
         title: "네트워크 오류",
-        detail: "전원 명령을 등록하지 못했습니다.",
+        detail: "명령을 등록하지 못했습니다.",
       });
     } finally {
       setBusy(null);
@@ -216,86 +233,89 @@ export default function DeviceModulePowerPanel({
 
   const locked = busy !== null || pendingCommandId !== null;
   const confirmLabel = confirm
-    ? `M${confirm.module + 1} 파워 ${confirm.power === "on" ? "ON" : "OFF"}`
+    ? `M${confirm.module + 1} 보상 기능 ${confirm.power === "on" ? "ON" : "OFF"}`
     : "";
 
   return (
     <section className="device-settings-section">
       <div className="chart-card chart-card-wide device-module-power-panel">
         <div className="device-module-power-head">
-          <h3 className="chart-title">모듈 전원</h3>
+          <h3 className="chart-title">모듈 상태 · 보상 기능</h3>
           {status ? <PowerStatusCard status={status} /> : null}
         </div>
 
-        <div className="device-module-power-grid">
+        <div className="mpw-grid">
           {Array.from({ length: MODULE_SLOT_COUNT }, (_, i) => {
             const code = moduleStatus?.[i];
-            const telemetryOn = moduleTelemetrySuggestsOn(code);
             const slotActive = i < activeSlots;
             const rawCap = moduleCapacity?.[i];
             const cap =
               rawCap != null && Number.isFinite(rawCap)
                 ? displayModuleCapacity(rawCap, capUnit)
                 : null;
-            const switchClass = telemetryOn
-              ? "module-power-switch module-power-switch--telemetry-on"
-              : "module-power-switch module-power-switch--telemetry-off";
+            const req = requested?.module === i ? requested : null;
+            const waiting = req != null && !req.acked;
+            const on = req ? req.power === "on" : moduleTelemetrySuggestsOn(code);
+            const variant = slotActive ? moduleStatusVariant(code) : "empty";
+            const sending = busy?.startsWith(`${i}-`) ?? false;
 
             return (
               <div
                 key={i}
-                className={
-                  slotActive
-                    ? "device-module-power-cell"
-                    : "device-module-power-cell device-module-power-cell--no-module"
-                }
+                className={`mpw-card mpw-card--${variant}`}
                 title={
                   slotActive
-                    ? undefined
+                    ? code === undefined
+                      ? "이 슬롯의 상태 정보 없음"
+                      : `moduleStatus[${i}] = ${code}`
                     : `이 장치는 모듈 ${activeSlots}개만 사용합니다 (M${i + 1} 비활성)`
                 }
               >
-                <span className="device-module-power-label">M{i + 1}</span>
-                <span
-                  className={`device-module-power-chip ${moduleChipClassName(code)}`}
-                  title={
-                    code === undefined
-                      ? "이 슬롯에 대한 moduleStatus 없음"
-                      : `moduleStatus[${i}] = ${code}`
-                  }
-                >
-                  {moduleStatusLabel(code)}
-                </span>
-                {slotActive && cap != null && Number.isFinite(cap) ? (
-                  <span className="device-module-power-cap">
-                    {fmtCap(cap)} {capUnit}
-                  </span>
-                ) : null}
-                <div
-                  className={switchClass}
-                  role="group"
-                  aria-label={`모듈 ${i + 1} 전원`}
-                  aria-disabled={!slotActive}
-                >
-                  <button
-                    type="button"
-                    className="module-power-switch-seg module-power-switch-seg-off"
-                    disabled={locked || !slotActive}
-                    aria-busy={busy === `${i}-off`}
-                    onClick={() => requestConfirm(i, "off")}
-                  >
-                    {busy === `${i}-off` ? "…" : "OFF"}
-                  </button>
-                  <button
-                    type="button"
-                    className="module-power-switch-seg module-power-switch-seg-on"
-                    disabled={locked || !slotActive}
-                    aria-busy={busy === `${i}-on`}
-                    onClick={() => requestConfirm(i, "on")}
-                  >
-                    {busy === `${i}-on` ? "…" : "ON"}
-                  </button>
+                <div className="mpw-card-head">
+                  <span className="mpw-id">M{i + 1}</span>
+                  {slotActive && cap != null && Number.isFinite(cap) ? (
+                    <span className="mpw-cap">
+                      {fmtCap(cap)}
+                      <small>{capUnit}</small>
+                    </span>
+                  ) : null}
                 </div>
+
+                <div className="mpw-state">
+                  <span className="mpw-state-dot" aria-hidden />
+                  <span className="mpw-state-ko">
+                    {slotActive ? moduleStatusLabelKo(code) : "미사용"}
+                  </span>
+                  {slotActive && code !== undefined ? (
+                    <span className="mpw-state-en">{moduleStatusLabel(code)}</span>
+                  ) : null}
+                </div>
+
+                {slotActive ? (
+                  <div className="mpw-toggle-row">
+                    <span className="mpw-toggle-label">보상 기능</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={on}
+                      aria-label={`모듈 ${i + 1} 보상 기능 ${on ? "끄기" : "켜기"}`}
+                      title={`보상 기능 ${on ? "ON — 눌러서 끄기" : "OFF — 눌러서 켜기"}`}
+                      aria-busy={sending || waiting}
+                      className={`mpw-toggle${on ? " on" : ""}${waiting || sending ? " waiting" : ""}`}
+                      disabled={locked}
+                      onClick={() => requestConfirm(i, on ? "off" : "on")}
+                    >
+                      <span className="mpw-toggle-track">
+                        <span className="mpw-toggle-thumb" />
+                      </span>
+                      <span className="mpw-toggle-text">
+                        {sending || waiting ? "대기" : on ? "ON" : "OFF"}
+                      </span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mpw-toggle-row mpw-toggle-row--empty">모듈 없음</div>
+                )}
               </div>
             );
           })}
@@ -318,14 +338,14 @@ export default function DeviceModulePowerPanel({
             aria-labelledby="module-power-confirm-title"
             aria-describedby="module-power-confirm-desc"
           >
-            <p className="module-power-confirm-kicker">전원 명령 확인</p>
+            <p className="module-power-confirm-kicker">보상 기능 명령 확인</p>
             <h4 id="module-power-confirm-title" className="module-power-confirm-title">
               「{confirmLabel}」 명령을 전송할까요?
             </h4>
             <p id="module-power-confirm-desc" className="module-power-confirm-desc">
               {confirm.power === "off"
-                ? "해당 모듈 전원이 꺼질 수 있습니다. HMI가 명령을 받을 때까지 대기합니다."
-                : "해당 모듈 전원이 켜질 수 있습니다. HMI가 명령을 받을 때까지 대기합니다."}
+                ? "해당 모듈의 보상 운전이 멈춥니다. HMI가 명령을 받을 때까지 대기합니다."
+                : "해당 모듈의 보상 운전이 시작됩니다. HMI가 명령을 받을 때까지 대기합니다."}
             </p>
             <div className="module-power-confirm-actions">
               <button

@@ -66,6 +66,19 @@ export function siteHasInstallations(site: Site): boolean {
   return site.installations.length > 0;
 }
 
+/**
+ * 대시보드에 처음 열 현장: 출고검사가 아니고 설치지점이 있는 현장 중 목록과 같은 이름순 첫 번째.
+ * 없으면 설치지점 있는 현장(출고검사 포함), 그것도 없으면 이름순 첫 현장.
+ */
+export function pickInitialSite(sites: Site[]): Site | undefined {
+  const sorted = sortSitesByName(sites);
+  return (
+    sorted.find((s) => !s.inspection && siteHasInstallations(s)) ??
+    sorted.find(siteHasInstallations) ??
+    sorted[0]
+  );
+}
+
 export function siteMatchesFilter(
   site: Site,
   filter: StatusFilter,

@@ -20,6 +20,8 @@ const ROLE_LABEL: Record<string, string> = {
 
 type AuthUser = {
   username: string;
+  /** 계정 표시 이름 (예: "이지은 전임"). 없으면 아이디 */
+  displayName?: string | null;
   role: string;
   clientKey?: string;
   siteId?: string;
@@ -71,7 +73,7 @@ function resolveDisplayName(user: AuthUser, siteName: string | null): string {
     return siteName ?? user.siteId ?? user.username;
   }
   // ADMIN · VIEWER · INSPECTOR
-  return user.username;
+  return user.displayName || user.username;
 }
 
 export default async function MainLayout({

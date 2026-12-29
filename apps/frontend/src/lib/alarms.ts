@@ -29,10 +29,16 @@ const RANK: Record<AlarmStatus, number> = {
   offline: 1,
 };
 
+/** 출고검사 현장과 Unknown 현장은 알람에서 뺀다 (서버 alarmService 의 NOT_INSPECTION_SITE 와 같음) */
+export function isAlarmExcludedSite(site: Pick<Site, "id" | "inspection">): boolean {
+  return site.inspection === true || site.id === "unknown";
+}
+
 export function buildAlarms(sites: Site[]): AlarmItem[] {
   const items: AlarmItem[] = [];
 
   for (const site of sites) {
+    if (isAlarmExcludedSite(site)) continue;
     for (const inst of site.installations) {
       const d = inst.device;
       const processStatus = (d?.status as DeviceStatus | undefined) ?? "offline";

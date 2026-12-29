@@ -197,6 +197,71 @@ describe("setLte command", () => {
   });
 });
 
+describe("setPassword command (HMI screen password)", () => {
+  const createSetPassword = async (token: string, body: Record<string, unknown>) =>
+    http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, module: 0, power: "setPassword", ...body },
+      { token },
+    );
+
+  it("goes to the HMI only, and the server does not keep the password", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const res = await createSetPassword(tokens.admin, { fields: { password: "0731" } });
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.json().command.power, "setPassword");
+    assert.equal(res.json().command.fields, null);
+
+    const polled = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
+    assert.equal(polled.power, "setPassword");
+    assert.equal(polled.module, 0);
+    assert.deepEqual(polled.fields, { password: "0731" });
+
+    const row = await prisma.deviceCommand.findUniqueOrThrow({ where: { id: polled.id } });
+    assert.equal(row.fields, null);
+  });
+
+  it("history?power=setPassword shows the last change without the password", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await createSetPassword(tokens.admin, { fields: { password: "2468" } });
+    await http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, module: 1, power: "refresh" },
+      { token: tokens.admin },
+    );
+    const res = await http(t.app).get(
+      `/receiver/commands/history?installationId=${IDS.lotteInst}&power=setPassword&limit=1`,
+      { token: tokens.admin },
+    );
+    assert.equal(res.statusCode, 200);
+    const [last] = res.json().commands;
+    assert.equal(last.power, "setPassword");
+    assert.equal(last.status, "pending");
+    assert.equal(last.fields, null);
+    assert.ok(!JSON.stringify(res.json()).includes("2468"));
+  });
+
+  it("is for admins only", async () => {
+    const { tokens } = await seedWorld(t.app);
+    for (const token of [tokens.viewer, tokens.client, tokens.site]) {
+      const res = await createSetPassword(token, { fields: { password: "1234" } });
+      assert.equal(res.statusCode, 403);
+    }
+    assert.equal(await prisma.deviceCommand.count(), 0);
+  });
+
+  it("rejects anything but 4 digits on module 0", async () => {
+    const { tokens } = await seedWorld(t.app);
+    for (const fields of [{ password: "123" }, { password: "abcd" }, { password: 1234 }, {}]) {
+      const res = await createSetPassword(tokens.admin, { fields });
+      assert.equal(res.statusCode, 400);
+      assert.equal(res.json().code, "INVALID_FIELDS");
+    }
+    const wrongModule = await createSetPassword(tokens.admin, { module: 1, fields: { password: "1234" } });
+    assert.equal(wrongModule.json().code, "INVALID_MODULE");
+  });
+});
+
 describe("200A harmonic settings (settings.harmonic, refreshHarmonicSettings)", () => {
   /** One module as the HMI sends it (on as 0/1). */
   const harmonicMod = (mod: number, overrides: Record<string, unknown> = {}) => ({
@@ -413,5 +478,67 @@ describe("remote commands on a 30/60-min telemetry period (lib/remoteReach.ts)",
     const idle = (await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`)).json();
     assert.equal(idle.id, "");
     assert.equal(idle.adminSessionActive, false);
+  });
+});
+
+describe("settings change history (GET /devices/:id/settings-changes)", () => {
+  const changesOf = async (token: string) =>
+    (await http(t.app).get(`/devices/${IDS.lotteInst}/settings-changes`, { token })).json().changes as Array<{
+      source: string;
+      actor: string | null;
+      commandId: string | null;
+      changes: Array<{ group: string; mod: number | null; key: string; from: unknown; to: unknown }>;
+    }>;
+
+  it("logs nothing for the first snapshot or an unchanged one", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+    assert.deepEqual(await changesOf(tokens.admin), []);
+  });
+
+  it("splits a snapshot into the admin's setBasic change and an outside change", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot());
+
+    const created = await http(t.app).post(
+      "/receiver/commands/create",
+      { installationId: IDS.lotteInst, module: 0, power: "setBasic", fields: { tpf: 0.97 } },
+      { token: tokens.admin },
+    );
+    assert.equal(created.statusCode, 201);
+    const commandId = created.json().command.id as string;
+    // HMI 가 명령을 가져가고(sentAt) 적용한 뒤 스냅샷을 올린다. 그 사이 현장에서 모듈 2 harmSwitch 도 바뀜.
+    await hmi(t.app).get(`/receiver/commands?iccid=${IDS.lotteIccid}`);
+    const snap = v3v4Snapshot();
+    snap.settings.basic[0] = { ...snap.settings.basic[0], tpf: 0.97 };
+    snap.settings.basic[1] = { ...snap.settings.basic[1], harmSwitch: 0 };
+    assert.equal((await hmi(t.app).post("/receiver/settings", snap)).statusCode, 200);
+
+    const log = await changesOf(tokens.admin);
+    assert.equal(log.length, 2);
+    const remote = log.find((l) => l.source === "remote");
+    const outside = log.find((l) => l.source === "outside");
+    assert.equal(remote?.actor, "admin-reg");
+    assert.equal(remote?.commandId, commandId);
+    assert.deepEqual(remote?.changes, [{ group: "basic", mod: 0, key: "tpf", from: 0.95, to: 0.97 }]);
+    assert.equal(outside?.actor, null);
+    assert.deepEqual(outside?.changes.map((c) => [c.mod, c.key]), [[1, "harmSwitch"]]);
+  });
+
+  it("treats a change with no command sent since the last snapshot as outside", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot({ lte: { postPeriodMin: 10 } }));
+    await hmi(t.app).post("/receiver/settings", v3v4Snapshot({ lte: { postPeriodMin: 60 } }));
+    const log = await changesOf(tokens.admin);
+    assert.equal(log.length, 1);
+    assert.equal(log[0].source, "outside");
+    assert.deepEqual(log[0].changes, [{ group: "lte", mod: null, key: "postPeriodMin", from: 10, to: 60 }]);
+  });
+
+  it("is admin only", async () => {
+    const { tokens } = await seedWorld(t.app);
+    const res = await http(t.app).get(`/devices/${IDS.lotteInst}/settings-changes`, { token: tokens.client });
+    assert.equal(res.statusCode, 403);
   });
 });
