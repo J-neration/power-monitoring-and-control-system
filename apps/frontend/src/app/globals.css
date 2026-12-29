@@ -12639,6 +12639,83 @@ body.pmcs-control-room .global-header:hover {
   gap: 16px;
 }
 
+/* 계정 탭: 프라임 / 고객사 */
+.admin-users-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--pmcs-divider);
+}
+
+.admin-users-tabs button {
+  padding: 8px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--pmcs-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-users-tabs button.active {
+  color: var(--pmcs-text);
+  border-bottom-color: var(--pmcs-accent);
+}
+
+.admin-users-tab-count {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.6;
+}
+
+/* 프라임 탭: 역할별 권한 안내 */
+.admin-users-role-guide {
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.admin-users-role-guide-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.admin-users-role-guide ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-users-role-guide li {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  column-gap: 10px;
+  row-gap: 2px;
+  align-items: baseline;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.admin-users-role-guide li .user-role-badge {
+  justify-self: start;
+  grid-row: span 2;
+}
+
+.admin-users-role-guide-can {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.admin-users-role-guide-cannot {
+  grid-column: 2;
+  color: rgba(255, 255, 255, 0.45);
+}
+
 .admin-registry-wrap {
   display: flex;
   flex-direction: column;
