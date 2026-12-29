@@ -7766,6 +7766,28 @@ button.module-slot {
   min-width: 20px;
 }
 
+/* 화면 데이터가 오래됨 → 새 데이터 받는 중 */
+.live-indicator--stale .live-dot {
+  background: #ff9f0a;
+  box-shadow: 0 0 6px #ff9f0a;
+  animation: live-dot-blink 0.9s ease-in-out infinite;
+}
+
+@keyframes live-dot-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.live-indicator--stale .live-countdown {
+  color: #ff9f0a;
+  white-space: nowrap;
+}
+
 .kpi-divider {
   width: 1px;
   height: 28px;

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { fetchSites } from "../../../../lib/api";
 import SitePageView from "../../../../components/Site/SitePageView";
+import DataClock from "../../../../components/DataClock";
 
 type Props = {
   params: { siteId: string };
@@ -14,6 +15,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function SitePage({ params }: Props) {
   const sites = await fetchSites();
+  /** 데이터를 받은 시각: 통신 끊김 판정 기준 */
+  const dataAt = Date.now();
   const siteId = decodeURIComponent(params.siteId);
   const site = sites.find((s) => s.id === siteId);
 
@@ -28,5 +31,9 @@ export default async function SitePage({ params }: Props) {
     );
   }
 
-  return <SitePageView site={site} />;
+  return (
+    <DataClock at={dataAt}>
+      <SitePageView site={site} />
+    </DataClock>
+  );
 }
