@@ -15,6 +15,8 @@ export type DeviceSettingsSnapshot = {
   harmonic?: HarmonicSettingRow[] | null;
   /** harmonic 을 마지막으로 받은 시각(ISO). 없으면 null */
   harmonicUpdatedAt?: string | null;
+  /** HMI 화면 비밀번호 (숫자 4자리). 알려 주지 않는 펌웨어면 null */
+  hmiPassword?: string | null;
   updatedAt: string;
 };
 
@@ -62,6 +64,11 @@ export type SettingFieldDef = {
   mapIndex?: boolean;
   /** Snapshot-only. Shown in the form, never sent on setBasic. */
   readOnly?: boolean;
+  /**
+   * "comp": 보상 기능 묶음(스위치 아래). "advanced": 보호·고급 설정 탭.
+   * 없으면 운전 설정 묶음.
+   */
+  group?: "comp" | "advanced";
 };
 
 const MODULE_CAPACITY_FIELD: SettingFieldDef = {
@@ -74,44 +81,82 @@ const MODULE_CAPACITY_FIELD: SettingFieldDef = {
   hint: "슬롯 정격용량. HMI 설정 스냅샷에서만 수신",
 };
 
-/** v3v4 (200A) HMI basic keys. ectp is not Load/Grid. moduleCapacity is snapshot-only. */
+/** v3v4 (200A) HMI basic keys. ectp: 0 = Load side, 1 = Grid side. moduleCapacity is snapshot-only. */
 const V3V4_FIELDS: SettingFieldDef[] = [
   { key: "reactiveSwitch", label: "무효전력 보상", kind: "switch" },
   { key: "harmSwitch", label: "고조파 보상", kind: "switch" },
   { key: "imbSwitch", label: "불평형 보상", kind: "switch" },
   {
     key: "ectp",
-    label: "ectp",
+    label: "외부 CT 위치",
     kind: "select",
     options: [
-      { value: 0, label: "0" },
-      { value: 1, label: "1" },
+      { value: 0, label: "Load Side" },
+      { value: 1, label: "Grid Side" },
     ],
   },
+  { key: "ectrs", label: "외부 CT비", kind: "number", step: 1, min: 0 },
   { key: "k0", label: "K0", kind: "number", step: 1 },
   {
     key: "ccr",
-    label: "Capacity Compensation Ratio",
+    label: "용량 보상 비",
     kind: "number",
     step: 0.01,
   },
   {
     key: "tpf",
-    label: "Target Power Factor",
+    label: "목표 역률",
     kind: "number",
     step: 0.01,
   },
+  {
+    key: "cm",
+    label: "보상 모드",
+    kind: "select",
+    group: "comp",
+    options: [
+      { value: 0, label: "PF Mode" },
+      { value: 1, label: "Imbalance Mode" },
+      { value: 2, label: "Harmonic Mode" },
+      { value: 3, label: "Vrate Mode" },
+      { value: 4, label: "Irate Mode" },
+    ],
+  },
+  { key: "numOfMods", label: "모듈 수", kind: "number", step: 1, min: 1, max: 6, group: "comp" },
+  {
+    key: "phaseOrder",
+    label: "상순",
+    kind: "select",
+    options: [
+      { value: 1, label: "P" },
+      { value: 0, label: "N" },
+    ],
+  },
+  // 보호·고급 설정 (HMI 기본 설정 2~3페이지, 라벨은 HMI 화면 그대로)
+  { key: "resonpSwitch", label: "ResonP", kind: "switch", group: "advanced" },
+  { key: "thdupSwitch", label: "THDuP", kind: "switch", group: "advanced" },
+  { key: "vbuslowSwitch", label: "Vbus low", kind: "switch", group: "advanced" },
+  { key: "vnetphighSwitch", label: "Vnetp high", kind: "switch", group: "advanced" },
+  { key: "dynamicBusSwitch", label: "Dynamic Bus", kind: "switch", group: "advanced" },
+  { key: "softStartSwitch", label: "Soft Start", kind: "switch", group: "advanced" },
+  { key: "closedLoop", label: "Closed Loop", kind: "switch", group: "advanced" },
+  { key: "phase", label: "3 phase 4 wire", kind: "switch", group: "advanced" },
+  { key: "thdup", label: "THDuP 값", kind: "number", step: 0.1, group: "advanced" },
+  { key: "thermp", label: "ThermP 값", kind: "number", step: 0.1, group: "advanced" },
+  { key: "qoffset", label: "Q offset", kind: "number", step: 1, group: "advanced" },
+  { key: "iratemode", label: "Irate Mode", kind: "number", step: 1, group: "advanced" },
+  { key: "filterWave", label: "Filter Wave", kind: "number", step: 1, group: "advanced" },
   MODULE_CAPACITY_FIELD,
 ];
 
 const V1V2_FIELDS: SettingFieldDef[] = [
   {
     key: "ectp",
-    label: "CT 위치 (ectp)",
+    label: "외부 CT 위치",
     kind: "select",
     options: [
-      { value: 0, label: "Load side" },
-      { value: 1, label: "Grid side" },
+      { value: 0, label: "Load Side" },
+      { value: 1, label: "Grid Side" },
     ],
   },
   { key: "ectrs", label: "ECTRS", kind: "number", step: 1 },
@@ -119,13 +164,13 @@ const V1V2_FIELDS: SettingFieldDef[] = [
   { key: "pcs", label: "PCS", kind: "number", step: 0.1 },
   {
     key: "ccr",
-    label: "Capacity Compensation Ratio",
+    label: "용량 보상 비",
     kind: "number",
     step: 0.1,
   },
   {
     key: "tpf",
-    label: "Target Power Factor",
+    label: "목표 역률",
     kind: "number",
     step: 0.1,
   },
@@ -133,9 +178,9 @@ const V1V2_FIELDS: SettingFieldDef[] = [
   { key: "apro", label: "A PRO", kind: "number", step: 1 },
   { key: "bpro", label: "B PRO", kind: "number", step: 1 },
   { key: "cpro", label: "C PRO", kind: "number", step: 1 },
-  { key: "reactiveSwitch", label: "무효전력", kind: "switch" },
-  { key: "harmSwitch", label: "고조파", kind: "switch" },
-  { key: "imbSwitch", label: "불평형", kind: "switch" },
+  { key: "reactiveSwitch", label: "무효전력 보상", kind: "switch" },
+  { key: "harmSwitch", label: "고조파 보상", kind: "switch" },
+  { key: "imbSwitch", label: "불평형 보상", kind: "switch" },
   { key: "reactiveCapacity", label: "무효전력 용량", kind: "number", step: 1 },
   { key: "numOfMods", label: "모듈 수", kind: "number", step: 1 },
   MODULE_CAPACITY_FIELD,

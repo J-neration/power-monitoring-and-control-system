@@ -4,8 +4,12 @@ import { authenticate } from "../middleware/authenticate.js";
 
 export const siteRoutes: FastifyPluginAsync = async (server) => {
   // 전체 사이트 목록 (메인페이지)
+  // ?includeHidden=1 — 관리자 현장관리 화면용. 관리자 토큰이 아니면 무시된다.
   server.get("/", { preHandler: authenticate }, async (request) => {
-    return { sites: await siteService.list(request.user) };
+    const { includeHidden } = request.query as { includeHidden?: string };
+    return {
+      sites: await siteService.list(request.user, { includeHidden: includeHidden === "1" }),
+    };
   });
 
   // 사이트 상세 (설치 위치 카드뷰)

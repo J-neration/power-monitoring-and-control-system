@@ -1,4 +1,4 @@
-import { isCommLost } from "./commStatus";
+import { commNow, isCommLost } from "./commStatus";
 
 /**
  * none       — 통신 자체가 없음 (한 번도 못 받았거나 전송 주기 × 2 + 10분 넘게 끊김, 기본 30분)
@@ -84,7 +84,7 @@ export function getLteSignalInfo(
  */
 export function isLteOffline(
   lastSeenAt?: string | null,
-  now = Date.now(),
+  now = commNow(),
   postPeriodMin?: number | null,
 ): boolean {
   if (!lastSeenAt) return true;

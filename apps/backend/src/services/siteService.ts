@@ -51,10 +51,12 @@ function withModuleTypeOnDevice<
 }
 
 export const siteService = {
-  /* ─── 메인페이지용: Site 요약 목록 ─────────────── */
-  list: async (ctx: UserContext) => {
+  /* ─── 메인페이지용: Site 요약 목록 ───────────────
+   * 숨긴 현장은 빠진다. 관리자 현장관리 화면만 includeHidden 으로 전부 받는다 (관리자 토큰일 때만 통함). */
+  list: async (ctx: UserContext, opts: { includeHidden?: boolean } = {}) => {
+    const includeHidden = opts.includeHidden === true && ctx.role === "ADMIN";
     const sites = await prisma.site.findMany({
-      where: siteWhereFilter(ctx),
+      where: { ...siteWhereFilter(ctx), ...(includeHidden ? {} : { hidden: false }) },
       include: {
         installations: {
           include: siteInstallInclude,
@@ -85,6 +87,7 @@ export const siteService = {
         client: site.client,
         region: site.region,
         address: site.address,
+        hidden: site.hidden,
         installationCount: site.installations.length,
         /** 출고검사 현장 — 관리자 현장관리에서 설치지점 일괄 삭제 버튼을 보인다 */
         inspection: site.users.length > 0,
@@ -137,6 +140,17 @@ export const siteService = {
       where: { id: installationId },
       data: { historyVisible },
       select: { id: true, historyVisible: true },
+    });
+  },
+
+  /* ─── 현장 숨기기/다시 보이기 (관리자 전용 — 라우트에서 requireAdmin) ─ */
+  setHidden: async (siteId: string, hidden: boolean) => {
+    const site = await prisma.site.findUnique({ where: { id: siteId }, select: { id: true } });
+    if (!site) return null;
+    return prisma.site.update({
+      where: { id: siteId },
+      data: { hidden },
+      select: { id: true, hidden: true },
     });
   },
 
@@ -246,6 +260,7 @@ export const siteService = {
     });
     if (!site) return null;
     if (!canAccessSite(ctx, site.client, site.id)) return null; // 권한 없음 → null(404)
+    if (site.hidden && ctx.role !== "ADMIN") return null; // 숨긴 현장은 관리자만 연다
 
     return {
       ...site,

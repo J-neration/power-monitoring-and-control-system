@@ -9,6 +9,13 @@ import {
   canonicalizeSettingsValue,
 } from "../lib/deviceSettingsKeys.js";
 import { prisma } from "../lib/prisma.js";
+import { displayNamesFor } from "../modules/auth/auth.service.js";
+import {
+  attributeChanges,
+  diffSettings,
+  type SettingChange,
+  type SettingsSide,
+} from "../lib/settingsChangeDiff.js";
 
 export type ModuleType = "v1v2" | "v3v4" | "v5";
 
@@ -43,6 +50,8 @@ export type DeviceSettingsSnapshot = {
   basic: BasicSettingRow[];
   /** LTE settings reported by the HMI; null when the firmware never sent them. */
   lte: LteSettings | null;
+  /** HMI 화면 비밀번호 (숫자 4자리). 알려 주지 않는 펌웨어면 null. 관리자 API 에만 나간다 */
+  hmiPassword: string | null;
   /** 200A harmonic settings; null until the HMI was asked for them once. */
   harmonic: HarmonicSettingRow[] | null;
   /** When harmonic was last received (ISO); null if never. */
@@ -55,7 +64,7 @@ export const isLtePostPeriod = (v: unknown): v is number =>
   (LTE_POST_PERIODS_MIN as readonly number[]).includes(v);
 
 /** Stored Json -> LteSettings, or null when missing / malformed. */
-const readStoredLte = (raw: unknown): LteSettings | null => {
+export const readStoredLte = (raw: unknown): LteSettings | null => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const period = (raw as Record<string, unknown>).postPeriodMin;
   return isLtePostPeriod(period) ? { postPeriodMin: period } : null;
@@ -263,13 +272,76 @@ const injectCapacityIntoRows = (
   });
 
 /** Migrate legacy `tc` → `tpf` when reading stored snapshots. */
-const migrateStoredBasic = (
+export const migrateStoredBasic = (
   basic: BasicSettingRow[],
   moduleType?: string | null,
 ): BasicSettingRow[] =>
   basic
     .map((row) => normalizeBasicRow(row, moduleType))
     .filter((row): row is BasicSettingRow => row !== null);
+
+/** 설정을 바꾸는 명령. HMI 가 가져간 것(sentAt)만 변경 원인 후보가 된다. */
+const SET_COMMAND_POWERS = ["setBasic", "setLte", "setHarmonic"] as const;
+
+export type SettingsChangeEntry = {
+  id: number;
+  detectedAt: string;
+  /** HMI 가 알려 준 실제 변경 시각. 스냅샷 비교로 찾은 변경은 null */
+  changedAt: string | null;
+  /** remote · screen · module · boot · algo · outside · missed · seq_reset (SettingsChangeLog.source) */
+  source: string;
+  actor: string | null;
+  /** actor 계정의 표시 이름 (없으면 null) */
+  actorName: string | null;
+  commandId: string | null;
+  changes: SettingChange[];
+  note: string | null;
+};
+
+/**
+ * 이전 스냅샷과 비교해 바뀐 항목을 이력 행으로 만든다. 이전 스냅샷 이후 HMI 가 가져간
+ * 설정 명령으로 설명되는 변경은 그 명령의 관리자로, 나머지는 outside 로 남긴다.
+ */
+const buildChangeLogs = async (
+  installationId: string,
+  prev: {
+    moduleType: string;
+    numOfMods: number;
+    basic: unknown;
+    lte: unknown;
+    harmonic: unknown;
+    updatedAt: Date;
+  },
+  next: SettingsSide,
+): Promise<Prisma.SettingsChangeLogCreateManyInput[]> => {
+  const before: SettingsSide = {
+    moduleType: prev.moduleType,
+    numOfMods: prev.numOfMods,
+    basic: migrateStoredBasic(Array.isArray(prev.basic) ? (prev.basic as BasicSettingRow[]) : [], prev.moduleType),
+    lte: readStoredLte(prev.lte),
+    harmonic: prev.harmonic == null ? null : normalizeHarmonicRows(prev.harmonic),
+  };
+  const changes = diffSettings(before, next);
+  if (changes.length === 0) return [];
+  const commands = await prisma.deviceCommand.findMany({
+    where: {
+      installationId,
+      power: { in: [...SET_COMMAND_POWERS] },
+      sentAt: { gte: prev.updatedAt },
+    },
+    select: { id: true, power: true, module: true, requestedBy: true, fields: true, sentAt: true },
+  });
+  return attributeChanges(
+    changes,
+    commands.flatMap((c) => (c.sentAt ? [{ ...c, sentAt: c.sentAt }] : [])),
+  ).map((g) => ({
+    installationId,
+    source: g.commandId ? "remote" : "outside",
+    actor: g.actor,
+    commandId: g.commandId,
+    changes: g.changes as unknown as Prisma.InputJsonValue,
+  }));
+};
 
 export const settingsService = {
   async upsertFromReceiver(input: {
@@ -281,12 +353,14 @@ export const settingsService = {
     basic: unknown[];
     /** Validated LTE settings; omitted keeps the stored value (older firmware). */
     lte?: LteSettings;
+    /** HMI screen password (4 digits); omitted keeps the stored value. */
+    hmiPassword?: string;
     /**
      * settings.harmonic[] (200A, only after refreshHarmonicSettings / setHarmonic).
      * Omitted, or no valid module in it, keeps the stored value.
      */
     harmonic?: unknown[];
-  }): Promise<{ installationId: string }> {
+  }): Promise<{ installationId: string; changes: { outside: number; remote: number } }> {
     const moduleType = input.moduleType.trim().toLowerCase();
     if (!MODULE_TYPES.has(moduleType)) {
       throw new SettingsError(
@@ -337,7 +411,29 @@ export const settingsService = {
           }
         : {};
 
-    await prisma.installationDeviceSettings.upsert({
+    const [prev, inst] = await Promise.all([
+      prisma.installationDeviceSettings.findUnique({
+        where: { installationId: identity.installationId },
+      }),
+      prisma.installation.findUnique({
+        where: { id: identity.installationId },
+        select: { settingsEventSeq: true },
+      }),
+    ]);
+    // 이벤트를 보내는 펌웨어면 HMI 가 경로와 함께 알려 준 이벤트가 이력이다.
+    // 스냅샷 비교까지 남기면 같은 변경이 두 번 기록된다.
+    const eventsFirmware = inst?.settingsEventSeq != null;
+    const logs = prev && !eventsFirmware
+      ? await buildChangeLogs(identity.installationId, prev, {
+          moduleType,
+          numOfMods,
+          basic: storedBasic,
+          lte: input.lte ?? null,
+          harmonic: harmonicRows.length > 0 ? harmonicRows : null,
+        })
+      : [];
+
+    const upsert = prisma.installationDeviceSettings.upsert({
       where: { installationId: identity.installationId },
       create: {
         installationId: identity.installationId,
@@ -345,6 +441,7 @@ export const settingsService = {
         numOfMods,
         basic: storedBasic as Prisma.InputJsonValue,
         ...(lte !== undefined ? { lte } : {}),
+        ...(input.hmiPassword !== undefined ? { hmiPassword: input.hmiPassword } : {}),
         ...harmonicData,
       },
       update: {
@@ -353,9 +450,15 @@ export const settingsService = {
         basic: storedBasic as Prisma.InputJsonValue,
         // Absent lte (older firmware) leaves the stored value as is.
         ...(lte !== undefined ? { lte } : {}),
+        ...(input.hmiPassword !== undefined ? { hmiPassword: input.hmiPassword } : {}),
         ...harmonicData,
       },
     });
+    if (logs.length > 0) {
+      await prisma.$transaction([upsert, prisma.settingsChangeLog.createMany({ data: logs })]);
+    } else {
+      await upsert;
+    }
 
     if (moduleCapacity) {
       await prisma.device.updateMany({
@@ -364,7 +467,34 @@ export const settingsService = {
       });
     }
 
-    return { installationId: identity.installationId };
+    return {
+      installationId: identity.installationId,
+      changes: {
+        outside: logs.filter((l) => l.source === "outside").length,
+        remote: logs.filter((l) => l.source === "remote").length,
+      },
+    };
+  },
+
+  /** 설정 변경 이력, 최근 것부터 */
+  async listChanges(installationId: string, limit = 100): Promise<SettingsChangeEntry[]> {
+    const rows = await prisma.settingsChangeLog.findMany({
+      where: { installationId },
+      orderBy: [{ detectedAt: "desc" }, { id: "desc" }],
+      take: Math.min(Math.max(Math.trunc(limit) || 100, 1), 500),
+    });
+    const names = await displayNamesFor(rows.flatMap((r) => (r.actor ? [r.actor] : [])));
+    return rows.map((r) => ({
+      id: r.id,
+      detectedAt: r.detectedAt.toISOString(),
+      changedAt: r.changedAt?.toISOString() ?? null,
+      source: r.source,
+      actor: r.actor,
+      actorName: r.actor ? (names.get(r.actor) ?? null) : null,
+      commandId: r.commandId,
+      changes: Array.isArray(r.changes) ? (r.changes as unknown as SettingChange[]) : [],
+      note: r.note,
+    }));
   },
 
   async getByInstallationId(
@@ -383,6 +513,7 @@ export const settingsService = {
       numOfMods: row.numOfMods,
       basic: migrateStoredBasic(rawBasic, row.moduleType),
       lte: readStoredLte(row.lte),
+      hmiPassword: row.hmiPassword ?? null,
       harmonic: row.harmonic == null ? null : normalizeHarmonicRows(row.harmonic),
       harmonicUpdatedAt: row.harmonicUpdatedAt?.toISOString() ?? null,
       updatedAt: row.updatedAt.toISOString(),

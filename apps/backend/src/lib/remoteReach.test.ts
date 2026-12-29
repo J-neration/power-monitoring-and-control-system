@@ -35,6 +35,18 @@ describe("observedPostPeriodMin", () => {
     assert.equal(observedPostPeriodMin(at(0, 30, 60, 90, 120, 122)), 30);
   });
 
+  it("ignores the gap while the device was off (turned on after a long time)", () => {
+    // 10-min device, off for 3 days, then one post: the only gap is the outage
+    assert.equal(observedPostPeriodMin(at(0, 10, 20, 30, 40, 4360)), 10);
+    assert.equal(observedPostPeriodMin(at(0, 4320)), null);
+    assert.equal(observedPostPeriodMin(at(0, 4320, 4330)), 10);
+  });
+
+  it("still sees a 60-min device, even late or after an outage", () => {
+    assert.equal(observedPostPeriodMin(at(0, 60, 130, 190, 250)), 60);
+    assert.equal(observedPostPeriodMin(at(0, 60, 120, 1500, 1560)), 60);
+  });
+
   it("30-min device gets a 35-min reach", () => {
     assert.equal(remoteReachMs(30), 35 * 60_000);
   });

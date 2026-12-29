@@ -15,6 +15,7 @@ import type { Site } from "../../types/site";
 import type { DeviceStatus } from "../../types/site";
 import { CLIENT_LABELS } from "../../data/clients";
 import SiteSummaryPanel from "./SiteSummaryPanel";
+import { useDataStale } from "../DataClock";
 // 지도는 react-simple-maps 의 마커 transform 이 서버/클라이언트에서 부동소수점
 // 끝자리까지 달라져 hydration 경고가 발생하므로 클라이언트 전용으로 렌더한다.
 const KoreaMap = dynamic(() => import("./KoreaMap"), {
@@ -40,7 +41,7 @@ import {
   compareKoNumeric,
   deriveSiteStatus,
   installationMatchesFilter,
-  siteHasInstallations,
+  pickInitialSite,
   siteMatchesFilter,
   siteHasCommLost,
   sortSitesByName,
@@ -89,6 +90,8 @@ function LiveIndicator({
   refreshEpoch: number;
 }) {
   const [countdown, setCountdown] = useState(refreshSec);
+  // 새로고침을 몇 번 놓칠 만큼 화면 데이터가 오래됨 (탭을 숨겼다 돌아옴, 네트워크 끊김 등)
+  const stale = useDataStale(refreshSec * 3 * 1000);
   const pct = (countdown / refreshSec) * 100;
   const r = 7;
   const circ = 2 * Math.PI * r;
@@ -103,21 +106,30 @@ function LiveIndicator({
   }, [refreshSec, refreshEpoch]);
 
   return (
-    <div className="live-indicator">
+    <div
+      className={`live-indicator${stale ? " live-indicator--stale" : ""}`}
+      title={stale ? "화면 데이터가 오래되어 새 데이터를 받는 중입니다" : undefined}
+    >
       <span className="live-dot" />
       <span className="live-label">LIVE</span>
-      <svg className="live-ring" width="22" height="22" viewBox="0 0 22 22">
-        <circle cx="11" cy="11" r={r} className="live-ring-track" />
-        <circle
-          cx="11"
-          cy="11"
-          r={r}
-          className="live-ring-fill"
-          strokeDasharray={`${dash} ${circ}`}
-          strokeDashoffset={circ / 4}
-        />
-      </svg>
-      <span className="live-countdown">{countdown}s</span>
+      {stale ? (
+        <span className="live-countdown">갱신 중…</span>
+      ) : (
+        <>
+          <svg className="live-ring" width="22" height="22" viewBox="0 0 22 22">
+            <circle cx="11" cy="11" r={r} className="live-ring-track" />
+            <circle
+              cx="11"
+              cy="11"
+              r={r}
+              className="live-ring-fill"
+              strokeDasharray={`${dash} ${circ}`}
+              strokeDashoffset={circ / 4}
+            />
+          </svg>
+          <span className="live-countdown">{countdown}s</span>
+        </>
+      )}
     </div>
   );
 }
@@ -131,8 +143,8 @@ export default function DashboardClient({
   canAckAlarms?: boolean;
 }) {
   const router = useRouter();
-  // 처음 선택할 현장: 설치지점이 있는 첫 현장 (빈 현장은 목록·지도·순환에서 숨기므로 고르지 않는다)
-  const initialSite = sites.find(siteHasInstallations) ?? sites[0];
+  // 처음 선택할 현장: 출고검사가 아닌, 설치지점이 있는 첫 현장 (목록과 같은 이름순)
+  const initialSite = pickInitialSite(sites);
   const [selectedSiteId, setSelectedSiteId] = useState<string>(
     initialSite?.id ?? "",
   );

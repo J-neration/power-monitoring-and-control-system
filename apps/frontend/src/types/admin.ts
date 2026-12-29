@@ -8,6 +8,8 @@ export type SiteListFromApi = {
   installationCount: number;
   /** 출고검사 현장 (검사 계정이 묶인 현장) — 설치지점 일괄 삭제 대상 */
   inspection?: boolean;
+  /** 관리자가 숨긴 현장 — 관리자 현장관리 목록에만 온다 */
+  hidden?: boolean;
   status: string;
   installations: SiteListInstallationFromApi[];
 };

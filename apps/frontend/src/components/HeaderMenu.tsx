@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import ChangePasswordButton from "./ChangePasswordButton";
 import LogoutButton from "./LogoutButton";
 
 const ADMIN_LINKS = [
@@ -105,6 +106,8 @@ export default function HeaderMenu({
             SPD@primepowersolutions.com
           </a>
         </div>
+
+        <ChangePasswordButton active={open} />
 
         <LogoutButton active={open} />
 

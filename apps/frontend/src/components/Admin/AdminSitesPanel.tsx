@@ -38,6 +38,7 @@ function toSiteRows(initialSites: SiteListFromApi[] | null | undefined): SiteRow
         region: s.region ?? "기타",
         address: s.address ?? "",
         inspection: s.inspection === true,
+        hidden: s.hidden === true,
         installations: (s.installations ?? []).flatMap((i) => {
           if (!i || typeof i.id !== "string") return [];
           return [
@@ -100,6 +101,8 @@ type SiteRow = {
   address: string;
   /** 출고검사 현장 — 설치지점 일괄 삭제 버튼 표시 */
   inspection?: boolean;
+  /** 숨긴 현장 — 대시보드·현장 목록·알람에서 빠짐 */
+  hidden?: boolean;
   installations: InstRow[];
 };
 
@@ -280,6 +283,7 @@ export default function AdminSitesPanel({
     Record<string, { type: "ok" | "err"; text: string }>
   >({});
   const [deletingSite, setDeletingSite] = useState<string | null>(null);
+  const [togglingHidden, setTogglingHidden] = useState<string | null>(null);
   /** 출고검사 현장 설치지점 일괄 삭제 중인 siteId */
   const [clearingSite, setClearingSite] = useState<string | null>(null);
   const [deletingInst, setDeletingInst] = useState<string | null>(null);
@@ -539,6 +543,43 @@ export default function AdminSitesPanel({
       showFlash("err", "네트워크 오류");
     } finally {
       setDeletingSite(null);
+    }
+  }
+
+  // ── 현장 숨기기 / 다시 보이기 ─────────────────────────
+  async function handleToggleHidden(site: SiteRow) {
+    const nextHidden = !site.hidden;
+    if (
+      nextHidden &&
+      !confirm(
+        `"${site.name}" 현장을 숨기시겠습니까?\n` +
+          `대시보드·현장 목록·알람에서 빠지고, 이 화면에서만 보입니다. 데이터는 지워지지 않습니다.`,
+      )
+    )
+      return;
+    setTogglingHidden(site.siteId);
+    try {
+      const res = await fetch(
+        `/api/admin/sites/${encodeURIComponent(site.siteId)}/hidden`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hidden: nextHidden }),
+        },
+      );
+      const data = (await res.json().catch(() => ({}))) as { message?: string };
+      if (!res.ok) {
+        showFlash("err", data.message ?? `오류 (${res.status})`);
+        return;
+      }
+      setSites((prev) =>
+        prev.map((s) => (s.siteId === site.siteId ? { ...s, hidden: nextHidden } : s)),
+      );
+      showFlash("ok", nextHidden ? "현장을 숨겼습니다." : "현장을 다시 보이게 했습니다.");
+    } catch {
+      showFlash("err", "네트워크 오류");
+    } finally {
+      setTogglingHidden(null);
     }
   }
 
@@ -944,7 +985,10 @@ export default function AdminSitesPanel({
           {sites.map((site) => {
             const isOpen = expanded.has(site.siteId);
             return (
-              <div key={site.siteId} className="admin-sites-card">
+              <div
+                key={site.siteId}
+                className={`admin-sites-card${site.hidden ? " admin-sites-card--hidden" : ""}`}
+              >
                 {/* 현장 헤더 */}
                 <div
                   className="admin-sites-card-header"
@@ -954,12 +998,15 @@ export default function AdminSitesPanel({
                     <span className="admin-sites-chevron">
                       {isOpen ? "▼" : "▶"}
                     </span>
-                    <div>
+                    <div className="admin-sites-card-title">
                       <span className="admin-sites-name">
                         {site.name}
                       </span>
                       {site.inspection && (
                         <span className="admin-sites-inspection-tag">출고검사</span>
+                      )}
+                      {site.hidden && (
+                        <span className="admin-sites-hidden-tag">숨김</span>
                       )}
                       <span className="admin-sites-meta">
                         {clientLabelMap[site.client] ?? site.client} · {site.region} · 설치지점{" "}
@@ -987,6 +1034,23 @@ export default function AdminSitesPanel({
                           : `지점 전체 삭제 (${site.installations.length})`}
                       </button>
                     )}
+                    <button
+                      type="button"
+                      className="admin-sites-edit-btn"
+                      disabled={togglingHidden === site.siteId}
+                      onClick={() => handleToggleHidden(site)}
+                      title={
+                        site.hidden
+                          ? "대시보드·현장 목록·알람에 다시 보이게 합니다"
+                          : "대시보드·현장 목록·알람에서 숨깁니다 (데이터는 유지)"
+                      }
+                    >
+                      {togglingHidden === site.siteId
+                        ? "처리 중…"
+                        : site.hidden
+                          ? "보이기"
+                          : "숨기기"}
+                    </button>
                     {editingSiteId !== site.siteId ? (
                       <button
                         type="button"
@@ -1047,199 +1111,203 @@ export default function AdminSitesPanel({
                     {site.installations.length === 0 ? (
                       <p className="admin-sites-no-inst">설치지점 없음</p>
                     ) : (
-                      <table className="admin-iccid-table">
-                        <thead>
-                          <tr>
-                            <th>설치지점</th>
-                            <th>Installation ID</th>
-                            <th>품목명</th>
-                            <th>ICCID (USIM)</th>
-                            <th />
-                            <th>주·월·연 이력</th>
-                            <th />
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {site.installations.map((inst) => (
-                            <tr key={inst.installationId}>
-                              <td>{inst.label}</td>
-                              <td>
-                                <code className="admin-iccid-code">
-                                  {inst.installationId}
-                                </code>
-                              </td>
-                              <td>
-                                <div className="admin-sites-module-cell">
-                                  <input
-                                    type="text"
-                                    className="admin-iccid-input admin-module-input"
-                                    value={inst.moduleName}
-                                    onChange={(e) =>
-                                      updateModuleName(
+                      <div className="admin-sites-inst-table-wrap">
+                        <table className="admin-iccid-table admin-sites-inst-table">
+                          <thead>
+                            <tr>
+                              <th>설치지점</th>
+                              <th>Installation ID</th>
+                              <th>품목명</th>
+                              <th>ICCID (USIM)</th>
+                              <th />
+                              <th>주·월·연 이력</th>
+                              <th />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {site.installations.map((inst) => (
+                              <tr key={inst.installationId}>
+                                <td className="admin-sites-inst-label">
+                                  {inst.label}
+                                </td>
+                                <td>
+                                  <code className="admin-iccid-code">
+                                    {inst.installationId}
+                                  </code>
+                                </td>
+                                <td>
+                                  <div className="admin-sites-module-cell">
+                                    <input
+                                      type="text"
+                                      className="admin-iccid-input admin-module-input"
+                                      value={inst.moduleName}
+                                      onChange={(e) =>
+                                        updateModuleName(
+                                          site.siteId,
+                                          inst.installationId,
+                                          e.target.value,
+                                        )
+                                      }
+                                      placeholder="PAF 400Y-100C"
+                                      autoComplete="off"
+                                      spellCheck={false}
+                                      maxLength={80}
+                                    />
+                                    <button
+                                      type="button"
+                                      className={`admin-iccid-save${
+                                        moduleNameFeedback[inst.installationId]
+                                          ?.type === "ok"
+                                          ? " admin-iccid-save--ok"
+                                          : moduleNameFeedback[inst.installationId]
+                                                ?.type === "err"
+                                            ? " admin-iccid-save--err"
+                                            : ""
+                                      }`}
+                                      disabled={
+                                        savingModuleName === inst.installationId
+                                      }
+                                      onClick={() =>
+                                        handleSaveModuleName(
+                                          inst.installationId,
+                                          inst.moduleName,
+                                        )
+                                      }
+                                    >
+                                      {savingModuleName === inst.installationId
+                                        ? "저장 중…"
+                                        : moduleNameFeedback[inst.installationId]
+                                              ?.type === "ok"
+                                          ? "✓ 완료"
+                                          : moduleNameFeedback[inst.installationId]
+                                                ?.type === "err"
+                                            ? "✕ 실패"
+                                            : "저장"}
+                                    </button>
+                                  </div>
+                                </td>
+                                <td>
+                                  <IccidInput
+                                    className="admin-iccid-input"
+                                    value={inst.iccid}
+                                    onChange={(v) =>
+                                      updateIccid(
                                         site.siteId,
                                         inst.installationId,
-                                        e.target.value,
+                                        v,
                                       )
                                     }
-                                    placeholder="PAF 400Y-100C"
+                                    placeholder="8988 2280 …"
                                     autoComplete="off"
                                     spellCheck={false}
-                                    maxLength={80}
                                   />
-                                  <button
-                                    type="button"
-                                    className={`admin-iccid-save${
-                                      moduleNameFeedback[inst.installationId]
-                                        ?.type === "ok"
-                                        ? " admin-iccid-save--ok"
-                                        : moduleNameFeedback[inst.installationId]
-                                              ?.type === "err"
-                                          ? " admin-iccid-save--err"
-                                          : ""
-                                    }`}
-                                    disabled={
-                                      savingModuleName === inst.installationId
-                                    }
-                                    onClick={() =>
-                                      handleSaveModuleName(
-                                        inst.installationId,
-                                        inst.moduleName,
-                                      )
-                                    }
-                                  >
-                                    {savingModuleName === inst.installationId
-                                      ? "저장 중…"
-                                      : moduleNameFeedback[inst.installationId]
-                                            ?.type === "ok"
-                                        ? "✓ 완료"
-                                        : moduleNameFeedback[inst.installationId]
-                                              ?.type === "err"
-                                          ? "✕ 실패"
-                                          : "저장"}
-                                  </button>
-                                </div>
-                              </td>
-                              <td>
-                                <IccidInput
-                                  className="admin-iccid-input"
-                                  value={inst.iccid}
-                                  onChange={(v) =>
-                                    updateIccid(
-                                      site.siteId,
-                                      inst.installationId,
-                                      v,
-                                    )
-                                  }
-                                  placeholder="8988 2280 …"
-                                  autoComplete="off"
-                                  spellCheck={false}
-                                />
-                              </td>
-                              <td>
-                                <div className="admin-sites-inline-actions">
-                                  <button
-                                    type="button"
-                                    className={`admin-iccid-save${
-                                      iccidFeedback[inst.installationId]
-                                        ?.type === "ok"
-                                        ? " admin-iccid-save--ok"
-                                        : iccidFeedback[inst.installationId]
-                                              ?.type === "err"
-                                          ? " admin-iccid-save--err"
-                                          : ""
-                                    }`}
-                                    disabled={
-                                      savingIccid === inst.installationId
-                                    }
-                                    onClick={() =>
-                                      handleSaveIccid(
-                                        inst.installationId,
-                                        inst.iccid,
-                                      )
-                                    }
-                                  >
-                                    {savingIccid === inst.installationId
-                                      ? "저장 중…"
-                                      : iccidFeedback[inst.installationId]
-                                            ?.type === "ok"
-                                        ? "✓ 완료"
-                                        : iccidFeedback[inst.installationId]
-                                              ?.type === "err"
-                                          ? "✕ 실패"
-                                          : "저장"}
-                                  </button>
-                                  {iccidFeedback[inst.installationId] ? (
-                                    <span
-                                      className={`admin-sites-inline-status ${iccidFeedback[inst.installationId].type}`}
+                                </td>
+                                <td>
+                                  <div className="admin-sites-inline-actions">
+                                    <button
+                                      type="button"
+                                      className={`admin-iccid-save${
+                                        iccidFeedback[inst.installationId]
+                                          ?.type === "ok"
+                                          ? " admin-iccid-save--ok"
+                                          : iccidFeedback[inst.installationId]
+                                                ?.type === "err"
+                                            ? " admin-iccid-save--err"
+                                            : ""
+                                      }`}
+                                      disabled={
+                                        savingIccid === inst.installationId
+                                      }
+                                      onClick={() =>
+                                        handleSaveIccid(
+                                          inst.installationId,
+                                          inst.iccid,
+                                        )
+                                      }
                                     >
-                                      {iccidFeedback[inst.installationId].text}
-                                    </span>
-                                  ) : null}
-                                </div>
-                              </td>
-                              <td>
-                                <div
-                                  className="admin-history-toggle"
-                                  role="group"
-                                  aria-label={`${inst.label} 주·월·연 이력`}
-                                  title="고객 계정에만 적용됩니다. 관리자는 항상 일·주·월·연을 봅니다. 하루 이력은 숨기지 않습니다."
-                                >
+                                      {savingIccid === inst.installationId
+                                        ? "저장 중…"
+                                        : iccidFeedback[inst.installationId]
+                                              ?.type === "ok"
+                                          ? "✓ 완료"
+                                          : iccidFeedback[inst.installationId]
+                                                ?.type === "err"
+                                            ? "✕ 실패"
+                                            : "저장"}
+                                    </button>
+                                    {iccidFeedback[inst.installationId] ? (
+                                      <span
+                                        className={`admin-sites-inline-status ${iccidFeedback[inst.installationId].type}`}
+                                      >
+                                        {iccidFeedback[inst.installationId].text}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                <td>
+                                  <div
+                                    className="admin-history-toggle"
+                                    role="group"
+                                    aria-label={`${inst.label} 주·월·연 이력`}
+                                    title="고객 계정에만 적용됩니다. 관리자는 항상 일·주·월·연을 봅니다. 하루 이력은 숨기지 않습니다."
+                                  >
+                                    <button
+                                      type="button"
+                                      className={`admin-history-toggle-btn${inst.historyVisible ? " is-on" : ""}`}
+                                      aria-pressed={inst.historyVisible}
+                                      disabled={savingHistory === inst.installationId}
+                                      onClick={() =>
+                                        handleHistoryVisible(
+                                          site.siteId,
+                                          inst.installationId,
+                                          true,
+                                        )
+                                      }
+                                    >
+                                      보이기
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={`admin-history-toggle-btn${!inst.historyVisible ? " is-off" : ""}`}
+                                      aria-pressed={!inst.historyVisible}
+                                      disabled={savingHistory === inst.installationId}
+                                      onClick={() =>
+                                        handleHistoryVisible(
+                                          site.siteId,
+                                          inst.installationId,
+                                          false,
+                                        )
+                                      }
+                                    >
+                                      숨기기
+                                    </button>
+                                  </div>
+                                </td>
+                                <td>
                                   <button
                                     type="button"
-                                    className={`admin-history-toggle-btn${inst.historyVisible ? " is-on" : ""}`}
-                                    aria-pressed={inst.historyVisible}
-                                    disabled={savingHistory === inst.installationId}
+                                    className="admin-sites-del-btn"
+                                    disabled={
+                                      deletingInst === inst.installationId
+                                    }
                                     onClick={() =>
-                                      handleHistoryVisible(
+                                      handleDeleteInstallation(
                                         site.siteId,
                                         inst.installationId,
-                                        true,
+                                        inst.label,
                                       )
                                     }
                                   >
-                                    보이기
+                                    {deletingInst === inst.installationId
+                                      ? "삭제 중…"
+                                      : "삭제"}
                                   </button>
-                                  <button
-                                    type="button"
-                                    className={`admin-history-toggle-btn${!inst.historyVisible ? " is-off" : ""}`}
-                                    aria-pressed={!inst.historyVisible}
-                                    disabled={savingHistory === inst.installationId}
-                                    onClick={() =>
-                                      handleHistoryVisible(
-                                        site.siteId,
-                                        inst.installationId,
-                                        false,
-                                      )
-                                    }
-                                  >
-                                    숨기기
-                                  </button>
-                                </div>
-                              </td>
-                              <td>
-                                <button
-                                  type="button"
-                                  className="admin-sites-del-btn"
-                                  disabled={
-                                    deletingInst === inst.installationId
-                                  }
-                                  onClick={() =>
-                                    handleDeleteInstallation(
-                                      site.siteId,
-                                      inst.installationId,
-                                      inst.label,
-                                    )
-                                  }
-                                >
-                                  {deletingInst === inst.installationId
-                                    ? "삭제 중…"
-                                    : "삭제"}
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     )}
 
                     {/* 설치지점 추가 폼 */}

@@ -7,7 +7,12 @@ import {
   type DeviceSettingsSnapshot,
 } from "../lib/deviceSettingsFields";
 import { StatusCard, type StatusBanner } from "./DeviceSettingsPanel";
-import { commandDeadlineMs, commandTtlText, useCommandWatch } from "../lib/commandExpiry";
+import {
+  commandDeadlineMs,
+  commandTtlText,
+  fetchOpenCommand,
+  useCommandWatch,
+} from "../lib/commandExpiry";
 
 type Props = {
   installationId: string;
@@ -212,6 +217,34 @@ export default function DeviceLteSettingsPanel({
   useCommandWatch(pendingCommandId, pendingExpiry?.deadline ?? null, (status, ackMessage) => {
     if (pendingCommandId) onCommandDone(pendingCommandId, status, ackMessage);
   });
+
+  // 새로고침·다시 열기: 아직 HMI가 끝내지 않은 setLte 가 있으면 잠금과 안내를 이어 간다.
+  useEffect(() => {
+    let cancelled = false;
+    void fetchOpenCommand(installationId, "setLte").then((cmd) => {
+      if (cancelled || !cmd || pendingRef.current) return;
+      const ttl = commandTtlText(cmd.createdAt, cmd.expiresAt);
+      const period = Number(cmd.fields?.postPeriodMin);
+      pendingRef.current = cmd.id;
+      confirmingRef.current = Number.isFinite(period) ? period : null;
+      if (isPostPeriod(period)) {
+        // 적용 전 스냅샷 값 대신 보낸 주기를 보여 준다.
+        touchedRef.current = true;
+        setSelected(period);
+      }
+      setPendingExpiry({ deadline: commandDeadlineMs(cmd.expiresAt), ttl });
+      setPendingCommandId(cmd.id);
+      setStatus({
+        tone: "pending",
+        title: cmd.status === "sent" ? "적용 중" : "적용 대기 중",
+        detail: `${Number.isFinite(period) ? `전송 주기 ${period}분 · ` : ""}HMI가 처리하면 잠금이 풀립니다(명령 유효 ${ttl}).`,
+        commandId: cmd.id,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [installationId]);
 
   const currentPeriod = load.status === "ready" ? load.period : null;
   const locked = busy || pendingCommandId !== null;

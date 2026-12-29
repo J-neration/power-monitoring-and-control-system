@@ -13,9 +13,17 @@ import { retentionConfig } from "../lib/retentionConfig.js";
 const firstZodMessage = (error: z.ZodError) =>
   error.issues[0]?.message ?? "입력값이 올바르지 않습니다.";
 
+/** 표시 이름 (실명·직함). 빈 칸이면 null(아이디를 보여 줌) */
+const displayNameSchema = z
+  .string()
+  .trim()
+  .max(40, "이름은 40자 이내로 입력해주세요.")
+  .transform((v) => (v === "" ? null : v));
+
 const createUserSchema = z
   .object({
     username: z.string().min(2),
+    displayName: displayNameSchema.optional(),
     role: z.enum(["ADMIN", "CLIENT", "SITE", "VIEWER", "INSPECTOR"]),
     clientKey: z.string().optional(),
     siteId: z.string().optional(),
@@ -36,6 +44,7 @@ const createUserSchema = z
 
 const updateUserSchema = z
   .object({
+    displayName: displayNameSchema.nullable().optional(),
     isActive: z.boolean().optional(),
     newPassword: z.string().optional(),
     clientKey: z.string().nullable().optional(),
@@ -71,6 +80,10 @@ const updateSiteSchema = z.object({
   client: z.string().min(1),
   region: z.string().min(1),
   address: z.string().min(1),
+});
+
+const setSiteHiddenSchema = z.object({
+  hidden: z.boolean(),
 });
 
 const setHistoryVisibleSchema = z.object({
@@ -213,6 +226,18 @@ export const adminRoutes: FastifyPluginAsync = async (server) => {
       return reply.status(400).send({ message: "입력값이 올바르지 않습니다.", errors: parsed.error.flatten() });
     }
     const site = await siteService.update(siteId, parsed.data);
+    if (!site) return reply.status(404).send({ message: "현장을 찾을 수 없습니다." });
+    return reply.send({ site });
+  });
+
+  /* ── PATCH /admin/sites/:siteId/hidden ──────────── 현장 숨기기/다시 보이기 (관리자 전용) */
+  server.patch("/sites/:siteId/hidden", { preHandler: requireAdmin }, async (request, reply) => {
+    const { siteId } = request.params as { siteId: string };
+    const parsed = setSiteHiddenSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ message: "입력값이 올바르지 않습니다." });
+    }
+    const site = await siteService.setHidden(siteId, parsed.data.hidden);
     if (!site) return reply.status(404).send({ message: "현장을 찾을 수 없습니다." });
     return reply.send({ site });
   });

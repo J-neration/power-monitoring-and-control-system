@@ -4,6 +4,7 @@ import { watchFactsService } from "../services/watchFactsService.js";
 import { harmonicService } from "../services/harmonicService.js";
 import { authenticate, requireAdmin, requireFaultReader } from "../middleware/authenticate.js";
 import { toUserContext } from "../modules/auth/auth.service.js";
+import { isSessionValid } from "../modules/auth/sessionCheck.js";
 import type { JwtPayload } from "../modules/auth/auth.types.js";
 import { faultService } from "../services/faultService.js";
 import { settingsService } from "../services/settingsService.js";
@@ -48,8 +49,11 @@ const historyPreHandler = async (request: FastifyRequest, reply: FastifyReply) =
   if (authHeader?.startsWith("Bearer ")) {
     try {
       const payload = request.server.jwt.verify<JwtPayload>(authHeader.slice("Bearer ".length));
-      request.user = toUserContext(payload);
-      return;
+      if (await isSessionValid(payload)) {
+        request.user = toUserContext(payload);
+        return;
+      }
+      return reply.status(401).send({ message: "다시 로그인해 주세요." });
     } catch {
       /* Railway 토큰은 로컬 서명과 다를 수 있다. */
     }
@@ -146,6 +150,21 @@ export const deviceRoutes: FastifyPluginAsync = async (server) => {
       webSettingsActive: false,
       otaBusy,
     });
+  });
+
+  /**
+   * GET /devices/:id/settings-changes?limit=
+   * 설정 변경 이력 (최근 것부터): 관제 명령(누가) / 관제 외(현장) · 항목별 전→후.
+   */
+  server.get("/:id/settings-changes", { preHandler: requireAdmin }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { limit } = request.query as { limit?: string };
+    const device = await deviceService.get({ id }, request.user);
+    if (!device) {
+      return reply.status(404).send({ message: "Device not found" });
+    }
+    const changes = await settingsService.listChanges(id, Number(limit) || 100);
+    return reply.send({ changes });
   });
 
   /**
