@@ -34,6 +34,8 @@ npm run emulator              # 앱을 가상 폰의 Expo Go 로 열기. 코드�
 ```
 
 - `npm run emulator` 는 USB 연결처럼 PC 와 가상 폰을 직접 잇는다(`--localhost`). 와이파이 주소로 열면 Windows 방화벽에 막혀 "Failed to download remote update" 가 난다.
+- 앱에서 "서버에 연결할 수 없습니다" 가 나오면 가상 폰이 와이파이(AndroidWifi)에 안 붙은 경우가 많다. 상단에 와이파이 아이콘이 없으면:
+  `adb shell cmd wifi connect-network AndroidWifi open`
 - 붙을 서버는 `apps/mobile/.env.local` 의 `EXPO_PUBLIC_WEB_ORIGIN` 으로 정한다(git 에 안 올라감). 예: `https://app-dev.pqms.co.kr`. 지우면 내 PC 백엔드(4000)로 붙는다.
 
 ## 로컬 서버에 연결
