@@ -11,6 +11,34 @@ type UserRole = "ADMIN" | "CLIENT" | "SITE" | "VIEWER" | "INSPECTOR";
 /** 현장 하나를 골라야 하는 역할 (SITE: 접근 현장, INSPECTOR: ICCID 등록할 검사 현장) */
 const needsSite = (role: UserRole) => role === "SITE" || role === "INSPECTOR";
 
+/** 계정 탭: 프라임(우리 회사 사람) / 고객사(건설사·현장 담당자) */
+type UserTab = "prime" | "client";
+
+const PRIME_ROLES: readonly UserRole[] = ["ADMIN", "VIEWER", "INSPECTOR"];
+const tabOfRole = (role: UserRole): UserTab =>
+  PRIME_ROLES.includes(role) ? "prime" : "client";
+
+/** 탭을 열고 새 계정을 만들 때 처음 골라 둘 역할 (권한이 가장 좁은 쪽) */
+const DEFAULT_ROLE: Record<UserTab, UserRole> = { prime: "VIEWER", client: "CLIENT" };
+
+/** 프라임 역할별로 할 수 있는 일 (서버 권한 검사와 같은 내용) */
+const PRIME_ROLE_GUIDE: Array<{ role: UserRole; can: string; cannot?: string }> = [
+  {
+    role: "ADMIN",
+    can: "모든 현장 조회·제어·설정 변경, 펌웨어 업데이트(OTA), 알람 확인, 현장·설치지점·ICCID·계정 관리",
+  },
+  {
+    role: "VIEWER",
+    can: "모든 현장과 장기 이력·Fault 이력 조회",
+    cannot: "제어·설정 변경·알람 확인·현장/계정 수정 불가",
+  },
+  {
+    role: "INSPECTOR",
+    can: "모든 현장 조회, 출고검사 현장에서 설치지점 추가·삭제, ICCID 등록·해제, 통신 확인",
+    cannot: "제어·설정 변경·알람 확인 불가",
+  },
+];
+
 type AdminUser = {
   id: string;
   username: string;
@@ -70,6 +98,7 @@ export default function AdminUsersPanel({
   roleOptions,
 }: Props) {
   const [users, setUsers] = useState<AdminUser[]>(initialUsers);
+  const [tab, setTab] = useState<UserTab>("prime");
   const [flash, setFlash] = useState<{
     type: "ok" | "err";
     text: string;
@@ -81,7 +110,7 @@ export default function AdminUsersPanel({
     username: "",
     displayName: "",
     password: "",
-    role: "CLIENT" as UserRole,
+    role: DEFAULT_ROLE.prime,
     clientKey: "",
     siteId: "",
   });
@@ -113,7 +142,21 @@ export default function AdminUsersPanel({
     safeClientOptions.map((c) => [c.key, c.label]),
   );
   const activeClientOptions = safeClientOptions.filter((c) => c.isActive);
-  const assignableRoles = safeRoleOptions.filter((r) => r.isAssignable);
+  const assignableRoles = safeRoleOptions.filter(
+    (r) => r.isAssignable && tabOfRole(r.key as UserRole) === tab,
+  );
+  const tabUsers = users.filter((u) => tabOfRole(u.role) === tab);
+  const tabCount = (t: UserTab) => users.filter((u) => tabOfRole(u.role) === t).length;
+
+  function switchTab(next: UserTab) {
+    if (next === tab) return;
+    setTab(next);
+    setShowCreate(false);
+    setCreatedPassword(null);
+    setNameEditId(null);
+    setPwEditId(null);
+    setForm((p) => ({ ...p, role: DEFAULT_ROLE[next], clientKey: "", siteId: "" }));
+  }
   const roleLabelByKey = Object.fromEntries(
     safeRoleOptions.map((r) => [r.key, r.label]),
   );
@@ -178,7 +221,7 @@ export default function AdminUsersPanel({
         username: "",
         displayName: "",
         password: "",
-        role: "CLIENT",
+        role: DEFAULT_ROLE[tab],
         clientKey: "",
         siteId: "",
       });
@@ -345,6 +388,47 @@ export default function AdminUsersPanel({
         </div>
       )}
 
+      {/* 탭: 프라임 / 고객사 */}
+      <div className="admin-users-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "prime"}
+          className={tab === "prime" ? "active" : ""}
+          onClick={() => switchTab("prime")}
+        >
+          프라임 <span className="admin-users-tab-count">{tabCount("prime")}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "client"}
+          className={tab === "client" ? "active" : ""}
+          onClick={() => switchTab("client")}
+        >
+          고객사 <span className="admin-users-tab-count">{tabCount("client")}</span>
+        </button>
+      </div>
+
+      {tab === "prime" && (
+        <div className="admin-users-role-guide">
+          <p className="admin-users-role-guide-title">역할별 권한</p>
+          <ul>
+            {PRIME_ROLE_GUIDE.map((g) => (
+              <li key={g.role}>
+                <span className={`user-role-badge ${ROLE_COLOR[g.role]}`}>
+                  {roleLabelByKey[g.role] ?? g.role}
+                </span>
+                <span className="admin-users-role-guide-can">{g.can}</span>
+                {g.cannot && (
+                  <span className="admin-users-role-guide-cannot">{g.cannot}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* 상단 */}
       <div className="admin-sites-top">
         <button
@@ -355,7 +439,11 @@ export default function AdminUsersPanel({
             setCreatedPassword(null);
           }}
         >
-          {showCreate ? "취소" : "+ 새 계정 추가"}
+          {showCreate
+            ? "취소"
+            : tab === "prime"
+              ? "+ 새 프라임 계정 추가"
+              : "+ 새 고객사 계정 추가"}
         </button>
       </div>
 
@@ -371,7 +459,7 @@ export default function AdminUsersPanel({
               </span>
               <input
                 className="admin-sites-input"
-                placeholder="lotte_manager"
+                placeholder={tab === "prime" ? "hong_gildong" : "lotte_manager"}
                 value={form.username}
                 onChange={(e) =>
                   setForm((p) => ({ ...p, username: e.target.value }))
@@ -493,8 +581,10 @@ export default function AdminUsersPanel({
       )}
 
       {/* 유저 테이블 */}
-      {users.length === 0 ? (
-        <p className="admin-iccid-empty">등록된 계정이 없습니다.</p>
+      {tabUsers.length === 0 ? (
+        <p className="admin-iccid-empty">
+          {tab === "prime" ? "등록된 프라임 계정이 없습니다." : "등록된 고객사 계정이 없습니다."}
+        </p>
       ) : (
         <div className="admin-iccid-table-wrap">
           <table className="admin-iccid-table">
@@ -511,7 +601,7 @@ export default function AdminUsersPanel({
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => (
+              {tabUsers.map((user) => (
                 <Fragment key={user.id}>
                   <tr className={!user.isActive ? "user-row-inactive" : ""}>
                     <td>
