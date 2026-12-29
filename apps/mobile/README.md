@@ -41,3 +41,32 @@ npm run emulator              # 앱을 가상 폰의 Expo Go 로 열기. 코드�
 ## 로컬 서버에 연결
 
 저장소 폴더에서 `yarn dev` 로 백엔드(4000)를 켭니다. 브라우저로 볼 때는 `apps/backend/.env.development` 의 `FRONTEND_ORIGIN` 에 `http://localhost:8081` 이 있어야 합니다.
+
+## 폰에 설치 (APK)
+
+```
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile preview-dev   # dev 서버용
+npx eas-cli@latest build -p android --profile preview       # 운영 서버용
+```
+
+빌드가 끝나면 나오는 링크를 폰에서 열어 설치합니다.
+
+## Play 스토어 (내부 테스트)
+
+앱 ID `kr.co.pqms.app` 은 처음 올린 뒤 바꿀 수 없습니다.
+
+1. 스토어용 빌드(AAB, 운영 서버, 버전 번호 자동 증가)
+
+   ```
+   npx eas-cli@latest build -p android --profile production
+   ```
+
+2. 처음 한 번은 Play Console 에서 직접 올립니다: 앱 만들기 → 테스트 → 내부 테스트 → 새 버전 만들기 → 빌드 페이지에서 받은 `.aab` 업로드. 테스터 탭에 설치할 사람의 Google 계정 이메일을 넣습니다.
+3. 두 번째부터는 명령 하나로 올립니다. Google Cloud 에서 서비스 계정을 만들어 Play Console(사용자 및 권한)에 앱 출시 권한을 주고, 받은 JSON 키를 이 폴더에 `play-service-account.json` 으로 둡니다(git 에 안 올라감).
+
+   ```
+   npx eas-cli@latest submit -p android --profile production --latest
+   ```
+
+   내부 테스트 트랙에 초안으로 올라갑니다. Play Console 에서 「출시 검토 → 출시」를 누르면 테스터에게 갑니다.
