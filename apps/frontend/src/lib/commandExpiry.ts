@@ -30,6 +30,60 @@ const SETTLED = new Set<string>(["acked", "failed", "expired", "cancelled"]);
 export const isSettledStatus = (s: unknown): s is SettledStatus =>
   typeof s === "string" && SETTLED.has(s);
 
+/** HMI가 아직 끝내지 않은 명령(pending / sent) */
+export type OpenCommand = {
+  id: string;
+  status: "pending" | "sent";
+  module: number | null;
+  fields: Record<string, unknown> | null;
+  createdAt: string | null;
+  expiresAt: string | null;
+};
+
+/**
+ * 이 장비의 가장 최근 `power` 명령이 아직 끝나지 않았으면 그 명령, 아니면 null.
+ * 화면을 새로고침하거나 다시 열어도 「적용 대기 중」 잠금을 이어 가는 데 쓴다.
+ * 만료 시각이 지난 명령은 null (서버가 곧 expired 로 바꾼다).
+ */
+export async function fetchOpenCommand(
+  installationId: string,
+  power: string,
+  now = Date.now(),
+): Promise<OpenCommand | null> {
+  try {
+    const qs = new URLSearchParams({ installationId, power, limit: "1" });
+    const res = await fetch(`/api/receiver/commands/history?${qs.toString()}`, {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => ({}))) as {
+      commands?: Array<{
+        id?: string;
+        status?: string;
+        module?: number | null;
+        fields?: Record<string, unknown> | null;
+        createdAt?: string | null;
+        expiresAt?: string | null;
+      }>;
+    };
+    const cmd = data.commands?.[0];
+    if (!cmd?.id || (cmd.status !== "pending" && cmd.status !== "sent")) return null;
+    const exp = cmd.expiresAt ? new Date(cmd.expiresAt).getTime() : NaN;
+    if (Number.isFinite(exp) && exp <= now) return null;
+    return {
+      id: cmd.id,
+      status: cmd.status,
+      module: typeof cmd.module === "number" ? cmd.module : null,
+      fields: cmd.fields ?? null,
+      createdAt: cmd.createdAt ?? null,
+      expiresAt: cmd.expiresAt ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** 서버의 명령 상태. 조회 실패면 null */
 async function fetchCommandStatus(
   commandId: string,

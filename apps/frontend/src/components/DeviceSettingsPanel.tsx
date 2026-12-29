@@ -15,7 +15,12 @@ import {
 } from "../lib/deviceSettingsFields";
 import { useWsEvents } from "../hooks/useWsEvents";
 import { moduleStatusLabelKo, moduleStatusVariant } from "../lib/moduleStatus";
-import { commandDeadlineMs, commandTtlText, useCommandWatch } from "../lib/commandExpiry";
+import {
+  commandDeadlineMs,
+  commandTtlText,
+  fetchOpenCommand,
+  useCommandWatch,
+} from "../lib/commandExpiry";
 
 type Props = {
   installationId: string;
@@ -483,6 +488,34 @@ export default function DeviceSettingsPanel({
   useCommandWatch(pendingCommandId, pendingExpiry?.deadline ?? null, (status, ackMessage) => {
     if (pendingCommandId) onCommandDone(pendingCommandId, status, ackMessage);
   });
+
+  // 새로고침·다시 열기: 아직 HMI가 끝내지 않은 setBasic 이 있으면 잠금과 안내를 이어 간다.
+  useEffect(() => {
+    let cancelled = false;
+    void fetchOpenCommand(installationId, "setBasic").then((cmd) => {
+      if (cancelled || !cmd || pendingCommandIdRef.current) return;
+      const ttl = commandTtlText(cmd.createdAt, cmd.expiresAt);
+      pendingCommandIdRef.current = cmd.id;
+      settledOkRef.current = false;
+      syncInFlightRef.current = true;
+      syncTokenRef.current += 1;
+      // 명령을 만든 뒤 들어온 스냅샷이어야 「동기화 완료」로 본다.
+      baselineAtCommandRef.current = cmd.createdAt;
+      setPendingExpiry({ deadline: commandDeadlineMs(cmd.expiresAt), ttl });
+      setPendingCommandId(cmd.id);
+      const keys = cmd.fields ? Object.keys(cmd.fields) : [];
+      const modText = cmd.module !== null ? `M${cmd.module + 1} ` : "";
+      setStatus({
+        tone: "pending",
+        title: cmd.status === "sent" ? "설정 적용 중" : "설정 적용 대기 중",
+        detail: `${modText}${keys.length ? `전송 ${keys.join(", ")} · ` : ""}HMI가 처리하면 잠금이 풀립니다(명령 유효 ${ttl}).`,
+        commandId: cmd.id,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [installationId]);
 
   const currentRow = rows.find((r) => Number(r.mod) === selectedMod) ?? rows[0];
   const currentBaseline =
