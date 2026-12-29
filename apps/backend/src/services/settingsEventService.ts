@@ -28,10 +28,12 @@ export const SETTINGS_ALARM_KIND = "settings";
 
 /** 알람·메일에 쓰는 경로 이름 */
 export const SOURCE_TEXT: Record<string, string> = {
-  screen: "HMI 화면에서 변경",
-  module: "HMI 외부 변경 (모듈 자체 또는 다른 장비로 직접 변경)",
-  boot: "HMI 외부 변경 (HMI가 꺼져 있던 동안, 켜진 뒤 확인)",
-  remote: "관제 명령",
+  touch: "사람 조작 (HMI 화면)",
+  remote: "사람 조작 (관제 명령)",
+  "hmi-code": "HMI 코드 (아무도 누르지 않았는데 HMI가 스스로 변경)",
+  module: "모듈 자체 변경 (또는 모듈에 직접 연결한 다른 장비)",
+  boot: "모듈 자체 변경 (HMI가 꺼져 있던 동안, 켜진 뒤 확인)",
+  screen: "HMI 화면에서 변경 (예전 펌웨어: 사람인지 HMI 코드인지 모름)",
   algo: "HMI 알고리즘",
 };
 

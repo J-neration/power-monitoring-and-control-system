@@ -58,6 +58,7 @@ type ChangeEntry = {
 
 const SOURCE_TEXT: Record<string, string> = {
   remote: "관제",
+  touch: "HMI 화면",
   screen: "HMI 화면",
 };
 

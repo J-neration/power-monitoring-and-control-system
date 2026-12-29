@@ -6,6 +6,7 @@ import {
   groupEvents,
   planEventSeq,
   planTelemetrySeq,
+  SETTINGS_EVENT_SOURCES,
   type SettingsEvent,
   type StoredSettings,
 } from "./settingsEvents.js";
@@ -123,4 +124,8 @@ test("changeText", () => {
     changeText(ev(1, { group: "lte", mod: null, key: "postPeriodMin", from: null, to: 30 })),
     "postPeriodMin — → 30",
   );
+});
+
+test("every source fits SettingsChangeLog.source (VarChar 16)", () => {
+  for (const s of SETTINGS_EVENT_SOURCES) assert.ok(s.length <= 16, s);
 });

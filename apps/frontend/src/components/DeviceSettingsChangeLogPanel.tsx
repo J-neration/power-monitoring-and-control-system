@@ -54,16 +54,30 @@ const HARMONIC_KIND_LABEL: Record<string, string> = {
 
 /** 경로 이름·설명·색. alert: 관제가 하지 않은 변경 (알람 대상) */
 const SOURCE_INFO: Record<string, { label: string; hint?: string; tone: "alert" | "warn" | "plain" }> = {
-  remote: { label: "관제", tone: "plain" },
-  screen: { label: "HMI 화면", hint: "HMI 화면에서 직접 바꿈", tone: "alert" },
+  /* 사람 조작 */
+  touch: { label: "사람 · HMI 화면", hint: "누군가 HMI 화면을 눌러 바꿈 (숫자 입력·버튼)", tone: "alert" },
+  remote: { label: "사람 · 관제", tone: "plain" },
+  /* HMI 코드 */
+  "hmi-code": {
+    label: "HMI 코드",
+    hint: "아무도 누르지 않았는데 HMI 펌웨어가 스스로 씀 (화면 진입·자동 처리 등): 펌웨어 버그 의심",
+    tone: "alert",
+  },
+  /* 모듈 자체 */
   module: {
-    label: "HMI 외부 변경",
-    hint: "HMI가 쓰지 않았는데 모듈 값이 바뀜: 모듈 자체 변경, 또는 다른 HMI·PC를 모듈에 직접 연결해 변경",
+    label: "모듈 자체",
+    hint: "HMI가 쓰지 않았는데 모듈 값이 바뀜: 모듈 소프트웨어가 스스로 바꿈, 또는 다른 HMI·PC를 모듈에 직접 연결해 바꿈",
     tone: "alert",
   },
   boot: {
-    label: "HMI 외부 변경 (HMI 꺼짐 중)",
-    hint: "HMI가 꺼져 있던 동안 모듈 값이 바뀜 (HMI가 켜진 뒤 확인): 모듈 자체 변경, 또는 다른 장비로 직접 변경",
+    label: "모듈 자체 (HMI 꺼짐 중)",
+    hint: "HMI가 꺼져 있던 동안 모듈 값이 바뀜 (HMI가 켜진 뒤 확인): 모듈 자체, 또는 다른 장비로 직접 변경",
+    tone: "alert",
+  },
+  /* 예전 펌웨어 */
+  screen: {
+    label: "HMI 화면",
+    hint: "예전 펌웨어: HMI 화면 쪽에서 씀 (사람 조작인지 HMI 코드인지 구분 못 함)",
     tone: "alert",
   },
   algo: { label: "HMI 알고리즘", tone: "plain" },

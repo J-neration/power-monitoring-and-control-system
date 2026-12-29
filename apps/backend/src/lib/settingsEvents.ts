@@ -12,12 +12,18 @@ import {
 import { isValidHarmonicValue, parseHarmonicFieldKey } from "./harmonicSettingFields.js";
 import type { SettingChange, SettingValue } from "./settingsChangeDiff.js";
 
-/** HMI 가 보내는 변경 경로 */
-export const SETTINGS_EVENT_SOURCES = ["screen", "module", "boot", "remote", "algo"] as const;
+/**
+ * HMI 가 보내는 변경 경로. 원인으로 묶으면 세 가지다.
+ * - 사람: touch (HMI 화면을 눌러서), remote (관제 명령)
+ * - HMI 코드: hmi-code (아무도 누르지 않았는데 HMI 펌웨어가 씀)
+ * - 모듈 자체: module, boot (HMI 가 꺼져 있던 동안). 모듈에 직접 연결한 PC·다른 HMI 와는 구분 못 함
+ * screen·algo 는 예전 펌웨어 이름 (screen = 화면 쪽에서 씀, 사람인지 코드인지 모름).
+ */
+export const SETTINGS_EVENT_SOURCES = ["touch", "remote", "hmi-code", "module", "boot", "screen", "algo"] as const;
 export type SettingsEventSource = (typeof SETTINGS_EVENT_SOURCES)[number];
 
 /** 알람·메일을 보내는 경로: 관제가 하지 않은 변경 */
-export const ALARM_SOURCES: ReadonlySet<string> = new Set(["screen", "module", "boot"]);
+export const ALARM_SOURCES: ReadonlySet<string> = new Set(["touch", "hmi-code", "module", "boot", "screen"]);
 
 export type SettingsEvent = SettingChange & {
   seq: number;
