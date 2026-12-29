@@ -1,5 +1,6 @@
 import { API_BASE, LOGIN_URL } from "./config";
 import type { MaintenanceItem, ServerAlarm } from "./shared/lib/serverAlarms";
+import type { DeviceSettingsSnapshot } from "./shared/lib/deviceSettingsFields";
 import type { DeviceWithInstallation, Site, TelemetryReading } from "./shared/types/site";
 
 export type Role = "ADMIN" | "CLIENT" | "SITE" | "VIEWER" | "INSPECTOR";
@@ -16,6 +17,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** 서버가 준 오류 코드 (예: ACTIVE_COMMAND_EXISTS) */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -49,7 +52,7 @@ async function request<T>(
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
-      throw new ApiError(res.status, data?.message ?? "요청을 처리하지 못했습니다.");
+      throw new ApiError(res.status, data?.message ?? "요청을 처리하지 못했습니다.", data?.code);
     }
     return data as T;
   } catch (err) {
@@ -215,15 +218,34 @@ export type CommandStatus = "pending" | "sent" | "acked" | "failed" | "expired" 
 
 export type DeviceCommand = {
   id: string;
-  module: number;
+  module: number | null;
   power: string;
   status: CommandStatus;
   ackMessage?: string | null;
+  /** setBasic·setLte 등으로 보낸 값. 비밀번호는 서버가 빼고 준다 */
+  fields?: Record<string, unknown> | null;
+  createdAt?: string | null;
+  expiresAt?: string | null;
 };
+
+export type CommandPower =
+  | "on"
+  | "off"
+  | "refresh"
+  | "refreshSettings"
+  | "setBasic"
+  | "setLte"
+  | "setPassword";
 
 export const createCommand = async (
   token: string,
-  body: { installationId: string; module: number; power: "on" | "off" | "refresh" },
+  body: {
+    installationId: string;
+    module: number;
+    power: CommandPower;
+    fields?: Record<string, number | string>;
+    moduleType?: string;
+  },
 ): Promise<DeviceCommand> => {
   const { command } = await request<{ command: DeviceCommand }>("/receiver/commands/create", {
     token,
@@ -246,3 +268,29 @@ export const cancelCommand = (token: string, id: string) =>
     token,
     method: "POST",
   });
+
+/** 이 장비에서 가장 최근에 보낸 power 명령 (없으면 null) */
+export const fetchLastCommand = async (
+  token: string,
+  installationId: string,
+  power: CommandPower,
+): Promise<DeviceCommand | null> => {
+  const qs = `installationId=${encodeURIComponent(installationId)}&power=${power}&limit=1`;
+  const { commands } = await request<{ commands?: DeviceCommand[] }>(
+    `/receiver/commands/history?${qs}`,
+    { token },
+  );
+  return commands?.[0] ?? null;
+};
+
+/** HMI 가 올린 설정 스냅샷 (없으면 null) */
+export const fetchSettings = async (
+  token: string,
+  id: string,
+): Promise<DeviceSettingsSnapshot | null> => {
+  const { settings } = await request<{ settings: DeviceSettingsSnapshot | null }>(
+    `/devices/${encodeURIComponent(id)}/settings`,
+    { token },
+  );
+  return settings && Array.isArray(settings.basic) ? settings : null;
+};

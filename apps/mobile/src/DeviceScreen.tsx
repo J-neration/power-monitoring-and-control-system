@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { fetchDevice } from "./api";
 import ControlPane from "./ControlPane";
+import SettingsPane from "./SettingsPane";
 import DeviceSummary, { DeviceStatusCorner, OldValueNotice } from "./DeviceSummary";
 import HarmonicsPane from "./HarmonicsPane";
 import HistoryPane from "./HistoryPane";
@@ -31,7 +32,7 @@ import { useSignedIn } from "./useSession";
 type Value = number | null | undefined;
 type Phases = [Value, Value, Value];
 
-type Tab = "overview" | "measure" | "harmonics" | "thermal" | "history" | "control";
+type Tab = "overview" | "measure" | "harmonics" | "thermal" | "history" | "control" | "settings";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "개요" },
@@ -42,7 +43,11 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 /** 관리자만: 원격 연결·제어 (웹 장비 상세와 같은 권한) */
-const ADMIN_TABS: { id: Tab; label: string }[] = [...TABS, { id: "control", label: "제어" }];
+const ADMIN_TABS: { id: Tab; label: string }[] = [
+  ...TABS,
+  { id: "control", label: "제어" },
+  { id: "settings", label: "설정" },
+];
 
 /** 웹 장비 상세의 탭을 휴대폰에 맞게 묶은 화면. 관리자는 제어 탭도 본다. 탭 줄은 스크롤해도 그대로 있다. */
 export default function DeviceScreen({ id }: { id: string }) {
@@ -98,6 +103,7 @@ export default function DeviceScreen({ id }: { id: string }) {
                 )}
                 {tab === "thermal" && <Thermal device={device} />}
                 {tab === "control" && <ControlPane device={device} onApplied={reload} />}
+                {tab === "settings" && <SettingsPane device={device} />}
               </ScrollView>
             </>
           )}
