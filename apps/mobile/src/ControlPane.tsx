@@ -215,7 +215,7 @@ export default function ControlPane({
 
       <View style={styles.panel}>
         <View style={styles.headRow}>
-          <Text style={styles.title}>데이터 갱신</Text>
+          <Text style={[styles.title, styles.flex]}>데이터 갱신</Text>
           <Button
             label="지금 받기"
             disabled={locked}
