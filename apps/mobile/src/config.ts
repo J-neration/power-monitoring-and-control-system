@@ -13,5 +13,19 @@ const devApiBase = (): string => {
   return `http://${host || "localhost"}:${BACKEND_PORT}`;
 };
 
-/** 다른 서버로 연결할 때만 EXPO_PUBLIC_API_BASE 를 준다. 앱에 그대로 들어가는 값이므로 비밀 값은 넣지 않는다. */
-export const API_BASE = (process.env.EXPO_PUBLIC_API_BASE || devApiBase()).replace(/\/+$/, "");
+const trimSlash = (url: string) => url.replace(/\/+$/, "");
+
+/**
+ * 운영·dev 서버는 백엔드가 밖에 열려 있지 않아 웹 서버를 거친다 (EXPO_PUBLIC_WEB_ORIGIN, 예: https://app.pqms.co.kr).
+ *   - 로그인: <웹>/api/auth/login (웹과 같은 횟수 제한, 앱이면 토큰을 본문으로 받음)
+ *   - 나머지: <웹>/api/m/... (토큰을 그대로 백엔드에 넘기는 중계)
+ * 값이 없으면 개발용으로 백엔드에 바로 붙는다 (EXPO_PUBLIC_API_BASE 또는 PC 의 4000).
+ * 앱에 그대로 들어가는 값이므로 비밀 값은 넣지 않는다.
+ */
+const WEB_ORIGIN = process.env.EXPO_PUBLIC_WEB_ORIGIN ? trimSlash(process.env.EXPO_PUBLIC_WEB_ORIGIN) : null;
+
+export const API_BASE = WEB_ORIGIN
+  ? `${WEB_ORIGIN}/api/m`
+  : trimSlash(process.env.EXPO_PUBLIC_API_BASE || devApiBase());
+
+export const LOGIN_URL = WEB_ORIGIN ? `${WEB_ORIGIN}/api/auth/login` : `${API_BASE}/auth/login`;

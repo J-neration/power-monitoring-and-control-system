@@ -107,6 +107,8 @@ export type Site = {
     client: string;   // e.g. "lotte" (건설사)
     region: string;   // e.g. "인천"
     address: string;
+    /** 출고검사 현장 (검사 계정이 묶인 현장) — 대시보드 첫 선택에서 뒤로 미룬다 */
+    inspection?: boolean;
     installations: Array<{
       id: string;         // installationId (device_id)
       label: string;      // 변전실

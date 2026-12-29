@@ -25,13 +25,47 @@ export function commLostAfterMs(postPeriodMin?: number | null): number {
 }
 
 /**
+ * 화면 데이터 시각(데이터 시계).
+ * 페이지가 서버에서 데이터를 받은 시각(`at`, 서버 시계)과, 그 데이터가 브라우저에 도착한 시각(`receivedAt`)을 둔다.
+ * 통신 끊김은 "지금"이 아니라 "데이터를 받은 시각" 기준으로 판정한다.
+ * 탭을 오래 숨겨 두면 새로고침이 멈추는데, 돌아왔을 때 옛 데이터를 지금 시계와 비교하면 전부 끊김으로 보이기 때문이다.
+ * 데이터 시계가 없는 화면(설정하지 않은 페이지, 서버 렌더)은 지금 시각을 쓴다.
+ */
+type DataClock = { at: number; receivedAt: number; owner: object };
+let dataClock: DataClock | null = null;
+
+/** 페이지 데이터 시각을 정한다. 같은 시각이면 아무것도 하지 않는다 */
+export function setDataClock(at: number, owner: object): void {
+  if (typeof window === "undefined") return;
+  if (dataClock && dataClock.at === at && dataClock.owner === owner) return;
+  dataClock = { at, receivedAt: Date.now(), owner };
+}
+
+/** 페이지를 떠날 때. 다른 페이지가 이미 새로 정했으면 건드리지 않는다 */
+export function clearDataClock(owner: object): void {
+  if (dataClock?.owner === owner) dataClock = null;
+}
+
+/** 통신 끊김 판정에 쓰는 기준 시각: 화면 데이터를 받은 시각, 없으면 지금 */
+export function commNow(): number {
+  if (typeof window !== "undefined" && dataClock) return dataClock.at;
+  return Date.now();
+}
+
+/** 화면 데이터가 브라우저에 도착한 뒤 지난 시간(ms). 데이터 시계가 없으면 null */
+export function dataAgeMs(): number | null {
+  if (!dataClock) return null;
+  return Math.max(0, Date.now() - dataClock.receivedAt);
+}
+
+/**
  * 한 번이라도 받은 뒤 끊김 기준을 넘기면 true.
  * 설치만 하고 미수신(`lastSeenAt` null)은 통신 끊김이 아니라 수신 없음.
  * `postPeriodMin` 은 장비가 보고한 전송 주기(분). 없으면 10분 주기 기준(30분).
  */
 export function isCommLost(
   lastSeenAt?: string | Date | null,
-  now = Date.now(),
+  now = commNow(),
   postPeriodMin?: number | null,
 ): boolean {
   if (lastSeenAt == null || lastSeenAt === "") return false;
@@ -48,7 +82,7 @@ export function isCommLost(
 /** 장비 객체(lastSeenAt + postPeriodMin)로 통신 끊김 판정 */
 export function isDeviceCommLost(
   device?: { lastSeenAt?: string | Date | null; postPeriodMin?: number | null } | null,
-  now = Date.now(),
+  now = commNow(),
 ): boolean {
   return isCommLost(device?.lastSeenAt, now, device?.postPeriodMin);
 }

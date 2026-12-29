@@ -1,0 +1,23 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_WEB_ORIGIN": "https://app.pqms.co.kr"
+      }
+    },
+    "preview-dev": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_WEB_ORIGIN": "https://app-dev.pqms.co.kr"
+      }
+    }
+  }
+}

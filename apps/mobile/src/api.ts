@@ -1,4 +1,4 @@
-import { API_BASE } from "./config";
+import { API_BASE, LOGIN_URL } from "./config";
 import type { MaintenanceItem, ServerAlarm } from "./shared/lib/serverAlarms";
 import type { DeviceWithInstallation, Site, TelemetryReading } from "./shared/types/site";
 
@@ -25,14 +25,22 @@ const TIMEOUT_MS = 15_000;
 
 async function request<T>(
   path: string,
-  options: { method?: "GET" | "POST"; token?: string; body?: unknown } = {},
+  options: {
+    method?: "GET" | "POST";
+    token?: string;
+    body?: unknown;
+    /** API_BASE 대신 쓸 전체 주소 (로그인) */
+    url?: string;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await fetch(options.url ?? `${API_BASE}${path}`, {
       method: options.method ?? "GET",
       headers: {
+        ...options.headers,
         ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
       },
@@ -54,6 +62,9 @@ async function request<T>(
 
 export const login = (username: string, password: string) =>
   request<{ token: string; user: User }>("/auth/login", {
+    url: LOGIN_URL,
+    // 웹 로그인 경로가 쿠키 대신 토큰을 본문으로 돌려주게 한다 (백엔드에 바로 붙을 때는 무시됨)
+    headers: { "X-PQMS-Client": "mobile" },
     method: "POST",
     body: { username, password },
   });
