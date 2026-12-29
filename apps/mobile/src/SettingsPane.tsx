@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ApiError, fetchLastCommand, fetchSettings, type DeviceCommand, type OtaBusy } from "./api";
 import HarmonicSettings from "./HarmonicSettings";
-import { Button, NoticeCard, Note, Panel } from "./controls";
+import { Button, NoticeCard, Note, NUMBER_KEYBOARD, Panel } from "./controls";
 import { Chips } from "./parts";
 import {
   canonicalizeFieldValue,
@@ -428,8 +428,7 @@ function BasicSettings({
                 editable={!locked}
                 value={String(valueOf(f) ?? "")}
                 onChangeText={(t) => setValue(f.key, t)}
-                keyboardType="numbers-and-punctuation"
-                inputMode="decimal"
+                keyboardType={NUMBER_KEYBOARD}
                 selectTextOnFocus
                 accessibilityLabel={f.label}
               />

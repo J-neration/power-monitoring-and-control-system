@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type KeyboardTypeOptions } from "react-native";
+
+/**
+ * 숫자 입력칸 키보드 (음수·소수 가능). numbers-and-punctuation 은 iOS 전용이라
+ * 안드로이드는 numeric(부호·소수점 있는 숫자 키패드)을 쓴다.
+ */
+export const NUMBER_KEYBOARD: KeyboardTypeOptions = Platform.OS === "ios" ? "numbers-and-punctuation" : "numeric";
 import { colors } from "./theme";
 import type { Notice } from "./useCommand";
 

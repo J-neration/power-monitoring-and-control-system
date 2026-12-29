@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { OtaBusy } from "./api";
-import { Button, NoticeCard, Note, Panel } from "./controls";
+import { Button, NoticeCard, Note, NUMBER_KEYBOARD, Panel } from "./controls";
 import { Chips } from "./parts";
 import type { WaitFresh } from "./SettingsPane";
 import {
@@ -373,7 +373,7 @@ export default function HarmonicSettings({
                           editable={!locked}
                           value={c.text}
                           onChangeText={(t) => setEdits((p) => ({ ...p, [fieldKey(kind, slot)]: t }))}
-                          keyboardType="numbers-and-punctuation"
+                          keyboardType={NUMBER_KEYBOARD}
                           selectTextOnFocus
                           accessibilityLabel={`슬롯 ${slot + 1} ${label}`}
                         />
