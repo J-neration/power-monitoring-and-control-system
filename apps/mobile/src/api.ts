@@ -104,7 +104,7 @@ export const fetchDevice = async (token: string, id: string): Promise<DeviceWith
     return device;
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
-      throw new ApiError(404, "수신 기록이 없거나 볼 수 없는 장비입니다.");
+      throw new ApiError(404, "수신 기록이 없거나 조회 권한이 없는 장비입니다.");
     }
     throw err;
   }
@@ -227,7 +227,7 @@ export const openRemoteWindow = async (token: string, id: string): Promise<strin
 export const closeRemoteWindow = (token: string, id: string) =>
   request<unknown>(`/devices/${encodeURIComponent(id)}/viewing/stop`, { token, method: "POST" });
 
-/** pending: HMI 가 아직 안 가져감 · sent: HMI 가 가져가 실행 중 · 나머지는 끝난 상태 */
+/** pending: HMI가 아직 안 가져감 · sent: HMI가 가져가 실행 중 · 나머지는 끝난 상태 */
 export type CommandStatus = "pending" | "sent" | "acked" | "failed" | "expired" | "cancelled";
 
 export type DeviceCommand = {
@@ -304,7 +304,7 @@ export const fetchLastCommand = async (
 /** 펌웨어 업데이트 진행 상태 (서버 otaStatusService.busy) */
 export type OtaBusy = { busy: false } | { busy: true; state: string; since: string };
 
-/** HMI 가 올린 설정 스냅샷 (없으면 null) + 펌웨어 업데이트 진행 여부 */
+/** HMI가 올린 설정 스냅샷 (없으면 null) + 펌웨어 업데이트 진행 여부 */
 export const fetchSettings = async (
   token: string,
   id: string,

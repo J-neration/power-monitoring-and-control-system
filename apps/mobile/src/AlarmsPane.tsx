@@ -38,19 +38,19 @@ const GROUPS: { state: ServerAlarmState; title: string; hint: string; color: str
   {
     state: "active_unacked",
     title: "발생 · 미확인",
-    hint: "지금 이상 상태, 아직 아무도 확인 안 함",
+    hint: "현재 이상 상태이며 아직 확인한 사람이 없음",
     color: "#f87171",
   },
   {
     state: "cleared_unacked",
     title: "해제 · 미확인",
-    hint: "잠깐 발생했다 풀림 — 확인하면 이력으로 이동",
+    hint: "잠깐 발생한 뒤 해제됨 · 확인하면 이력으로 이동",
     color: "#cbd5e1",
   },
   {
     state: "active_acked",
     title: "발생 · 확인됨",
-    hint: "담당자가 확인함, 아직 이상 상태",
+    hint: "담당자가 확인했지만 아직 이상 상태",
     color: "#fca5a5",
   },
 ];
@@ -142,7 +142,7 @@ function OpenAlarms({
         type: "group",
         key: "maintenance",
         title: "점검 중",
-        hint: "미확인 수에서 빠짐 (기록은 계속 남음). 설정·해제는 웹에서 합니다.",
+        hint: "미확인 수에서 빠집니다(기록은 계속 남습니다). 설정과 해제는 웹에서 할 수 있습니다.",
         color: "#93c5fd",
         count: data.maintenance.length,
       },

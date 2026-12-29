@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ApiError, fetchLastCommand, fetchSettings, type DeviceCommand, type OtaBusy } from "./api";
+import { OperationSection, RemoteWindowCard } from "./ControlPane";
 import HarmonicSettings from "./HarmonicSettings";
 import { Button, NoticeCard, Note, NUMBER_KEYBOARD, Panel } from "./controls";
 import { Chips } from "./parts";
@@ -27,13 +28,14 @@ import { useSignedIn } from "./useSession";
 
 /**
  * 관리자 설정 (웹 장비 상세 > 설정 탭의 기본 설정 · LTE 통신 · HMI 비밀번호).
- * 값은 HMI 가 올린 설정 스냅샷으로 보여 주고, 바꾸면 명령(setBasic / setLte / setPassword)을 보낸다.
+ * 값은 HMI가 올린 설정 스냅샷으로 보여 주고, 바꾸면 명령(setBasic / setLte / setPassword)을 보낸다.
  * 값을 바꾸는 명령은 모두 확인 창을 거친다.
  */
 
-type Section = "basic" | "harmonic" | "lte" | "password";
+type Section = "operation" | "basic" | "harmonic" | "lte" | "password";
 
 const SECTIONS: { id: Section; label: string }[] = [
+  { id: "operation", label: "운전" },
   { id: "basic", label: "기본" },
   { id: "harmonic", label: "고조파" },
   { id: "lte", label: "LTE 주기" },
@@ -44,10 +46,17 @@ const SECTIONS: { id: Section; label: string }[] = [
 const FRESH_DELAYS_MS = [0, 1500, 4000, 8000, 15000];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export default function SettingsPane({ device }: { device: DeviceWithInstallation }) {
+export default function SettingsPane({
+  device,
+  onApplied,
+}: {
+  device: DeviceWithInstallation;
+  /** 운전 명령이 끝나면 장비 값을 다시 받는다 */
+  onApplied: () => void;
+}) {
   const { token, expire } = useSignedIn();
   const id = device.installationId;
-  const [section, setSection] = useState<Section>("basic");
+  const [section, setSection] = useState<Section>("operation");
   /** undefined = 불러오는 중, null = 스냅샷 없음 */
   const [snapshot, setSnapshot] = useState<DeviceSettingsSnapshot | null | undefined>(undefined);
   const [loadError, setLoadError] = useState("");
@@ -94,10 +103,15 @@ export default function SettingsPane({ device }: { device: DeviceWithInstallatio
 
   return (
     <>
-      <SyncCard id={id} snapshot={snapshot} waitFresh={waitFresh} />
-      {loadError ? <NoticeCard notice={{ tone: "err", title: "설정 조회 실패", detail: loadError }} /> : null}
+      <RemoteWindowCard installationId={id} />
       <Chips items={SECTIONS} value={section} onChange={setSection} label="설정 종류" />
-      {snapshot === undefined ? (
+      {section !== "operation" && <SyncCard id={id} snapshot={snapshot} waitFresh={waitFresh} />}
+      {section !== "operation" && loadError ? (
+        <NoticeCard notice={{ tone: "err", title: "설정을 불러오지 못했습니다", detail: loadError }} />
+      ) : null}
+      {section === "operation" ? (
+        <OperationSection device={device} onApplied={onApplied} />
+      ) : snapshot === undefined ? (
         <Panel>
           <Note>설정 불러오는 중…</Note>
         </Panel>
@@ -133,15 +147,15 @@ function SyncCard({
   const sinceRef = useRef<string | null>(null);
   const cmd = useCommand(id, "refreshSettings", "설정값 갱신", (status) => {
     if (status !== "acked") return;
-    cmd.setNotice({ tone: "pending", title: "HMI 가 보냈습니다", detail: "새 설정값을 받는 중…" });
+    cmd.setNotice({ tone: "pending", title: "HMI가 보냈습니다", detail: "새 설정값을 받는 중…" });
     void waitFresh(sinceRef.current).then((snap) =>
       cmd.setNotice(
         snap
-          ? { tone: "ok", title: "설정값 갱신 완료", detail: "HMI 의 지금 설정값을 받았습니다." }
+          ? { tone: "ok", title: "설정값 갱신 완료", detail: "HMI의 현재 설정값을 받았습니다." }
           : {
               tone: "err",
-              title: "설정값이 아직 안 바뀜",
-              detail: "HMI 가 응답했지만 새 설정값이 아직 저장되지 않았습니다. 잠시 뒤 다시 확인하세요.",
+              title: "설정값이 아직 그대로임",
+              detail: "HMI가 응답했지만 새 설정값이 아직 저장되지 않았습니다. 잠시 뒤 다시 확인하세요.",
             },
       ),
     );
@@ -156,7 +170,7 @@ function SyncCard({
         title="설정값 갱신"
         right={
           <Button
-            label="HMI 에서 받기"
+            label="HMI에서 받기"
             disabled={cmd.busy}
             onPress={() => {
               sinceRef.current = snapshot?.updatedAt ?? null;
@@ -169,7 +183,7 @@ function SyncCard({
           {snapshot
             ? `${mt ? `${mt} · ` : ""}마지막으로 받은 설정 ${at} (${formatLastSeen(snapshot.updatedAt)})`
             : snapshot === null
-              ? "아직 받은 설정이 없습니다. 「HMI 에서 받기」를 누르세요."
+              ? "아직 받은 설정이 없습니다. 「HMI에서 받기」를 누르세요."
               : "불러오는 중…"}
         </Note>
       </Panel>
@@ -253,16 +267,16 @@ function BasicSettings({
 
   const cmd = useCommand(id, "setBasic", "설정 적용", (status, run) => {
     if (status !== "acked") return;
-    cmd.setNotice({ tone: "pending", title: "HMI 가 적용했습니다", detail: "바뀐 설정값을 받는 중…" });
+    cmd.setNotice({ tone: "pending", title: "HMI가 적용했습니다", detail: "바뀐 설정값을 받는 중…" });
     void waitFresh(sinceRef.current).then((snap) => {
       if (run.module !== null) setDrafts((d) => ({ ...d, [run.module as number]: {} }));
       cmd.setNotice(
         snap
-          ? { tone: "ok", title: "설정 적용 완료", detail: "HMI 가 적용한 값으로 화면을 바꿨습니다." }
+          ? { tone: "ok", title: "설정 적용 완료", detail: "HMI가 적용한 값으로 화면을 바꿨습니다." }
           : {
               tone: "err",
-              title: "설정값이 아직 안 바뀜",
-              detail: "HMI 가 적용했다고 응답했지만 새 설정값이 아직 오지 않았습니다. 「HMI 에서 받기」로 확인하세요.",
+              title: "설정값이 아직 그대로임",
+              detail: "HMI가 적용했다고 응답했지만 새 설정값이 아직 오지 않았습니다. 「HMI에서 받기」로 확인하세요.",
             },
       );
     });
@@ -271,14 +285,14 @@ function BasicSettings({
   if (!snapshot || !moduleType) {
     return (
       <Panel title="기본 설정">
-        <Note>받은 설정이 없습니다. 위 「HMI 에서 받기」를 누르세요.</Note>
+        <Note>받은 설정이 없습니다. 위 「HMI에서 받기」를 누르세요.</Note>
       </Panel>
     );
   }
   if (fields.length === 0 || rows.length === 0) {
     return (
       <Panel title="기본 설정">
-        <Note>이 장비({moduleType})의 설정 항목이 없습니다. 「HMI 에서 받기」로 다시 받으세요.</Note>
+        <Note>이 장비({moduleType})의 설정 항목이 없습니다. 「HMI에서 받기」로 다시 받으세요.</Note>
       </Panel>
     );
   }
@@ -323,7 +337,7 @@ function BasicSettings({
         {
           text: "적용",
           onPress: () => {
-            // HMI 는 바뀌지 않은 값은 무시하므로 화면의 한 줄을 통째로 보낸다 (웹과 같음)
+            // HMI는 바뀌지 않은 값은 무시하므로 화면의 한 줄을 통째로 보낸다 (웹과 같음)
             const fieldsOut: Record<string, number | string> = {};
             for (const f of editable) {
               const hit = changed.find((c) => c.field.key === f.key);
@@ -444,7 +458,7 @@ function BasicSettings({
             <Button
               label={
                 running
-                  ? "HMI 응답 기다리는 중…"
+                  ? "HMI 응답을 기다리는 중…"
                   : changed.length > 0
                     ? `모듈 ${mod + 1} 바뀐 ${changed.length}개 적용`
                     : "바뀐 항목 없음"
@@ -507,7 +521,7 @@ function LteSettings({
   const cmd = useCommand(id, "setLte", "전송 주기 변경", (status, run) => {
     if (status !== "acked") return;
     const requested = Number(run.fields?.postPeriodMin);
-    cmd.setNotice({ tone: "pending", title: "HMI 가 적용했습니다", detail: "HMI 보고값 확인 중…" });
+    cmd.setNotice({ tone: "pending", title: "HMI가 적용했습니다", detail: "HMI 보고값 확인 중…" });
     void waitFresh(null, (s) => s.lte?.postPeriodMin === requested).then((snap) => {
       setPicked(null);
       cmd.setNotice(
@@ -515,8 +529,8 @@ function LteSettings({
           ? { tone: "ok", title: "적용 완료", detail: `전송 주기 ${requested}분 · HMI 보고값으로 확인했습니다.` }
           : {
               tone: "err",
-              title: "보고값이 아직 안 바뀜",
-              detail: "HMI 가 적용했다고 응답했지만 보고값이 아직 그대로입니다. 「HMI 에서 받기」로 확인하세요.",
+              title: "보고값이 아직 그대로임",
+              detail: "HMI가 적용했다고 응답했지만 보고값이 아직 그대로입니다. 「HMI에서 받기」로 확인하세요.",
             },
       );
     });
@@ -528,7 +542,7 @@ function LteSettings({
     if (selected === null || selected === current) return;
     Alert.alert(
       `전송 주기를 ${selected}분으로 바꿀까요?`,
-      `지금 ${current ?? "알 수 없음"}${current ? "분" : ""} → ${selected}분\n\n주기가 짧을수록 화면이 자주 바뀌지만 LTE 데이터를 더 씁니다.`,
+      `현재 ${current ?? "알 수 없음"}${current ? "분" : ""} → ${selected}분\n\n주기가 짧을수록 화면이 자주 바뀌지만 LTE 데이터를 더 씁니다.`,
       [
         { text: "취소", style: "cancel" },
         { text: "적용", onPress: () => void cmd.send({ module: 0, fields: { postPeriodMin: selected } }) },
@@ -542,19 +556,19 @@ function LteSettings({
       <Panel title="LTE 전송 주기">
         <Note>
           {current !== null
-            ? `지금 ${current}분마다 계측값을 보냅니다.`
+            ? `현재 ${current}분마다 계측값을 보냅니다.`
             : snapshot
-              ? "이 HMI 는 전송 주기를 알려 주지 않습니다 (HMI 펌웨어 2.5.2 이상 필요)."
-              : "받은 설정이 없습니다. 위 「HMI 에서 받기」를 누르세요."}
+              ? "이 HMI는 전송 주기를 알려 주지 않습니다(HMI 펌웨어 2.5.2 이상 필요)."
+              : "받은 설정이 없습니다. 위 「HMI에서 받기」를 누르세요."}
         </Note>
         <Chips
           label="전송 주기"
           value={selected === null ? "" : String(selected)}
           onChange={(v) => !cmd.busy && setPicked(Number(v))}
-          items={LTE_POST_PERIODS_MIN.map((m) => ({ id: String(m), label: `${m}분${m === current ? " (지금)" : ""}` }))}
+          items={LTE_POST_PERIODS_MIN.map((m) => ({ id: String(m), label: `${m}분${m === current ? " (현재)" : ""}` }))}
         />
         <Button
-          label={cmd.running ? "HMI 응답 기다리는 중…" : "적용"}
+          label={cmd.running ? "HMI 응답을 기다리는 중…" : "적용"}
           disabled={cmd.busy || selected === null || selected === current}
           onPress={apply}
         />
@@ -569,12 +583,12 @@ const isHmiPassword = (v: string) => /^[0-9]{4}$/.test(v);
 const digitsOnly = (v: string) => v.replace(/[^0-9]/g, "").slice(0, 4);
 
 const LAST_STATUS: Record<string, string> = {
-  pending: "변경 대기 중 (HMI 가 아직 안 가져감)",
-  sent: "변경 중 (HMI 응답 대기)",
+  pending: "변경 대기 중 (HMI가 아직 가져가지 않음)",
+  sent: "변경 중 (HMI 응답을 기다리는 중)",
   acked: "변경 완료",
   failed: "변경 실패",
-  expired: "만료 — 비밀번호 안 바뀜",
-  cancelled: "취소됨 — 비밀번호 안 바뀜",
+  expired: "만료됨 · 비밀번호는 그대로",
+  cancelled: "취소됨 · 비밀번호는 그대로",
 };
 
 function PasswordSettings({
@@ -605,7 +619,7 @@ function PasswordSettings({
       cmd.setNotice({
         tone: "ok",
         title: "비밀번호 변경 완료",
-        detail: "HMI 가 새 비밀번호를 저장했습니다. 현장 작업자에게 알려 주세요.",
+        detail: "HMI가 새 비밀번호를 저장했습니다. 현장 작업자에게 알려 주세요.",
       });
       void reload();
     }
@@ -638,7 +652,7 @@ function PasswordSettings({
       {cmd.notice && <NoticeCard notice={cmd.notice} onCancel={cmd.cancel} />}
       <Panel title="HMI 비밀번호">
         <View style={styles.field}>
-          <Text style={[styles.fieldLabel, styles.flex]}>지금 비밀번호</Text>
+          <Text style={[styles.fieldLabel, styles.flex]}>현재 비밀번호</Text>
           {current ? (
             <>
               <Text style={styles.password}>{reveal ? current : "••••"}</Text>
@@ -649,7 +663,7 @@ function PasswordSettings({
           )}
         </View>
         {!current && (
-          <Note>비밀번호를 알려 주는 HMI 펌웨어로 업데이트한 뒤 「HMI 에서 받기」를 누르면 보입니다.</Note>
+          <Note>비밀번호를 알려 주는 HMI 펌웨어로 업데이트한 뒤 「HMI에서 받기」를 누르면 보입니다.</Note>
         )}
         {last && (
           <Note>
@@ -670,7 +684,7 @@ function PasswordSettings({
             accessibilityLabel="새 비밀번호"
           />
         </FieldRow>
-        <FieldRow label="한 번 더" changed={false} hint={mismatch ? "두 번 넣은 값이 다릅니다" : undefined}>
+        <FieldRow label="한 번 더 입력" changed={false} hint={mismatch ? "두 번 넣은 값이 다릅니다" : undefined}>
           <TextInput
             style={[styles.input, mismatch && styles.inputBad, cmd.busy && styles.disabled]}
             editable={!cmd.busy}
@@ -683,7 +697,7 @@ function PasswordSettings({
           />
         </FieldRow>
         <Button
-          label={cmd.running ? "HMI 응답 기다리는 중…" : "비밀번호 변경"}
+          label={cmd.running ? "HMI 응답을 기다리는 중…" : "비밀번호 변경"}
           disabled={cmd.busy || !ready}
           onPress={send}
         />

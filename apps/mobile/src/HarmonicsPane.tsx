@@ -174,7 +174,7 @@ export default function HarmonicsPane({ device }: { device: DeviceWithInstallati
             </View>
 
             <Text style={styles.note}>
-              막대를 누르면 그 차수의 값이 위에 나옵니다.
+              막대를 누르면 해당 차수의 값이 위에 표시됩니다.
               {quantity === "current" && " 보상 전과 후는 같은 눈금입니다."}
               {unit === "%" && ` %는 상별 기본파(1차)에 대한 비율입니다.`} 바닥의 흐린 막대는 0입니다.
             </Text>

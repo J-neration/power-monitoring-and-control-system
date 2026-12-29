@@ -61,7 +61,7 @@ export function OldValueNotice({ device }: { device: DeviceWithInstallation }) {
   if (!isDeviceCommLost(device)) return null;
   return (
     <Text style={styles.old}>
-      지금 값이 아니라 {formatLastSeen(device.lastSeenAt) ?? "마지막으로 받은"} 값입니다
+      {formatLastSeen(device.lastSeenAt) ?? "마지막으로 받은"} 값입니다
     </Text>
   );
 }

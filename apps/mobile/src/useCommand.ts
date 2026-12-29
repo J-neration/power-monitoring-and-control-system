@@ -13,7 +13,7 @@ import {
 import { useSignedIn } from "./useSession";
 
 /**
- * 명령 하나를 보내고 HMI 가 끝낼 때까지 지켜본다 (웹 lib/commandExpiry 의 useCommandWatch + fetchOpenCommand).
+ * 명령 하나를 보내고 HMI가 끝낼 때까지 지켜본다 (웹 lib/commandExpiry 의 useCommandWatch + fetchOpenCommand).
  *
  * - 화면을 다시 열면 아직 끝나지 않은 같은 종류의 명령을 찾아 이어서 기다린다(잠금 유지).
  * - 웹은 실시간 알림(WebSocket)을 쓰지만 앱은 5초마다 상태를 묻는다.
@@ -59,11 +59,11 @@ const toRunning = (cmd: DeviceCommand): RunningCommand => ({
 export function sendErrorText(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === "ACTIVE_COMMAND_EXISTS") {
-      return "HMI 가 처리 중인 다른 명령이 있습니다. 그 명령이 끝난 뒤 다시 보내세요.";
+      return "HMI가 다른 명령을 처리하는 중입니다. 그 명령이 끝난 뒤 다시 보내세요.";
     }
     if (err.code === "OTA_IN_PROGRESS") return "펌웨어 업데이트가 진행 중입니다. 끝난 뒤 다시 보내세요.";
     if (err.code === "NOT_SUPPORTED") return "이 장비는 이 기능을 지원하지 않습니다.";
-    if (err.status === 403) return "관리자 계정만 할 수 있습니다.";
+    if (err.status === 403) return "관리자 계정만 사용할 수 있습니다.";
     return err.message;
   }
   return err instanceof Error ? err.message : "요청을 처리하지 못했습니다.";
@@ -98,7 +98,7 @@ export function useCommand(
             ? {
                 tone: "err",
                 title: `${label} 만료`,
-                detail: "HMI 가 유효시간 안에 명령을 가져가지 않았습니다. 통신 상태를 확인한 뒤 다시 보내세요.",
+                detail: "HMI가 유효시간 안에 명령을 가져가지 않았습니다. 통신 상태를 확인한 뒤 다시 보내세요.",
               }
             : status === "cancelled"
               ? { tone: "err", title: `${label} 취소됨` }
@@ -107,7 +107,7 @@ export function useCommand(
                   title: `${label} 실패`,
                   detail: ackMessage
                     ? `HMI 응답: ${ackMessage}`
-                    : "HMI 가 명령을 거절했거나 실행하지 못했습니다.",
+                    : "HMI가 명령을 거절했거나 실행하지 못했습니다.",
                 },
       );
       onSettledRef.current?.(status, run, ackMessage);
@@ -129,8 +129,8 @@ export function useCommand(
           setRunning(run);
           setNotice({
             tone: "pending",
-            title: `${label} ${cmd.status === "sent" ? "중" : "대기 중"}`,
-            detail: `앞서 보낸 명령을 HMI 가 처리하는 중입니다 (명령 유효 ${ttlText(cmd)}).`,
+            title: `${label} ${cmd.status === "sent" ? "진행 중" : "대기 중"}`,
+            detail: `앞서 보낸 명령을 HMI가 처리하는 중입니다(명령은 ${ttlText(cmd)} 동안 유효).`,
           });
         })
         .catch((err) => {
@@ -190,7 +190,7 @@ export function useCommand(
         setNotice({
           tone: "pending",
           title: `${label} 대기 중`,
-          detail: `HMI 가 다음 명령 조회 때 가져갑니다 (원격 연결 후 최대 10분 정도, 명령 유효 ${ttlText(cmd)}).`,
+          detail: `HMI가 다음 명령 확인 때 가져갑니다(원격 연결 후 최대 10분 정도, 명령은 ${ttlText(cmd)} 동안 유효).`,
         });
         return true;
       } catch (err) {
@@ -214,7 +214,7 @@ export function useCommand(
       await cancelCommand(token, run.id);
       settle(run, "cancelled", null);
     } catch (err) {
-      setNotice({ tone: "err", title: "명령 취소 실패", detail: sendErrorText(err) });
+      setNotice({ tone: "err", title: "명령을 취소하지 못했습니다", detail: sendErrorText(err) });
     }
   }, [token, settle]);
 

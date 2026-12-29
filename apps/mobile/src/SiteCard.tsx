@@ -1,18 +1,17 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { CommLostBadge, StatusBadge } from "./parts";
+import { StatusBadge } from "./parts";
 import { CLIENT_LABELS } from "./shared/data/clients";
 import { isDeviceCommLost } from "./shared/lib/commStatus";
 import {
   compareKoNumeric,
   installationMatchesFilter,
   siteHasInstallations,
-  STATUS_LABEL,
   type StatusFilter,
 } from "./shared/lib/deviceStatus";
 import { formatIccidListName } from "./shared/lib/iccidLabel";
 import type { Site } from "./shared/types/site";
-import { InstallationRow, installationStatus, openDevice } from "./SiteRow";
+import { InstallationRow, installationStatus } from "./SiteRow";
 import { colors, statusTone } from "./theme";
 
 type Installation = Site["installations"][number];
@@ -37,7 +36,7 @@ export function sortSitesByUrgency(sites: Site[]): Site[] {
     .map(({ site }) => site);
 }
 
-/** 현장 카드. 설치지점이 하나면 카드 전체가, 여럿이면 각 줄이 장비 상세로 가는 버튼이다. */
+/** 현장 카드. 설치지점이 몇 곳이든 같은 모양: 현장 이름 아래 설치지점 줄(누르면 장비 상세). */
 /** 하트(즐겨찾기) 버튼. 누르면 목록 맨 위에 고정된다 */
 function FavoriteButton({ name, on, onPress }: { name: string; on: boolean; onPress: () => void }) {
   return (
@@ -98,32 +97,6 @@ export default function SiteCard({
     borderLeftColor:
       urgency(worst) === 4 ? colors.commLost : statusTone[installationStatus(worst)].dot,
   };
-
-  if (site.installations.length === 1) {
-    const status = installationStatus(worst);
-    return (
-      <Pressable
-        style={({ pressed }) => [styles.card, styles.head, edge, pressed && styles.pressed]}
-        onPress={() => openDevice(worst.id)}
-        accessibilityRole="button"
-      >
-        <View style={styles.line}>
-          <Text style={[styles.name, styles.grow]} numberOfLines={2}>
-            {name}
-          </Text>
-          <StatusBadge status={status} label={STATUS_LABEL[status]} />
-          {heart}
-          <Text style={styles.arrow}>›</Text>
-        </View>
-        <View style={styles.line}>
-          <Text style={[styles.sub, styles.grow]} numberOfLines={1}>
-            {place} · {formatIccidListName(worst.label).text}
-          </Text>
-          {isDeviceCommLost(worst.device) && <CommLostBadge />}
-        </View>
-      </Pressable>
-    );
-  }
 
   const rows = expanded ? installations : installations.slice(0, FIRST_ROWS);
   const more = installations.length - FIRST_ROWS;
@@ -189,7 +162,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   nameEmpty: { color: colors.textMuted },
   sub: { color: colors.textMuted, fontSize: 13 },
-  arrow: { width: 12, color: colors.textFaint, fontSize: 18, textAlign: "center" },
   row: { paddingLeft: 14, borderTopWidth: 1, borderTopColor: colors.line },
   more: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   moreText: { color: colors.accentBright, fontSize: 14, fontWeight: "600" },

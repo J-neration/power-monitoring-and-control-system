@@ -23,7 +23,7 @@ import { useCommand } from "./useCommand";
 
 /**
  * 모듈 고조파 설정 (웹 DeviceHarmonicSettingsPanel, HMI harm_setting_200 화면, 200A 전용).
- * - 불러오기 = refreshHarmonicSettings(module 0): HMI 가 모든 모듈 값을 읽어 settings.harmonic 을 올린다.
+ * - 불러오기 = refreshHarmonicSettings(module 0): HMI가 모든 모듈 값을 읽어 settings.harmonic 을 올린다.
  * - 적용 = setHarmonic(선택 모듈, 바뀐 값만) · 초기값 복원 = setHarmonic { reset: 1 }.
  * 쓰기는 웹과 같이 위험 경고 → 관리자 허가 확인 → 고조파 설정 비밀번호(서버 확인) 세 단계를 거친다.
  */
@@ -37,13 +37,13 @@ const NUM_FIELDS: { kind: NumKind; label: string }[] = [
   { kind: "kcmp", label: "c_kcmp" },
 ];
 
-/** HMI 가 다시 읽어 보낸 값과 비교할 때의 허용 오차 (웹과 같음) */
+/** HMI가 다시 읽어 보낸 값과 비교할 때의 허용 오차 (웹과 같음) */
 const READBACK_TOLERANCE: Record<HarmonicFieldKind, number> = { en: 0, ord: 0, amp: 0.006, deg: 0.02, kcmp: 0 };
 const MAX_DECIMALS: Partial<Record<NumKind, number>> = { amp: 2, deg: 2 };
 const SLOTS = Array.from({ length: HARMONIC_SETTING_SLOTS }, (_, i) => i);
 
 const OTA_STATE_TEXT: Record<string, string> = {
-  waiting: "HMI 가 업데이트 명령을 가져가기 전",
+  waiting: "HMI가 업데이트 명령을 가져가기 전",
   downloading: "다운로드 중",
   verified: "다운로드 검증 완료, 설치 준비 중",
   installing: "설치·재부팅·새 펌웨어 점검 중",
@@ -97,15 +97,15 @@ export default function HarmonicSettings({
 
   const missing = {
     tone: "err" as const,
-    title: "새 값 미수신",
-    detail: "HMI 는 마쳤지만 새 고조파 값을 아직 못 받았습니다. 「설정값 불러오기」로 다시 받으세요.",
+    title: "새 값을 받지 못함",
+    detail: "HMI는 적용을 마쳤지만 새 고조파 값을 아직 받지 못했습니다. 「설정값 불러오기」로 다시 받으세요.",
   };
 
   const load = useCommand(id, "refreshHarmonicSettings", "고조파 설정값 불러오기", (status) => {
     if (status !== "acked") return;
-    load.setNotice({ tone: "pending", title: "HMI 가 값을 읽었습니다", detail: "새 값을 받는 중…" });
+    load.setNotice({ tone: "pending", title: "HMI가 값을 읽었습니다", detail: "새 값을 받는 중…" });
     afterAck(updatedAt, (rows) =>
-      load.setNotice(rows ? { tone: "ok", title: "설정값 불러오기 완료", detail: "HMI 고조파 설정 값을 받았습니다." } : missing),
+      load.setNotice(rows ? { tone: "ok", title: "설정값 불러오기 완료", detail: "HMI의 고조파 설정값을 받았습니다." } : missing),
     );
   });
 
@@ -122,12 +122,12 @@ export default function HarmonicSettings({
     }
     const sent = (run.fields ?? {}) as Record<string, number>;
     const mod = run.module ?? 0;
-    write.setNotice({ tone: "pending", title: "HMI 가 적용했습니다", detail: "다시 읽은 값을 받는 중…" });
+    write.setNotice({ tone: "pending", title: "HMI가 적용했습니다", detail: "다시 읽은 값을 받는 중…" });
     afterAck(updatedAt, (rows) => {
       if (!rows) return write.setNotice(missing);
       setEdits({});
       if ("reset" in sent) {
-        return write.setNotice({ tone: "ok", title: "초기값 복원 완료", detail: `M${mod + 1} · HMI 가 다시 읽은 값을 표시합니다.` });
+        return write.setNotice({ tone: "ok", title: "초기값 복원 완료", detail: `M${mod + 1} · HMI가 다시 읽은 값을 표시합니다.` });
       }
       const row = rows.find((r) => r.mod === mod);
       const bad = Object.entries(sent).flatMap(([key, want]) => {
@@ -140,7 +140,7 @@ export default function HarmonicSettings({
       });
       write.setNotice(
         bad.length === 0
-          ? { tone: "ok", title: "적용 완료", detail: `M${mod + 1} · ${Object.keys(sent).length}개 값 · HMI 가 다시 읽은 값으로 확인했습니다.` }
+          ? { tone: "ok", title: "적용 완료", detail: `M${mod + 1} · ${Object.keys(sent).length}개 값 · HMI가 다시 읽은 값으로 확인했습니다.` }
           : { tone: "err", title: "일부 값이 요청과 다릅니다", detail: `M${mod + 1} · ${bad.join(", ")}` },
       );
     });
@@ -211,7 +211,7 @@ export default function HarmonicSettings({
   const selectMod = (mod: number) => {
     if (mod === selectedMod) return;
     if (!dirty) return setSelectedMod(mod);
-    Alert.alert(`M${selectedMod + 1} 에서 적용하지 않은 변경이 있습니다`, "버리고 이동할까요?", [
+    Alert.alert(`M${selectedMod + 1}에서 적용하지 않은 변경이 있습니다`, "버리고 이동할까요?", [
       { text: "취소", style: "cancel" },
       { text: "버리고 이동", style: "destructive", onPress: () => (setEdits({}), setSelectedMod(mod)) },
     ]);
@@ -251,7 +251,7 @@ export default function HarmonicSettings({
       write.setNotice({
         tone: "err",
         title: "입력값을 확인하세요",
-        detail: "빨간 칸의 값이 범위를 벗어났거나, 차수가 없는 슬롯의 크기를 바꾸거나 켰습니다.",
+        detail: "빨간 칸을 확인하세요. 범위를 벗어난 값이거나, 차수가 없는 슬롯을 켜거나 크기를 바꾼 경우입니다.",
       });
       return;
     }
@@ -270,7 +270,7 @@ export default function HarmonicSettings({
       summary: `대상: M${mod + 1} 모듈 · 제조사 초기값으로 복원`,
       extra: [
         "제조사가 정해 둔 고정값으로 모두 바뀝니다: 차수 3, 5, 7 … 27 · 슬롯 1~5만 사용 · 크기·위상은 제조사 기본 표 값 · c_kcmp 5120",
-        "HMI 고조파 설정 화면의 Set Default 와 같습니다. 지금 바꾼 값은 모두 사라집니다.",
+        "HMI 고조파 설정 화면의 Set Default와 같습니다. 지금 바꾼 값은 모두 사라집니다.",
       ],
       send: async (pw) => {
         const code = await sendWrite(mod, { reset: 1 }, pw);
@@ -288,7 +288,7 @@ export default function HarmonicSettings({
         <NoticeCard
           notice={{
             tone: "err",
-            title: "펌웨어 업데이트 진행 중 — 고조파 설정 사용 불가",
+            title: "펌웨어 업데이트 중에는 고조파 설정을 바꿀 수 없습니다",
             detail: `${OTA_STATE_TEXT[ota.state] ?? ota.state}. 업데이트가 끝나면 자동으로 풀립니다.`,
           }}
         />
@@ -307,12 +307,12 @@ export default function HarmonicSettings({
       >
         <Note>
           {updatedAt
-            ? `마지막 불러온 시각 ${formatKstMonthDayTime(updatedAt)} (${formatLastSeen(updatedAt)})`
+            ? `마지막으로 불러온 시각 ${formatKstMonthDayTime(updatedAt)} (${formatLastSeen(updatedAt)})`
             : "아직 불러온 값이 없습니다. 「설정값 불러오기」를 누르세요."}
         </Note>
         <Text style={styles.danger}>
           ⚠️ 고조파 설정을 잘못 바꾸면 현장 공진·모듈 파손 등 심각한 사고가 날 수 있습니다. 반드시 관리자의 허가를
-          받고 관리자의 관리 하에서만 바꾸세요.
+          받고, 관리자가 입회한 상태에서만 바꾸세요.
         </Text>
         {harmonic && modIds.length > 1 && (
           <Chips
@@ -364,7 +364,7 @@ export default function HarmonicSettings({
                 <View style={styles.grid}>
                   {NUM_FIELDS.map(({ kind, label }) => {
                     const c = numCell(kind, slot);
-                    const err = c.error ?? (kind === "amp" && needsOrder(slot, "amp") ? "차수 먼저" : null);
+                    const err = c.error ?? (kind === "amp" && needsOrder(slot, "amp") ? "차수를 먼저 입력" : null);
                     return (
                       <View key={kind} style={styles.cell}>
                         <Text style={styles.cellLabel}>{label}</Text>
@@ -394,7 +394,7 @@ export default function HarmonicSettings({
                 <Button
                   label={
                     write.running
-                      ? "HMI 응답 기다리는 중…"
+                      ? "HMI 응답을 기다리는 중…"
                       : changeCount > 0
                         ? `M${selectedMod + 1} 바뀐 ${changeCount}개 적용`
                         : "바뀐 값 없음"
@@ -463,10 +463,10 @@ function AskModal({ ask, onClose }: { ask: Ask; onClose: () => void }) {
                 </Text>
               ))}
               <Text style={styles.danger}>
-                고조파 설정 값을 잘못 바꾸면 현장에서 공진이 발생하거나 모듈이 파손되는 등 심각한 설비 사고로 이어질 수
+                고조파 설정값을 잘못 바꾸면 현장에서 공진이 발생하거나 모듈이 파손되는 등 심각한 설비 사고로 이어질 수
                 있습니다.
               </Text>
-              <Text style={styles.dialogText}>반드시 관리자의 허가를 받고, 관리자의 관리·입회 하에서만 진행하세요.</Text>
+              <Text style={styles.dialogText}>반드시 관리자의 허가를 받고, 관리자가 입회한 상태에서만 진행하세요.</Text>
             </>
           ) : step === 2 ? (
             <>
@@ -474,10 +474,10 @@ function AskModal({ ask, onClose }: { ask: Ask; onClose: () => void }) {
               <Text style={styles.dialogTitle}>관리자의 허가를 받았습니까?</Text>
               <Text style={styles.target}>{ask.summary}</Text>
               <Text style={styles.dialogText}>
-                관리자의 허가를 받았고, 관리자의 관리 하에 이 변경을 진행하는 것이 맞습니까?
+                관리자의 허가를 받았고, 관리자가 입회한 상태에서 진행하고 있습니까?
               </Text>
               <Text style={styles.danger}>
-                다음 단계에서 비밀번호가 맞으면 명령이 HMI 로 전송되어 실제 장비 값이 바뀝니다. 허가를 받지 않았다면
+                다음 단계에서 비밀번호가 맞으면 명령이 HMI로 전송되고 실제 장비 값이 바뀝니다. 허가를 받지 않았다면
                 「취소」를 누르세요.
               </Text>
             </>
@@ -487,7 +487,7 @@ function AskModal({ ask, onClose }: { ask: Ask; onClose: () => void }) {
               <Text style={styles.dialogTitle}>고조파 설정 비밀번호를 입력하세요</Text>
               <Text style={styles.dialogText}>
                 {ask.summary}
-                {"\n"}비밀번호가 맞을 때만 명령이 HMI 로 전송됩니다.
+                {"\n"}비밀번호가 맞을 때만 명령이 HMI로 전송됩니다.
               </Text>
               <TextInput
                 style={[styles.input, styles.pwInput, error && styles.bad]}

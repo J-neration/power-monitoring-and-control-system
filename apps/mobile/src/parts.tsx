@@ -107,10 +107,15 @@ export function Tabs<T extends string>({
 }) {
   return (
     <View style={[styles.tabs, fill && styles.tabsFill]} accessibilityRole="tablist">
-      {items.map(({ id, label }) => (
+      {items.map(({ id, label }, i) => (
         <Pressable
           key={id}
-          style={[styles.tab, fill && styles.tabFill, value === id && styles.tabActive]}
+          style={[
+            styles.tab,
+            fill && styles.tabFill,
+            fill && i > 0 && styles.tabDivider,
+            value === id && styles.tabActive,
+          ]}
           onPress={() => onChange(id)}
           accessibilityRole="tab"
           accessibilityState={{ selected: value === id }}
@@ -175,6 +180,8 @@ const styles = StyleSheet.create({
   },
   tabsFill: { gap: 0, paddingHorizontal: 4 },
   tabFill: { flex: 1, alignItems: "center", paddingHorizontal: 0 },
+  /** 폭을 나눠 쓰는 탭 사이 세로 구분선 */
+  tabDivider: { borderLeftWidth: 1, borderLeftColor: "rgba(148,163,184,0.16)" },
   tabActive: { borderBottomColor: colors.accent },
   tabText: { color: colors.textMuted, fontSize: 15, fontWeight: "600" },
   tabTextActive: { color: colors.text },

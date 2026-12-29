@@ -15,25 +15,47 @@ import { colors, statusTone } from "./theme";
 import { useFavoriteSites, useSiteSort, type SiteSort } from "./useSiteList";
 
 const SORTS: { id: SiteSort; label: string }[] = [
-  { id: "urgency", label: "급한 순" },
+  { id: "urgency", label: "이상 우선" },
   { id: "region", label: "지역별" },
   { id: "client", label: "건설사별" },
 ];
 
 /** 목록 한 줄: 묶음 제목 또는 현장 카드 */
-type Row = { kind: "header"; key: string; label: string; count: number; favorite: boolean } | { kind: "site"; site: Site };
+type Header = {
+  kind: "header";
+  key: string;
+  label: string;
+  count: number;
+  /** 이상 설치지점 수 (접어도 보이게) */
+  faults: number;
+  favorite: boolean;
+  /** 지역·건설사 묶음만 접을 수 있다 */
+  collapsible: boolean;
+  collapsed: boolean;
+};
+type Row = Header | { kind: "site"; site: Site };
+
+const faultCount = (list: Site[]) =>
+  list.reduce((n, site) => n + site.installations.filter((i) => installationStatus(i) === "fault").length, 0);
 
 /**
  * 하트한 현장은 정렬과 상관없이 맨 위 「즐겨찾기」 묶음. 나머지는
  * 급한 순이면 그대로, 지역별·건설사별이면 묶음(가나다)마다 급한 순으로 놓는다.
  */
-function buildRows(sites: Site[], favoriteIds: Set<string>, sort: SiteSort): Row[] {
+function buildRows(
+  sites: Site[],
+  favoriteIds: Set<string>,
+  sort: SiteSort,
+  /** 펼친 묶음 (지역·건설사). 검색·상태 필터 중이면 모두 펼친다 */
+  isOpen: (key: string) => boolean,
+): Row[] {
   const favorites = sortSitesByUrgency(sites.filter((s) => favoriteIds.has(s.id)));
   const rest = sites.filter((s) => !favoriteIds.has(s.id));
   const rows: Row[] = [];
-  const section = (key: string, label: string, list: Site[], favorite = false) => {
-    rows.push({ kind: "header", key, label, count: list.length, favorite });
-    for (const site of list) rows.push({ kind: "site", site });
+  const section = (key: string, label: string, list: Site[], favorite = false, collapsible = false) => {
+    const collapsed = collapsible && !isOpen(key);
+    rows.push({ kind: "header", key, label, count: list.length, faults: faultCount(list), favorite, collapsible, collapsed });
+    if (!collapsed) for (const site of list) rows.push({ kind: "site", site });
   };
   if (favorites.length > 0) section("favorite", "♥ 즐겨찾기", favorites, true);
   if (sort === "urgency") {
@@ -47,7 +69,7 @@ function buildRows(sites: Site[], favoriteIds: Set<string>, sort: SiteSort): Row
     groups.set(label, [...(groups.get(label) ?? []), site]);
   }
   for (const [label, list] of [...groups].sort(([a], [b]) => compareKoNumeric(a, b))) {
-    section(`${sort}:${label}`, label, sortSitesByUrgency(list));
+    section(`${sort}:${label}`, label, sortSitesByUrgency(list), false, true);
   }
   return rows;
 }
@@ -93,7 +115,23 @@ export default function SitesScreen() {
       ),
     [sites, filter, query],
   );
-  const rows = useMemo(() => buildRows(visible, favoriteIds, sort), [visible, favoriteIds, sort]);
+  /** 펼친 지역·건설사 묶음. 처음에는 모두 접어 묶음 목록만 보인다 */
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
+  const narrowed = filter !== "all" || query.trim() !== "";
+  const toggleGroup = useCallback(
+    (key: string) =>
+      setOpenGroups((prev) => {
+        const next = new Set(prev);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      }),
+    [],
+  );
+  const rows = useMemo(
+    () => buildRows(visible, favoriteIds, sort, (key) => narrowed || openGroups.has(key)),
+    [visible, favoriteIds, sort, narrowed, openGroups],
+  );
 
   if (!sites) {
     return <LoadState error={error} onRetry={refresh} />;
@@ -169,10 +207,7 @@ export default function SitesScreen() {
         keyExtractor={(row) => (row.kind === "header" ? `h:${row.key}` : row.site.id)}
         renderItem={({ item }) =>
           item.kind === "header" ? (
-            <View style={styles.groupHead}>
-              <Text style={[styles.groupLabel, item.favorite && styles.groupLabelFavorite]}>{item.label}</Text>
-              <Text style={styles.groupCount}>{item.count}현장</Text>
-            </View>
+            <GroupHeader header={item} onToggle={narrowed ? undefined : () => toggleGroup(item.key)} />
           ) : (
             <SiteCard
               site={item.site}
@@ -192,6 +227,32 @@ export default function SitesScreen() {
         }
       />
     </View>
+  );
+}
+
+/** 묶음 제목. 지역·건설사 묶음은 누르면 접고 편다 */
+function GroupHeader({ header, onToggle }: { header: Header; onToggle?: () => void }) {
+  const content = (
+    <>
+      <Text style={[styles.groupLabel, header.favorite && styles.groupLabelFavorite]}>{header.label}</Text>
+      <Text style={styles.groupCount}>{header.count}개 현장</Text>
+      {header.faults > 0 && <Text style={styles.groupFault}>이상 {header.faults}</Text>}
+      {header.collapsible && onToggle ? (
+        <Text style={styles.groupChevron}>{header.collapsed ? "▸" : "▾"}</Text>
+      ) : null}
+    </>
+  );
+  if (!header.collapsible || !onToggle) return <View style={styles.groupHead}>{content}</View>;
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.groupHead, styles.groupHeadButton, pressed && styles.groupHeadPressed]}
+      onPress={onToggle}
+      accessibilityRole="button"
+      accessibilityLabel={`${header.label} ${header.count}개 현장`}
+      accessibilityState={{ expanded: !header.collapsed }}
+    >
+      {content}
+    </Pressable>
   );
 }
 
@@ -243,7 +304,19 @@ const styles = StyleSheet.create({
   tileLabelActive: { color: colors.accentBright },
 
   list: { gap: 10, padding: 12, paddingBottom: 24 },
-  groupHead: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingTop: 6, paddingHorizontal: 2 },
+  groupHead: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 6, paddingHorizontal: 2 },
+  groupHeadButton: {
+    minHeight: 48,
+    paddingTop: 0,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: colors.panelBorder,
+    borderRadius: 8,
+    backgroundColor: colors.inset,
+  },
+  groupHeadPressed: { backgroundColor: colors.accentDim },
+  groupFault: { color: statusTone.fault.text, fontSize: 12, fontWeight: "700" },
+  groupChevron: { marginLeft: "auto", color: colors.textMuted, fontSize: 16 },
   groupLabel: { color: colors.text, fontSize: 15, fontWeight: "700" },
   groupLabelFavorite: { color: "#fda4af" },
   groupCount: { color: colors.textMuted, fontSize: 12 },
