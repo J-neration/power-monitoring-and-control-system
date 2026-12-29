@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { ApiError, fetchMe, login, type User } from "./api";
+import { registerThisPhone, unregisterThisPhone } from "./push";
 import { tokenStore } from "./tokenStore";
 
 type Session =
@@ -10,6 +11,16 @@ type Session =
   | { status: "signedIn"; token: string; user: User };
 
 const EXPIRED_NOTICE = "로그인이 만료되었습니다. 다시 로그인해 주세요.";
+
+/**
+ * 푸시 알림은 지금 관리자에게만 보낸다. 관리자로 로그인하면 이 폰을 등록한다.
+ * ask: 로그인할 때만 권한을 묻는다 (앱을 다시 열 때는 이미 허용한 경우에만 등록).
+ * 실패해도(권한 거부·Expo Go 등) 로그인은 막지 않는다. 내 정보에서 다시 켤 수 있다.
+ */
+const registerIfAdmin = (token: string, user: User, ask: boolean) => {
+  if (user.role !== "ADMIN") return;
+  void registerThisPhone(token, { ask }).catch(() => {});
+};
 
 /** 로그인한 뒤의 화면들이 쓰는 값. expire 는 서버가 401 을 돌려줬을 때 부른다. */
 export const SignedInContext = createContext<{
@@ -38,6 +49,7 @@ export function useSession() {
       }
       const { user } = await fetchMe(token);
       setSession({ status: "signedIn", token, user });
+      registerIfAdmin(token, user, false);
     } catch (err) {
       if (err instanceof ApiError && err.status !== 401) {
         setSession({ status: "unreachable", message: err.message });
@@ -57,9 +69,13 @@ export function useSession() {
     const { token, user } = await login(username, password);
     await tokenStore.set(token);
     setSession({ status: "signedIn", token, user });
+    registerIfAdmin(token, user, true);
   }, []);
 
   const signOut = useCallback(async () => {
+    // 로그아웃한 폰으로 이 계정 알림이 더 오지 않게
+    const token = await tokenStore.get().catch(() => null);
+    if (token) await unregisterThisPhone(token);
     await tokenStore.clear().catch(() => {});
     setSession({ status: "signedOut" });
   }, []);
