@@ -227,6 +227,11 @@ export default function DeviceLteSettingsPanel({
       const period = Number(cmd.fields?.postPeriodMin);
       pendingRef.current = cmd.id;
       confirmingRef.current = Number.isFinite(period) ? period : null;
+      if (isPostPeriod(period)) {
+        // 적용 전 스냅샷 값 대신 보낸 주기를 보여 준다.
+        touchedRef.current = true;
+        setSelected(period);
+      }
       setPendingExpiry({ deadline: commandDeadlineMs(cmd.expiresAt), ttl });
       setPendingCommandId(cmd.id);
       setStatus({

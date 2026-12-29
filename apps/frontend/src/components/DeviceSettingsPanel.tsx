@@ -99,6 +99,27 @@ function diffFields(
 }
 
 /** Full visible row for setBasic — HMI ignores unchanged coils, so send the form as shown. */
+/** 대기 중 setBasic 으로 보낸 값 (모듈 번호와 항목) */
+type SentFields = { mod: number; fields: Record<string, unknown> };
+
+/**
+ * HMI가 아직 적용하지 않은 명령의 값을 그 모듈 줄에 덮어 보여 준다.
+ * 새로고침하면 서버 스냅샷(적용 전 값)만 남기 때문이다. 그 줄에 있는 항목만 덮는다.
+ */
+function overlaySentFields(rows: BasicSettingRow[], sent: SentFields | null): BasicSettingRow[] {
+  if (!sent) return rows;
+  return rows.map((row) => {
+    if (Number(row.mod) !== sent.mod) return row;
+    const next: BasicSettingRow = { ...row };
+    for (const [key, value] of Object.entries(sent.fields)) {
+      if (key in next && (typeof value === "number" || typeof value === "string")) {
+        next[key] = value;
+      }
+    }
+    return next;
+  });
+}
+
 function rowToSetBasicFields(
   row: BasicSettingRow,
   fields: SettingFieldDef[],
@@ -294,6 +315,8 @@ export default function DeviceSettingsPanel({
   const syncTokenRef = useRef(0);
   const pendingCommandIdRef = useRef<string | null>(null);
   pendingCommandIdRef.current = pendingCommandId;
+  /** 대기 중 명령으로 보낸 값: 스냅샷을 다시 받아도 칸에는 이 값을 보여 준다 */
+  const pendingSentRef = useRef<SentFields | null>(null);
 
   const applySnapshot = useCallback((settings: DeviceSettingsSnapshot) => {
     const mt = isModuleType(settings.moduleType)
@@ -305,7 +328,7 @@ export default function DeviceSettingsPanel({
     const snapshot = { ...settings, moduleType: mt, basic: migratedBasic };
     snapshotUpdatedAtRef.current = snapshot.updatedAt;
     setLoad({ status: "ready", snapshot });
-    setRows(editable);
+    setRows(overlaySentFields(editable, pendingCommandIdRef.current ? pendingSentRef.current : null));
     setBaseline(editable.map((r) => ({ ...r })));
     setSelectedMod((prev) =>
       editable.some((r) => Number(r.mod) === prev)
@@ -445,6 +468,7 @@ export default function DeviceSettingsPanel({
   const onCommandDone = (cmdId: string, status: string, ackMessage: string | null) => {
     if (pendingCommandIdRef.current !== cmdId) return;
     pendingCommandIdRef.current = null;
+    pendingSentRef.current = null;
     const since = baselineAtCommandRef.current;
     setPendingCommandId(null);
     if (status !== "acked") {
@@ -503,6 +527,12 @@ export default function DeviceSettingsPanel({
       baselineAtCommandRef.current = cmd.createdAt;
       setPendingExpiry({ deadline: commandDeadlineMs(cmd.expiresAt), ttl });
       setPendingCommandId(cmd.id);
+      if (cmd.module !== null && cmd.fields) {
+        const sent: SentFields = { mod: cmd.module, fields: cmd.fields };
+        pendingSentRef.current = sent;
+        setRows((prev) => overlaySentFields(prev, sent));
+        setSelectedMod(cmd.module);
+      }
       const keys = cmd.fields ? Object.keys(cmd.fields) : [];
       const modText = cmd.module !== null ? `M${cmd.module + 1} ` : "";
       setStatus({
@@ -573,6 +603,7 @@ export default function DeviceSettingsPanel({
       }
       const id = data.command?.id ?? "";
       const ttl = commandTtlText(data.command?.createdAt, data.command?.expiresAt);
+      pendingSentRef.current = id ? { mod: selectedMod, fields } : null;
       setPendingExpiry({ deadline: commandDeadlineMs(data.command?.expiresAt), ttl });
       setPendingCommandId(id || null);
       setStatus({
