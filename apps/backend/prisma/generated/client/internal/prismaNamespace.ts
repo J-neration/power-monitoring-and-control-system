@@ -405,7 +405,8 @@ export const ModelName = {
   OtaFile: 'OtaFile',
   OtaStatusEvent: 'OtaStatusEvent',
   HarmonicRecord: 'HarmonicRecord',
-  ReceiverLog: 'ReceiverLog'
+  ReceiverLog: 'ReceiverLog',
+  FavoriteSite: 'FavoriteSite'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -421,7 +422,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "clientOption" | "roleOption" | "site" | "installation" | "installationDeviceSettings" | "settingsChangeLog" | "device" | "telemetryRecord" | "telemetryHourlySummary" | "telemetryDailySummary" | "aggregationState" | "aggregationLog" | "faultEvent" | "moduleFaultState" | "moduleFaultLog" | "alarm" | "deviceCommand" | "otaFile" | "otaStatusEvent" | "harmonicRecord" | "receiverLog"
+    modelProps: "user" | "clientOption" | "roleOption" | "site" | "installation" | "installationDeviceSettings" | "settingsChangeLog" | "device" | "telemetryRecord" | "telemetryHourlySummary" | "telemetryDailySummary" | "aggregationState" | "aggregationLog" | "faultEvent" | "moduleFaultState" | "moduleFaultLog" | "alarm" | "deviceCommand" | "otaFile" | "otaStatusEvent" | "harmonicRecord" | "receiverLog" | "favoriteSite"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2053,6 +2054,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    FavoriteSite: {
+      payload: Prisma.$FavoriteSitePayload<ExtArgs>
+      fields: Prisma.FavoriteSiteFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.FavoriteSiteFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.FavoriteSiteFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload>
+        }
+        findFirst: {
+          args: Prisma.FavoriteSiteFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.FavoriteSiteFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload>
+        }
+        findMany: {
+          args: Prisma.FavoriteSiteFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload>[]
+        }
+        create: {
+          args: Prisma.FavoriteSiteCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload>
+        }
+        createMany: {
+          args: Prisma.FavoriteSiteCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.FavoriteSiteCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload>[]
+        }
+        delete: {
+          args: Prisma.FavoriteSiteDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload>
+        }
+        update: {
+          args: Prisma.FavoriteSiteUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload>
+        }
+        deleteMany: {
+          args: Prisma.FavoriteSiteDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.FavoriteSiteUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.FavoriteSiteUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload>[]
+        }
+        upsert: {
+          args: Prisma.FavoriteSiteUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FavoriteSitePayload>
+        }
+        aggregate: {
+          args: Prisma.FavoriteSiteAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateFavoriteSite>
+        }
+        groupBy: {
+          args: Prisma.FavoriteSiteGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FavoriteSiteGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.FavoriteSiteCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FavoriteSiteCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2524,6 +2599,15 @@ export const ReceiverLogScalarFieldEnum = {
 export type ReceiverLogScalarFieldEnum = (typeof ReceiverLogScalarFieldEnum)[keyof typeof ReceiverLogScalarFieldEnum]
 
 
+export const FavoriteSiteScalarFieldEnum = {
+  userId: 'userId',
+  siteId: 'siteId',
+  createdAt: 'createdAt'
+} as const
+
+export type FavoriteSiteScalarFieldEnum = (typeof FavoriteSiteScalarFieldEnum)[keyof typeof FavoriteSiteScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -2827,6 +2911,7 @@ export type GlobalOmitConfig = {
   otaStatusEvent?: Prisma.OtaStatusEventOmit
   harmonicRecord?: Prisma.HarmonicRecordOmit
   receiverLog?: Prisma.ReceiverLogOmit
+  favoriteSite?: Prisma.FavoriteSiteOmit
 }
 
 /* Types for Logging */

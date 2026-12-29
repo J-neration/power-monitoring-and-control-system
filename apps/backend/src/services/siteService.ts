@@ -10,7 +10,7 @@ export const siteWhereFilter = (ctx: UserContext) => {
 };
 
 /* ─── 권한 검사: 특정 siteId에 접근 가능한지 ─────── */
-const canAccessSite = (ctx: UserContext, siteClient: string, siteId: string) => {
+export const canAccessSite = (ctx: UserContext, siteClient: string, siteId: string) => {
   if (ctx.role === "ADMIN" || ctx.role === "VIEWER" || ctx.role === "INSPECTOR") return true;
   if (ctx.role === "CLIENT") return siteClient === ctx.clientKey;
   return siteId === ctx.siteId;

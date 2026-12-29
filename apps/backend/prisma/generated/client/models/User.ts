@@ -239,6 +239,7 @@ export type UserWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
   site?: Prisma.XOR<Prisma.SiteNullableScalarRelationFilter, Prisma.SiteWhereInput> | null
+  favoriteSites?: Prisma.FavoriteSiteListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -255,6 +256,7 @@ export type UserOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   site?: Prisma.SiteOrderByWithRelationInput
+  favoriteSites?: Prisma.FavoriteSiteOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -274,6 +276,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
   site?: Prisma.XOR<Prisma.SiteNullableScalarRelationFilter, Prisma.SiteWhereInput> | null
+  favoriteSites?: Prisma.FavoriteSiteListRelationFilter
 }, "id" | "username">
 
 export type UserOrderByWithAggregationInput = {
@@ -325,6 +328,7 @@ export type UserCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   site?: Prisma.SiteCreateNestedOneWithoutUsersInput
+  favoriteSites?: Prisma.FavoriteSiteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -340,6 +344,7 @@ export type UserUncheckedCreateInput = {
   passwordChangedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteSites?: Prisma.FavoriteSiteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserUpdateInput = {
@@ -355,6 +360,7 @@ export type UserUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   site?: Prisma.SiteUpdateOneWithoutUsersNestedInput
+  favoriteSites?: Prisma.FavoriteSiteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -370,6 +376,7 @@ export type UserUncheckedUpdateInput = {
   passwordChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteSites?: Prisma.FavoriteSiteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -471,6 +478,11 @@ export type UserOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type UserScalarRelationFilter = {
+  is?: Prisma.UserWhereInput
+  isNot?: Prisma.UserWhereInput
+}
+
 export type StringFieldUpdateOperationsInput = {
   set?: string
 }
@@ -537,6 +549,20 @@ export type UserUncheckedUpdateManyWithoutSiteNestedInput = {
   deleteMany?: Prisma.UserScalarWhereInput | Prisma.UserScalarWhereInput[]
 }
 
+export type UserCreateNestedOneWithoutFavoriteSitesInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutFavoriteSitesInput, Prisma.UserUncheckedCreateWithoutFavoriteSitesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutFavoriteSitesInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutFavoriteSitesNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutFavoriteSitesInput, Prisma.UserUncheckedCreateWithoutFavoriteSitesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutFavoriteSitesInput
+  upsert?: Prisma.UserUpsertWithoutFavoriteSitesInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutFavoriteSitesInput, Prisma.UserUpdateWithoutFavoriteSitesInput>, Prisma.UserUncheckedUpdateWithoutFavoriteSitesInput>
+}
+
 export type UserCreateWithoutSiteInput = {
   id?: string
   username: string
@@ -549,6 +575,7 @@ export type UserCreateWithoutSiteInput = {
   passwordChangedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteSites?: Prisma.FavoriteSiteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutSiteInput = {
@@ -563,6 +590,7 @@ export type UserUncheckedCreateWithoutSiteInput = {
   passwordChangedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  favoriteSites?: Prisma.FavoriteSiteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutSiteInput = {
@@ -609,6 +637,82 @@ export type UserScalarWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
 }
 
+export type UserCreateWithoutFavoriteSitesInput = {
+  id?: string
+  username: string
+  passwordHash: string
+  displayName?: string | null
+  role: $Enums.UserRole
+  clientKey?: string | null
+  isActive?: boolean
+  lastLoginAt?: Date | string | null
+  passwordChangedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  site?: Prisma.SiteCreateNestedOneWithoutUsersInput
+}
+
+export type UserUncheckedCreateWithoutFavoriteSitesInput = {
+  id?: string
+  username: string
+  passwordHash: string
+  displayName?: string | null
+  role: $Enums.UserRole
+  clientKey?: string | null
+  siteId?: string | null
+  isActive?: boolean
+  lastLoginAt?: Date | string | null
+  passwordChangedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type UserCreateOrConnectWithoutFavoriteSitesInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutFavoriteSitesInput, Prisma.UserUncheckedCreateWithoutFavoriteSitesInput>
+}
+
+export type UserUpsertWithoutFavoriteSitesInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutFavoriteSitesInput, Prisma.UserUncheckedUpdateWithoutFavoriteSitesInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutFavoriteSitesInput, Prisma.UserUncheckedCreateWithoutFavoriteSitesInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutFavoriteSitesInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutFavoriteSitesInput, Prisma.UserUncheckedUpdateWithoutFavoriteSitesInput>
+}
+
+export type UserUpdateWithoutFavoriteSitesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  clientKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  site?: Prisma.SiteUpdateOneWithoutUsersNestedInput
+}
+
+export type UserUncheckedUpdateWithoutFavoriteSitesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  clientKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  siteId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type UserCreateManySiteInput = {
   id?: string
   username: string
@@ -635,6 +739,7 @@ export type UserUpdateWithoutSiteInput = {
   passwordChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteSites?: Prisma.FavoriteSiteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSiteInput = {
@@ -649,6 +754,7 @@ export type UserUncheckedUpdateWithoutSiteInput = {
   passwordChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  favoriteSites?: Prisma.FavoriteSiteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateManyWithoutSiteInput = {
@@ -666,6 +772,35 @@ export type UserUncheckedUpdateManyWithoutSiteInput = {
 }
 
 
+/**
+ * Count Type UserCountOutputType
+ */
+
+export type UserCountOutputType = {
+  favoriteSites: number
+}
+
+export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  favoriteSites?: boolean | UserCountOutputTypeCountFavoriteSitesArgs
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the UserCountOutputType
+   */
+  select?: Prisma.UserCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountFavoriteSitesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.FavoriteSiteWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -681,6 +816,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   createdAt?: boolean
   updatedAt?: boolean
   site?: boolean | Prisma.User$siteArgs<ExtArgs>
+  favoriteSites?: boolean | Prisma.User$favoriteSitesArgs<ExtArgs>
+  _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
 export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -733,6 +870,8 @@ export type UserSelectScalar = {
 export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "username" | "passwordHash" | "displayName" | "role" | "clientKey" | "siteId" | "isActive" | "lastLoginAt" | "passwordChangedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   site?: boolean | Prisma.User$siteArgs<ExtArgs>
+  favoriteSites?: boolean | Prisma.User$favoriteSitesArgs<ExtArgs>
+  _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   site?: boolean | Prisma.User$siteArgs<ExtArgs>
@@ -745,6 +884,10 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   name: "User"
   objects: {
     site: Prisma.$SitePayload<ExtArgs> | null
+    /**
+     * 현장 목록에서 하트(즐겨찾기)한 현장. 목록 맨 위에 보인다
+     */
+    favoriteSites: Prisma.$FavoriteSitePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1166,6 +1309,7 @@ readonly fields: UserFieldRefs;
 export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   site<T extends Prisma.User$siteArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$siteArgs<ExtArgs>>): Prisma.Prisma__SiteClient<runtime.Types.Result.GetResult<Prisma.$SitePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  favoriteSites<T extends Prisma.User$favoriteSitesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$favoriteSitesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FavoriteSitePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1619,6 +1763,30 @@ export type User$siteArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs 
    */
   include?: Prisma.SiteInclude<ExtArgs> | null
   where?: Prisma.SiteWhereInput
+}
+
+/**
+ * User.favoriteSites
+ */
+export type User$favoriteSitesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the FavoriteSite
+   */
+  select?: Prisma.FavoriteSiteSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the FavoriteSite
+   */
+  omit?: Prisma.FavoriteSiteOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FavoriteSiteInclude<ExtArgs> | null
+  where?: Prisma.FavoriteSiteWhereInput
+  orderBy?: Prisma.FavoriteSiteOrderByWithRelationInput | Prisma.FavoriteSiteOrderByWithRelationInput[]
+  cursor?: Prisma.FavoriteSiteWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.FavoriteSiteScalarFieldEnum | Prisma.FavoriteSiteScalarFieldEnum[]
 }
 
 /**

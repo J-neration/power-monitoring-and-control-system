@@ -80,6 +80,9 @@ model User {
   /// 비밀번호를 마지막으로 바꾼 시각. 이보다 먼저 발급된 로그인 토큰은 거절한다 (다른 기기 로그아웃)
   passwordChangedAt DateTime?
 
+  /// 현장 목록에서 하트(즐겨찾기)한 현장. 목록 맨 위에 보인다
+  favoriteSites FavoriteSite[]
+
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -126,6 +129,7 @@ model Site {
   hidden        Boolean  @default(false)
 
   installations Installation[]
+  favoritedBy   FavoriteSite[]
   users         User[]
 
   createdAt     DateTime @default(now())
@@ -722,4 +726,17 @@ model ReceiverLog {
 
   @@index([createdAt])
   @@index([iccid, createdAt])
+}
+
+/// 계정별 즐겨찾기(하트) 현장. 웹·앱 현장 목록에서 맨 위에 보인다
+model FavoriteSite {
+  userId    String
+  siteId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@id([userId, siteId])
+  @@index([siteId])
 }
