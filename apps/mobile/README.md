@@ -24,6 +24,18 @@ npm run typecheck
 - `src/generated` 는 자동으로 만든 지도 파일입니다. 좌표·색 규칙은 `npm run sync:shared`(웹 `KoreaMap.tsx` 에서 추출), 시·도 경계는 `npm run build:map` 으로 다시 만듭니다.
 - 화면 이동은 Expo Router 입니다. `src/app` 의 파일 하나가 화면 하나이고(`(tabs)` 아래 탭의 현장·지도·알람·내 정보, `devices/[id].tsx` 장비 상세·이력), 화면 내용은 `src/*Screen.tsx` 에 있습니다.
 
+## PC 화면의 안드로이드 에뮬레이터로 개발
+
+안드로이드 SDK(명령줄 도구)와 가상 폰 `PQMS_Pixel` 이 설치되어 있습니다 (`%LOCALAPPDATA%\Android\Sdk`).
+
+```bash
+emulator -avd PQMS_Pixel      # 가상 폰 켜기 (창이 뜸, 부팅 1분 정도)
+npm run emulator              # 앱을 가상 폰의 Expo Go 로 열기. 코드를 고치면 바로 바뀐다
+```
+
+- `npm run emulator` 는 USB 연결처럼 PC 와 가상 폰을 직접 잇는다(`--localhost`). 와이파이 주소로 열면 Windows 방화벽에 막혀 "Failed to download remote update" 가 난다.
+- 붙을 서버는 `apps/mobile/.env.local` 의 `EXPO_PUBLIC_WEB_ORIGIN` 으로 정한다(git 에 안 올라감). 예: `https://app-dev.pqms.co.kr`. 지우면 내 PC 백엔드(4000)로 붙는다.
+
 ## 로컬 서버에 연결
 
 저장소 폴더에서 `yarn dev` 로 백엔드(4000)를 켭니다. 브라우저로 볼 때는 `apps/backend/.env.development` 의 `FRONTEND_ORIGIN` 에 `http://localhost:8081` 이 있어야 합니다.

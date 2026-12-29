@@ -25,6 +25,7 @@
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
+    "emulator": "expo start --android --localhost",
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "node scripts/check-shared.mjs && tsc --noEmit",
