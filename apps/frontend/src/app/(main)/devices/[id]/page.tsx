@@ -6,6 +6,7 @@ import { getSessionUser } from "../../../../lib/auth-server";
 import DeviceDetailTabs from "../../../../components/DeviceDetailTabs";
 import PageLiveRefresh from "../../../../components/PageLiveRefresh";
 import PageBreadcrumb from "../../../../components/PageBreadcrumb";
+import DataClock from "../../../../components/DataClock";
 import type { DeviceWithInstallation } from "../../../../types/site";
 type Props = {
   params: { id: string };
@@ -45,12 +46,14 @@ export default async function DeviceDetailPage({ params, searchParams }: Props) 
     redirect(`/sites/${encodeURIComponent(id)}`);
   }
 
+  /** 데이터를 받은 시각: 통신 끊김 판정 기준 */
+  const dataAt = Date.now();
   const site = device.installation?.site;
   const siteId = site?.id;
   const deviceLabel = device.installation?.label ?? "Installation";
 
   return (
-    <>
+    <DataClock at={dataAt}>
     <PageBreadcrumb
       back={
         siteId
@@ -107,6 +110,6 @@ export default async function DeviceDetailPage({ params, searchParams }: Props) 
         initialTab={initialTab}
       />
     </main>
-    </>
+    </DataClock>
   );
 }
