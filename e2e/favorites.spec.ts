@@ -33,6 +33,13 @@ test.describe("site list favorites", () => {
     await page.reload();
     await expect(page.locator(".dash-sidebar .region-group--favorite")).toContainText(E2E.gs.name);
 
+    // 즐겨찾기 묶음도 접고 펼 수 있다
+    const fav = page.locator(".dash-sidebar .region-group--favorite");
+    await fav.locator(".region-group-summary").click();
+    await expect(fav).not.toHaveAttribute("open", "");
+    await fav.locator(".region-group-summary").click();
+    await expect(fav).toHaveAttribute("open", "");
+
     await page
       .locator(".dash-sidebar")
       .getByRole("button", { name: `${E2E.gs.name} 즐겨찾기 해제` })

@@ -8021,17 +8021,10 @@ button.module-slot {
   color: #fb7185;
 }
 
-.region-group--favorite > .region-group-summary {
-  cursor: default;
-}
-
 .region-group--favorite .region-group-name {
   color: #fda4af;
 }
 
-.region-group--favorite .region-chevron {
-  visibility: hidden;
-}
 
 .sidebar-search {
   width: 100%;

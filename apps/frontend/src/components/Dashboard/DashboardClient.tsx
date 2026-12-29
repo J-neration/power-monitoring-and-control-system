@@ -143,6 +143,10 @@ function LiveIndicator({
   );
 }
 
+/** 건설사별 묶기의 묶음 키. 출고검사 현장은 프라임솔루션 아래에 둔다 */
+const clientGroupKey = (site: Pick<Site, "client" | "inspection">) =>
+  site.inspection ? "prime" : site.client;
+
 export default function DashboardClient({
   sites,
   canAckAlarms = false,
@@ -165,6 +169,8 @@ export default function DashboardClient({
     initialSite?.region ?? null,
   );
   const [scrollToRegion, setScrollToRegion] = useState<string | null>(null);
+  /** 즐겨찾기 묶음은 다른 묶음과 따로 접고 편다 (처음엔 펼침) */
+  const [favoritesOpen, setFavoritesOpen] = useState(true);
   const sidebarListRef = useRef<HTMLDivElement>(null);
   const regionElRefs = useRef(new Map<string, HTMLElement>());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -178,7 +184,7 @@ export default function DashboardClient({
   }, []);
   /** 현장이 들어가는 묶음 (지역 이름 또는 건설사 키) */
   const groupKeyOf = useCallback(
-    (site: Site) => (groupByRef.current === "client" ? site.client : site.region),
+    (site: Site) => (groupByRef.current === "client" ? clientGroupKey(site) : site.region),
     [],
   );
   const [mobilePane, setMobilePane] = useState<MobilePane>("list");
@@ -256,7 +262,7 @@ export default function DashboardClient({
   const handleSelectRegion = useCallback((region: string, siteId?: string) => {
     // 건설사별로 묶었으면 지도에서 누른 지역 대신 그 현장의 건설사 묶음을 연다
     const site = siteId ? sitesRef.current.find((s) => s.id === siteId) : undefined;
-    const key = groupByRef.current === "client" ? (site ? site.client : null) : region;
+    const key = groupByRef.current === "client" ? (site ? clientGroupKey(site) : null) : region;
     if (key) setOpenRegion(key);
     if (siteId) {
       setSelectedSiteId(siteId);
@@ -270,7 +276,7 @@ export default function DashboardClient({
     setGroupByState(next);
     window.localStorage.setItem(GROUP_BY_KEY, next);
     const site = sitesRef.current.find((s) => s.id === selectedSiteId);
-    setOpenRegion(site ? (next === "client" ? site.client : site.region) : null);
+    setOpenRegion(site ? (next === "client" ? clientGroupKey(site) : site.region) : null);
   }, [selectedSiteId]);
 
   const {
@@ -355,7 +361,7 @@ export default function DashboardClient({
         favorites.push(site);
         continue;
       }
-      const key = groupBy === "client" ? site.client : site.region;
+      const key = groupBy === "client" ? clientGroupKey(site) : site.region;
       const arr = map.get(key) ?? [];
       arr.push(site);
       map.set(key, arr);
@@ -600,7 +606,6 @@ export default function DashboardClient({
                   )}
                 </div>
                 <div className="sidebar-groupby" role="group" aria-label="목록 묶기">
-                  <span className="sidebar-groupby-label">묶기</span>
                   {(
                     [
                       ["region", "지역별"],
@@ -658,8 +663,7 @@ export default function DashboardClient({
                       0,
                     );
                     const regionOpen =
-                      favoriteGroup ||
-                      openRegion === region ||
+                      (favoriteGroup ? favoritesOpen : openRegion === region) ||
                       statusFilter !== "all" ||
                       !!searchQuery.trim();
 
@@ -677,8 +681,11 @@ export default function DashboardClient({
                           className="region-group-summary"
                           onClick={(e) => {
                             e.preventDefault();
-                            if (favoriteGroup || statusFilter !== "all" || searchQuery.trim())
+                            if (statusFilter !== "all" || searchQuery.trim()) return;
+                            if (favoriteGroup) {
+                              setFavoritesOpen((v) => !v);
                               return;
+                            }
                             if (openRegion === region) {
                               setOpenRegion(null);
                               return;
@@ -770,7 +777,7 @@ export default function DashboardClient({
                                       void toggleFavorite(site.id);
                                     }}
                                   >
-                                    {favoriteIds.has(site.id) ? "♥" : "♡"}
+                                    ♥
                                   </button>
                                 </summary>
 
