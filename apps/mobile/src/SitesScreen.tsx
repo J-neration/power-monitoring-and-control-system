@@ -33,14 +33,15 @@ type Header = {
   collapsible: boolean;
   collapsed: boolean;
 };
-type Row = Header | { kind: "site"; site: Site };
+/** group: 같은 현장이 즐겨찾기와 원래 묶음에 함께 나오므로 줄 키에 묶음을 붙인다 */
+type Row = Header | { kind: "site"; site: Site; group: string };
 
 const faultCount = (list: Site[]) =>
   list.reduce((n, site) => n + site.installations.filter((i) => installationStatus(i) === "fault").length, 0);
 
 /**
- * 하트한 현장은 정렬과 상관없이 맨 위 「즐겨찾기」 묶음. 나머지는
- * 급한 순이면 그대로, 지역별·건설사별이면 묶음(가나다)마다 급한 순으로 놓는다.
+ * 하트한 현장은 정렬과 상관없이 맨 위 「즐겨찾기」 묶음에 모으고, 원래 자리에도 그대로 둔다.
+ * 이상 우선이면 그대로, 지역별·건설사별이면 묶음(가나다)마다 이상 우선으로 놓는다.
  */
 const FAVORITE_KEY = "favorite";
 
@@ -52,17 +53,18 @@ function buildRows(
   isOpen: (key: string) => boolean,
 ): Row[] {
   const favorites = sortSitesByUrgency(sites.filter((s) => favoriteIds.has(s.id)));
-  const rest = sites.filter((s) => !favoriteIds.has(s.id));
+  // 하트한 현장도 원래 묶음에 그대로 둔다 (즐겨찾기 묶음에 한 번 더 보인다)
+  const rest = sites;
   const rows: Row[] = [];
   const section = (key: string, label: string, list: Site[], favorite = false, collapsible = false) => {
     const collapsed = collapsible && !isOpen(key);
     rows.push({ kind: "header", key, label, count: list.length, faults: faultCount(list), favorite, collapsible, collapsed });
-    if (!collapsed) for (const site of list) rows.push({ kind: "site", site });
+    if (!collapsed) for (const site of list) rows.push({ kind: "site", site, group: key });
   };
   if (favorites.length > 0) section(FAVORITE_KEY, "♥ 즐겨찾기", favorites, true, true);
   if (sort === "urgency") {
     if (favorites.length > 0 && rest.length > 0) section("rest", "전체 현장", sortSitesByUrgency(rest));
-    else for (const site of sortSitesByUrgency(rest)) rows.push({ kind: "site", site });
+    else for (const site of sortSitesByUrgency(rest)) rows.push({ kind: "site", site, group: "" });
     return rows;
   }
   const groups = new Map<string, Site[]>();
@@ -214,7 +216,7 @@ export default function SitesScreen() {
       <FlatList
         key={`${filter}:${sort}`} // 거르는 상태·정렬을 바꾸면 맨 위부터 다시 보인다
         data={rows}
-        keyExtractor={(row) => (row.kind === "header" ? `h:${row.key}` : row.site.id)}
+        keyExtractor={(row) => (row.kind === "header" ? `h:${row.key}` : `${row.group}:${row.site.id}`)}
         renderItem={({ item }) =>
           item.kind === "header" ? (
             <GroupHeader header={item} onToggle={narrowed ? undefined : () => toggleGroup(item.key)} />

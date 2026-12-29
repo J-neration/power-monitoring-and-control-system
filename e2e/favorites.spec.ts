@@ -25,6 +25,12 @@ test.describe("site list favorites", () => {
     await expect(favGroup).toContainText(E2E.gs.name);
     // 맨 위 묶음
     await expect(sidebar.locator(".region-group").first()).toHaveClass(/region-group--favorite/);
+    // 원래 묶음에서도 빠지지 않는다 (하트만 켜짐)
+    await expect(
+      sidebar.locator(".region-group:not(.region-group--favorite)").getByRole("button", {
+        name: `${E2E.gs.name} 즐겨찾기 해제`,
+      }),
+    ).toHaveCount(1);
 
     const listed = await page.request.get("/api/sites/favorites");
     expect(listed.status(), await listed.text()).toBe(200);
@@ -43,6 +49,7 @@ test.describe("site list favorites", () => {
     await page
       .locator(".dash-sidebar")
       .getByRole("button", { name: `${E2E.gs.name} 즐겨찾기 해제` })
+      .first()
       .click();
     await expect(page.locator(".dash-sidebar .region-group--favorite")).toHaveCount(0);
   });
