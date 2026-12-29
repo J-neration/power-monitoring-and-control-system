@@ -51,10 +51,24 @@ test.describe("admin panel", () => {
     await expect(page.getByRole("button", { name: "지점 전체 삭제 (0)" })).toBeDisabled();
   });
 
-  test("lists accounts in user management", async ({ page }) => {
+  test("lists accounts in user management by tab (프라임 / 고객사)", async ({ page }) => {
+    const { admin, inspector, client, site } = E2E.users;
+    // 상단 사용자 표시에도 아이디가 나오므로 표 안에서만 찾는다
+    const account = (username: string) =>
+      page.locator(".admin-iccid-table").getByText(username, { exact: true });
     await page.goto("/admin/users");
-    for (const username of Object.values(E2E.users)) {
-      await expect(page.getByText(username, { exact: true }).first()).toBeVisible();
-    }
+
+    // 프라임 탭(처음 열림): 우리 회사 계정만
+    await expect(account(admin).first()).toBeVisible();
+    await expect(account(inspector).first()).toBeVisible();
+    await expect(account(client)).toHaveCount(0);
+    await expect(account(site)).toHaveCount(0);
+
+    // 고객사 탭: 건설사·현장 담당자만
+    await page.getByRole("tab", { name: /고객사/ }).click();
+    await expect(account(client).first()).toBeVisible();
+    await expect(account(site).first()).toBeVisible();
+    await expect(account(admin)).toHaveCount(0);
+    await expect(account(inspector)).toHaveCount(0);
   });
 });
