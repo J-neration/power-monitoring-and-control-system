@@ -4,6 +4,8 @@ import { serverApiBase } from "../../../../lib/serverApiBase";
 const API_BASE = serverApiBase();
 
 const COOKIE_NAME = "pmcs_token";
+/** 모바일 앱이 보내는 헤더 (값 "mobile") */
+const MOBILE_CLIENT_HEADER = "x-pqms-client";
 const COOKIE_MAX_AGE = 60 * 60 * 8; // 8시간 (JWT 만료와 동일)
 
 const IP_MAX_FAILURES = 30;
@@ -106,6 +108,12 @@ export async function POST(request: NextRequest) {
   }
 
   const { token, user } = data as { token: string; user: object };
+
+  // 모바일 앱은 쿠키를 쓰지 않는다 — 토큰을 본문으로 받아 기기 안전 저장소에 두고 /api/m/... 에 Bearer 로 보낸다.
+  // 로그인 자체는 웹과 같은 이 경로를 거쳐 같은 횟수 제한(IP 잠금·WAF)을 받는다.
+  if (request.headers.get(MOBILE_CLIENT_HEADER) === "mobile") {
+    return NextResponse.json({ token, user }, { headers: { "Cache-Control": "no-store" } });
+  }
 
   // httpOnly 쿠키로 JWT 설정
   const response = NextResponse.json({ user });

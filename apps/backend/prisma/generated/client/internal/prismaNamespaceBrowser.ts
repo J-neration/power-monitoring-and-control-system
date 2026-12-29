@@ -72,7 +72,8 @@ export const ModelName = {
   OtaFile: 'OtaFile',
   OtaStatusEvent: 'OtaStatusEvent',
   HarmonicRecord: 'HarmonicRecord',
-  ReceiverLog: 'ReceiverLog'
+  ReceiverLog: 'ReceiverLog',
+  FavoriteSite: 'FavoriteSite'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -521,6 +522,15 @@ export const ReceiverLogScalarFieldEnum = {
 } as const
 
 export type ReceiverLogScalarFieldEnum = (typeof ReceiverLogScalarFieldEnum)[keyof typeof ReceiverLogScalarFieldEnum]
+
+
+export const FavoriteSiteScalarFieldEnum = {
+  userId: 'userId',
+  siteId: 'siteId',
+  createdAt: 'createdAt'
+} as const
+
+export type FavoriteSiteScalarFieldEnum = (typeof FavoriteSiteScalarFieldEnum)[keyof typeof FavoriteSiteScalarFieldEnum]
 
 
 export const SortOrder = {

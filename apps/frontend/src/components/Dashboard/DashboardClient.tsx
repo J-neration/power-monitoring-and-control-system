@@ -34,6 +34,7 @@ import { useAlarmSound } from "../../hooks/useAlarmSound";
 import { useServerAlarms } from "../../hooks/useServerAlarms";
 import { useControlRoomMode } from "../../hooks/useControlRoomMode";
 import { useEventLog } from "../../hooks/useEventLog";
+import { useFavoriteSites } from "../../hooks/useFavoriteSites";
 import { buildAlarms } from "../../lib/alarms";
 import { formatIccidListName } from "../../lib/iccidLabel";
 import { siteMatchesSearch } from "../../lib/siteSearch";
@@ -54,6 +55,14 @@ import { isDeviceCommLost } from "../../lib/commStatus";
 const REFRESH_SEC = 30;
 
 type MobilePane = "list" | "map" | "detail";
+
+/** 현장 목록 묶는 기준 (브라우저에 기억) */
+type GroupBy = "region" | "client";
+const GROUP_BY_KEY = "pmcs.sites.groupBy";
+/** 하트한 현장 묶음의 키. 지역·건설사 이름과 겹치지 않게 */
+const FAVORITE_GROUP = "\u0000favorite";
+
+type SiteGroup = { key: string; label: string; sites: Site[]; favorite: boolean };
 
 const FILTER_OPTIONS: { id: StatusFilter; label: string }[] = [
   { id: "all", label: "전체" },
@@ -134,6 +143,10 @@ function LiveIndicator({
   );
 }
 
+/** 건설사별 묶기의 묶음 키. 출고검사 현장은 프라임솔루션 아래에 둔다 */
+const clientGroupKey = (site: Pick<Site, "client" | "inspection">) =>
+  site.inspection ? "prime" : site.client;
+
 export default function DashboardClient({
   sites,
   canAckAlarms = false,
@@ -156,10 +169,24 @@ export default function DashboardClient({
     initialSite?.region ?? null,
   );
   const [scrollToRegion, setScrollToRegion] = useState<string | null>(null);
+  /** 즐겨찾기 묶음은 다른 묶음과 따로 접고 편다 (처음엔 펼침) */
+  const [favoritesOpen, setFavoritesOpen] = useState(true);
   const sidebarListRef = useRef<HTMLDivElement>(null);
   const regionElRefs = useRef(new Map<string, HTMLElement>());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [groupBy, setGroupByState] = useState<GroupBy>("region");
+  const groupByRef = useRef<GroupBy>("region");
+  groupByRef.current = groupBy;
+  const { favoriteIds, toggleFavorite } = useFavoriteSites();
+  useEffect(() => {
+    if (window.localStorage.getItem(GROUP_BY_KEY) === "client") setGroupByState("client");
+  }, []);
+  /** 현장이 들어가는 묶음 (지역 이름 또는 건설사 키) */
+  const groupKeyOf = useCallback(
+    (site: Site) => (groupByRef.current === "client" ? clientGroupKey(site) : site.region),
+    [],
+  );
   const [mobilePane, setMobilePane] = useState<MobilePane>("list");
   const [detailFrom, setDetailFrom] = useState<"list" | "map">("list");
   const [refreshEpoch, setRefreshEpoch] = useState(0);
@@ -213,7 +240,7 @@ export default function DashboardClient({
       setSelectedInstallationId(installationId ?? null);
       setFocusSeq((n) => n + 1);
       const site = sitesRef.current.find((s) => s.id === siteId);
-      if (site?.region) setOpenRegion(site.region);
+      if (site) setOpenRegion(groupKeyOf(site));
       if (
         openDetail &&
         isCompactRef.current &&
@@ -229,18 +256,28 @@ export default function DashboardClient({
         setMobilePane("detail");
       }
     },
-    [],
+    [groupKeyOf],
   );
 
   const handleSelectRegion = useCallback((region: string, siteId?: string) => {
-    setOpenRegion(region);
+    // 건설사별로 묶었으면 지도에서 누른 지역 대신 그 현장의 건설사 묶음을 연다
+    const site = siteId ? sitesRef.current.find((s) => s.id === siteId) : undefined;
+    const key = groupByRef.current === "client" ? (site ? clientGroupKey(site) : null) : region;
+    if (key) setOpenRegion(key);
     if (siteId) {
       setSelectedSiteId(siteId);
       setSelectedInstallationId(null);
       setFocusSeq((n) => n + 1);
     }
-    setScrollToRegion(region);
+    if (key) setScrollToRegion(key);
   }, []);
+
+  const setGroupBy = useCallback((next: GroupBy) => {
+    setGroupByState(next);
+    window.localStorage.setItem(GROUP_BY_KEY, next);
+    const site = sitesRef.current.find((s) => s.id === selectedSiteId);
+    setOpenRegion(site ? (next === "client" ? clientGroupKey(site) : site.region) : null);
+  }, [selectedSiteId]);
 
   const {
     layout,
@@ -313,22 +350,36 @@ export default function DashboardClient({
     [sites, selectedSiteId],
   );
 
-  const regionGroups = useMemo(() => {
+  // 하트한 현장은 맨 위 「즐겨찾기」 묶음에 모으고, 원래 지역(또는 건설사) 묶음에도 그대로 둔다
+  const regionGroups = useMemo((): SiteGroup[] => {
+    const favorites: Site[] = [];
     const map = new Map<string, Site[]>();
     for (const site of sites) {
       if (!siteMatchesFilter(site, statusFilter)) continue;
       if (!siteMatchesSearch(site, searchQuery)) continue;
-      const arr = map.get(site.region) ?? [];
+      if (favoriteIds.has(site.id)) favorites.push(site);
+      const key = groupBy === "client" ? clientGroupKey(site) : site.region;
+      const arr = map.get(key) ?? [];
       arr.push(site);
-      map.set(site.region, arr);
+      map.set(key, arr);
     }
-    return Array.from(map.entries())
-      .sort(([a], [b]) => compareKoNumeric(a, b))
-      .map(([region, regionSites]) => [
-        region,
-        sortSitesByName(regionSites),
-      ] as const);
-  }, [sites, statusFilter, searchQuery]);
+    const labelOf = (key: string) =>
+      groupBy === "client" ? (CLIENT_LABELS[key] ?? key) : key;
+    const groups = Array.from(map.entries())
+      .map(([key, groupSites]) => ({
+        key,
+        label: labelOf(key),
+        sites: sortSitesByName(groupSites),
+        favorite: false,
+      }))
+      .sort((a, b) => compareKoNumeric(a.label, b.label));
+    return favorites.length > 0
+      ? [
+          { key: FAVORITE_GROUP, label: "♥ 즐겨찾기", sites: sortSitesByName(favorites), favorite: true },
+          ...groups,
+        ]
+      : groups;
+  }, [sites, statusFilter, searchQuery, favoriteIds, groupBy]);
 
   // 설치지점이 0개인 현장은 사이드바와 동일하게 지도에서도 숨김
   const mapSites = useMemo(
@@ -338,7 +389,8 @@ export default function DashboardClient({
 
   const visibleSiteCount = useMemo(
     () =>
-      regionGroups.reduce((sum, [, regionSites]) => sum + regionSites.length, 0),
+      // 즐겨찾기 묶음은 다른 묶음에도 있는 현장이라 세지 않는다
+      regionGroups.reduce((sum, group) => (group.favorite ? sum : sum + group.sites.length), 0),
     [regionGroups],
   );
 
@@ -551,6 +603,24 @@ export default function DashboardClient({
                     </button>
                   )}
                 </div>
+                <div className="sidebar-groupby" role="group" aria-label="목록 묶기">
+                  {(
+                    [
+                      ["region", "지역별"],
+                      ["client", "건설사별"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`sidebar-groupby-btn${groupBy === id ? " active" : ""}`}
+                      aria-pressed={groupBy === id}
+                      onClick={() => setGroupBy(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <div
                   className="sidebar-filters"
                   role="group"
@@ -576,7 +646,7 @@ export default function DashboardClient({
                       : "해당 상태의 현장이 없습니다"}
                   </p>
                 ) : (
-                  regionGroups.map(([region, regionSites]) => {
+                  regionGroups.map(({ key: region, label: groupLabel, sites: regionSites, favorite: favoriteGroup }) => {
                     const instCount = regionSites.reduce(
                       (sum, s) =>
                         sum +
@@ -591,7 +661,7 @@ export default function DashboardClient({
                       0,
                     );
                     const regionOpen =
-                      openRegion === region ||
+                      (favoriteGroup ? favoritesOpen : openRegion === region) ||
                       statusFilter !== "all" ||
                       !!searchQuery.trim();
 
@@ -602,15 +672,18 @@ export default function DashboardClient({
                           if (node) regionElRefs.current.set(region, node);
                           else regionElRefs.current.delete(region);
                         }}
-                        className="region-group"
+                        className={`region-group${favoriteGroup ? " region-group--favorite" : ""}`}
                         open={regionOpen}
                       >
                         <summary
                           className="region-group-summary"
                           onClick={(e) => {
                             e.preventDefault();
-                            if (statusFilter !== "all" || searchQuery.trim())
+                            if (statusFilter !== "all" || searchQuery.trim()) return;
+                            if (favoriteGroup) {
+                              setFavoritesOpen((v) => !v);
                               return;
+                            }
                             if (openRegion === region) {
                               setOpenRegion(null);
                               return;
@@ -619,7 +692,7 @@ export default function DashboardClient({
                             setScrollToRegion(region);
                           }}
                         >
-                          <span className="region-group-name">{region}</span>
+                          <span className="region-group-name">{groupLabel}</span>
                           <span className="region-group-count">
                             {regionSites.length}현장 · {instCount}대
                           </span>
@@ -690,6 +763,20 @@ export default function DashboardClient({
                                       선택
                                     </span>
                                   )}
+                                  <button
+                                    type="button"
+                                    className={`site-fav-btn${favoriteIds.has(site.id) ? " on" : ""}`}
+                                    aria-pressed={favoriteIds.has(site.id)}
+                                    aria-label={favoriteIds.has(site.id) ? `${siteListName.text} 즐겨찾기 해제` : `${siteListName.text} 즐겨찾기`}
+                                    title={favoriteIds.has(site.id) ? "즐겨찾기 해제" : "즐겨찾기 — 목록 맨 위에 고정"}
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      void toggleFavorite(site.id);
+                                    }}
+                                  >
+                                    ♥
+                                  </button>
                                 </summary>
 
                                 <div className="site-group-installations">
