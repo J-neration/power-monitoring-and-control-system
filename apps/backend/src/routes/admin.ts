@@ -13,9 +13,17 @@ import { retentionConfig } from "../lib/retentionConfig.js";
 const firstZodMessage = (error: z.ZodError) =>
   error.issues[0]?.message ?? "입력값이 올바르지 않습니다.";
 
+/** 표시 이름 (실명·직함). 빈 칸이면 null(아이디를 보여 줌) */
+const displayNameSchema = z
+  .string()
+  .trim()
+  .max(40, "이름은 40자 이내로 입력해주세요.")
+  .transform((v) => (v === "" ? null : v));
+
 const createUserSchema = z
   .object({
     username: z.string().min(2),
+    displayName: displayNameSchema.optional(),
     role: z.enum(["ADMIN", "CLIENT", "SITE", "VIEWER", "INSPECTOR"]),
     clientKey: z.string().optional(),
     siteId: z.string().optional(),
@@ -36,6 +44,7 @@ const createUserSchema = z
 
 const updateUserSchema = z
   .object({
+    displayName: displayNameSchema.nullable().optional(),
     isActive: z.boolean().optional(),
     newPassword: z.string().optional(),
     clientKey: z.string().nullable().optional(),

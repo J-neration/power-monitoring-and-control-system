@@ -1,5 +1,6 @@
 "use client";
 
+import { actorLabel } from "../lib/actorLabel";
 import { useCallback, useEffect, useState } from "react";
 import { useWsEvents } from "../hooks/useWsEvents";
 import {
@@ -31,6 +32,7 @@ type ChangeEntry = {
   changedAt: string | null;
   source: string;
   actor: string | null;
+  actorName?: string | null;
   commandId: string | null;
   changes: SettingChange[];
   /** 누락·번호 초기화 설명 */
@@ -245,7 +247,9 @@ export default function DeviceSettingsChangeLogPanel({ installationId }: Props) 
                           {info.label}
                         </span>
                         {entry.actor ? (
-                          <span className="device-settings-change-actor">{entry.actor}</span>
+                          <span className="device-settings-change-actor">
+                            {actorLabel(entry.actor, entry.actorName)}
+                          </span>
                         ) : null}
                       </td>
                     </>

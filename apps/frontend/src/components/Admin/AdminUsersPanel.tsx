@@ -14,6 +14,7 @@ const needsSite = (role: UserRole) => role === "SITE" || role === "INSPECTOR";
 type AdminUser = {
   id: string;
   username: string;
+  displayName: string | null;
   role: UserRole;
   clientKey: string | null;
   siteId: string | null;
@@ -78,6 +79,7 @@ export default function AdminUsersPanel({
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({
     username: "",
+    displayName: "",
     password: "",
     role: "CLIENT" as UserRole,
     clientKey: "",
@@ -85,6 +87,11 @@ export default function AdminUsersPanel({
   });
   const [creating, setCreating] = useState(false);
   const [createdPassword, setCreatedPassword] = useState<string | null>(null);
+
+  // 이름 변경
+  const [nameEditId, setNameEditId] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [savingName, setSavingName] = useState(false);
 
   // 비밀번호 변경
   const [pwEditId, setPwEditId] = useState<string | null>(null);
@@ -143,6 +150,7 @@ export default function AdminUsersPanel({
         role: form.role,
         initialPassword: form.password,
       };
+      if (form.displayName.trim()) body.displayName = form.displayName.trim();
       if (form.role === "CLIENT") body.clientKey = form.clientKey;
       if (needsSite(form.role)) body.siteId = form.siteId;
 
@@ -168,6 +176,7 @@ export default function AdminUsersPanel({
       setCreatedPassword(form.password);
       setForm({
         username: "",
+        displayName: "",
         password: "",
         role: "CLIENT",
         clientKey: "",
@@ -178,6 +187,34 @@ export default function AdminUsersPanel({
       showFlash("err", "네트워크 오류");
     } finally {
       setCreating(false);
+    }
+  }
+
+  // ── 이름 변경 ─────────────────────────────────────
+  async function handleSaveName(userId: string) {
+    setSavingName(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: nameDraft.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        user?: AdminUser;
+      };
+      if (!res.ok || !data.user) {
+        showFlash("err", data.message ?? `오류 (${res.status})`);
+        return;
+      }
+      setUsers((prev) => prev.map((u) => (u.id === userId ? data.user! : u)));
+      showFlash("ok", "이름이 변경되었습니다.");
+      setNameEditId(null);
+      setNameDraft("");
+    } catch {
+      showFlash("err", "네트워크 오류");
+    } finally {
+      setSavingName(false);
     }
   }
 
@@ -342,6 +379,19 @@ export default function AdminUsersPanel({
               />
             </label>
             <label className="admin-sites-form-label">
+              이름{" "}
+              <span className="admin-sites-form-hint">(선택, 예: 홍길동 사원)</span>
+              <input
+                className="admin-sites-input"
+                placeholder="홍길동 사원"
+                maxLength={40}
+                value={form.displayName}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, displayName: e.target.value }))
+                }
+              />
+            </label>
+            <label className="admin-sites-form-label">
               초기 비밀번호{" "}
               <span className="admin-sites-form-hint">
                 (8자 이상, 흔한 비밀번호 불가)
@@ -451,6 +501,7 @@ export default function AdminUsersPanel({
             <thead>
               <tr>
                 <th>아이디</th>
+                <th>이름</th>
                 <th>역할</th>
                 <th>접근 범위</th>
                 <th>상태</th>
@@ -465,6 +516,11 @@ export default function AdminUsersPanel({
                   <tr className={!user.isActive ? "user-row-inactive" : ""}>
                     <td>
                       <code className="admin-iccid-code">{user.username}</code>
+                    </td>
+                    <td>
+                      {user.displayName ?? (
+                        <span style={{ color: "rgba(255,255,255,0.35)" }}>—</span>
+                      )}
                     </td>
                     <td>
                       <span
@@ -499,6 +555,18 @@ export default function AdminUsersPanel({
                           type="button"
                           className="user-action-btn"
                           onClick={() => {
+                            setPwEditId(null);
+                            setNameEditId(nameEditId === user.id ? null : user.id);
+                            setNameDraft(user.displayName ?? "");
+                          }}
+                        >
+                          이름 변경
+                        </button>
+                        <button
+                          type="button"
+                          className="user-action-btn"
+                          onClick={() => {
+                            setNameEditId(null);
                             setPwEditId(pwEditId === user.id ? null : user.id);
                             setNewPw("");
                           }}
@@ -529,10 +597,49 @@ export default function AdminUsersPanel({
                     </td>
                   </tr>
 
+                  {/* 이름 변경 인라인 */}
+                  {nameEditId === user.id && (
+                    <tr className="user-pw-row">
+                      <td colSpan={8}>
+                        <div className="user-pw-form">
+                          <span className="user-pw-label">이름</span>
+                          <input
+                            type="text"
+                            className="admin-sites-input"
+                            style={{ width: 200 }}
+                            placeholder="비우면 아이디로 표시"
+                            maxLength={40}
+                            value={nameDraft}
+                            onChange={(e) => setNameDraft(e.target.value)}
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            className="admin-iccid-save"
+                            disabled={savingName}
+                            onClick={() => handleSaveName(user.id)}
+                          >
+                            {savingName ? "저장 중…" : "저장"}
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-sites-cancel-btn"
+                            onClick={() => {
+                              setNameEditId(null);
+                              setNameDraft("");
+                            }}
+                          >
+                            취소
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+
                   {/* 비밀번호 변경 인라인 */}
                   {pwEditId === user.id && (
                     <tr className="user-pw-row">
-                      <td colSpan={7}>
+                      <td colSpan={8}>
                         <div className="user-pw-form">
                           <span className="user-pw-label">새 비밀번호</span>
                           <input
