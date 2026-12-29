@@ -36,6 +36,9 @@ export function sortSitesByUrgency(sites: Site[]): Site[] {
     .map(({ site }) => site);
 }
 
+/** 꺼진 하트: 같은 모양(♥)을 회색으로. \uFE0E 는 안드로이드가 빨간 그림 문자로 바꾸지 않게 글자로 그리라는 표시 */
+const OFF_HEART = "\u2665\uFE0E";
+
 /** 현장 카드. 설치지점이 몇 곳이든 같은 모양: 현장 이름 아래 설치지점 줄(누르면 장비 상세). */
 /** 하트(즐겨찾기) 버튼. 누르면 목록 맨 위에 고정된다 */
 function FavoriteButton({ name, on, onPress }: { name: string; on: boolean; onPress: () => void }) {
@@ -48,7 +51,7 @@ function FavoriteButton({ name, on, onPress }: { name: string; on: boolean; onPr
       accessibilityLabel={on ? `${name} 즐겨찾기 해제` : `${name} 즐겨찾기`}
       accessibilityState={{ selected: on }}
     >
-      <Text style={[styles.heartText, on && styles.heartOn]}>{on ? "♥" : "♡"}</Text>
+      <Text style={[styles.heartText, on && styles.heartOn]}>{on ? "♥" : OFF_HEART}</Text>
     </Pressable>
   );
 }

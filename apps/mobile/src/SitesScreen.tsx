@@ -42,6 +42,8 @@ const faultCount = (list: Site[]) =>
  * 하트한 현장은 정렬과 상관없이 맨 위 「즐겨찾기」 묶음. 나머지는
  * 급한 순이면 그대로, 지역별·건설사별이면 묶음(가나다)마다 급한 순으로 놓는다.
  */
+const FAVORITE_KEY = "favorite";
+
 function buildRows(
   sites: Site[],
   favoriteIds: Set<string>,
@@ -57,7 +59,7 @@ function buildRows(
     rows.push({ kind: "header", key, label, count: list.length, faults: faultCount(list), favorite, collapsible, collapsed });
     if (!collapsed) for (const site of list) rows.push({ kind: "site", site });
   };
-  if (favorites.length > 0) section("favorite", "♥ 즐겨찾기", favorites, true);
+  if (favorites.length > 0) section(FAVORITE_KEY, "♥ 즐겨찾기", favorites, true, true);
   if (sort === "urgency") {
     if (favorites.length > 0 && rest.length > 0) section("rest", "전체 현장", sortSitesByUrgency(rest));
     else for (const site of sortSitesByUrgency(rest)) rows.push({ kind: "site", site });
@@ -65,7 +67,9 @@ function buildRows(
   }
   const groups = new Map<string, Site[]>();
   for (const site of rest) {
-    const label = sort === "client" ? (CLIENT_LABELS[site.client] ?? site.client) : site.region;
+    // 출고검사 현장은 건설사별에서 프라임솔루션 아래에 둔다
+    const client = site.inspection ? "prime" : site.client;
+    const label = sort === "client" ? (CLIENT_LABELS[client] ?? client) : site.region;
     groups.set(label, [...(groups.get(label) ?? []), site]);
   }
   for (const [label, list] of [...groups].sort(([a], [b]) => compareKoNumeric(a, b))) {
@@ -115,7 +119,7 @@ export default function SitesScreen() {
       ),
     [sites, filter, query],
   );
-  /** 펼친 지역·건설사 묶음. 처음에는 모두 접어 묶음 목록만 보인다 */
+  /** 누른 묶음. 지역·건설사 묶음은 처음에 접혀 있어 누르면 펼치고, 즐겨찾기는 처음에 펼쳐져 있어 누르면 접는다 */
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
   const narrowed = filter !== "all" || query.trim() !== "";
   const toggleGroup = useCallback(
@@ -129,7 +133,13 @@ export default function SitesScreen() {
     [],
   );
   const rows = useMemo(
-    () => buildRows(visible, favoriteIds, sort, (key) => narrowed || openGroups.has(key)),
+    () =>
+      buildRows(
+        visible,
+        favoriteIds,
+        sort,
+        (key) => narrowed || (key === FAVORITE_KEY ? !openGroups.has(key) : openGroups.has(key)),
+      ),
     [visible, favoriteIds, sort, narrowed, openGroups],
   );
 
