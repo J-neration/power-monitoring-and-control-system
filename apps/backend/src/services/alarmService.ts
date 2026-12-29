@@ -11,7 +11,7 @@ import { siteWhereFilter } from "./siteService.js";
  * 판정 규칙은 프론트 lib/alarms.ts buildAlarms 와 같다:
  *   - 통신 끊김(마지막 수신 후 전송 주기 × 2 + 10분, 기본 30분)이면 comm_lost (다른 상태보다 우선)
  *   - 아니면 장비 상태가 fault / offline 일 때 그 종류 (장비 행이 없으면 offline)
- * 단, 출고검사 현장(NOT_INSPECTION_SITE)은 제외한다.
+ * 단, 출고검사 현장과 Unknown 현장(NOT_INSPECTION_SITE)은 제외한다.
  * ALARM_SYNC_ENABLED=false 일 때만 멈춘다.
  */
 
@@ -21,12 +21,18 @@ export type AlarmKind = (typeof ALARM_KINDS)[number];
 const TICK_MS = 60 * 1000;
 
 /**
- * 출고검사 현장(검사 계정 INSPECTOR 가 묶인 현장)은 알람 대상이 아니다.
- * 검사 장비는 수시로 켜졌다 꺼지므로 관제 알람에 섞이면 안 된다.
- * 현장이 나중에 검사용이 되면 열린 알람은 다음 동기화 때 해제 처리된다.
+ * 출고검사 현장(검사 계정 INSPECTOR 가 묶인 현장)과 Unknown 현장은 알람 대상이 아니다.
+ * 검사 장비는 수시로 켜졌다 꺼지고, Unknown 은 아직 등록 안 된 ICCID 가 잠시 머무는 곳이라
+ * 관제 알람에 섞이면 안 된다.
+ * 현장이 나중에 이 조건에 들면 열린 알람은 다음 동기화 때 해제 처리된다.
+ * (id 는 SITE 계정의 siteWhereFilter 와 겹치므로 NOT 으로 건다)
  */
+export const UNKNOWN_SITE_ID = "unknown";
 export const NOT_INSPECTION_SITE = {
-  site: { users: { none: { role: "INSPECTOR" as const } } },
+  site: {
+    users: { none: { role: "INSPECTOR" as const } },
+    NOT: { id: UNKNOWN_SITE_ID },
+  },
 };
 
 export type InstallationSnapshot = {
