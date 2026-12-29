@@ -186,3 +186,63 @@ export const fetchHarmonics = (token: string, id: string) =>
     `/devices/${encodeURIComponent(id)}/harmonics?hours=1`,
     { token },
   );
+
+/* ── 원격 연결·제어 (관리자) ───────────────────────────────────────── */
+
+/** 원격 연결 창이 열려 있으면 닫히는 시각(ISO), 아니면 null */
+export const fetchRemoteWindow = async (token: string, id: string): Promise<string | null> => {
+  const { until } = await request<{ until: string | null }>(
+    `/devices/${encodeURIComponent(id)}/viewing/status`,
+    { token },
+  );
+  return until ?? null;
+};
+
+/** 원격 연결 열기·연장 (서버에서 15분). 닫히는 시각을 돌려준다 */
+export const openRemoteWindow = async (token: string, id: string): Promise<string | null> => {
+  const { until } = await request<{ until: string | null }>(
+    `/devices/${encodeURIComponent(id)}/viewing/start`,
+    { token, method: "POST" },
+  );
+  return until ?? null;
+};
+
+export const closeRemoteWindow = (token: string, id: string) =>
+  request<unknown>(`/devices/${encodeURIComponent(id)}/viewing/stop`, { token, method: "POST" });
+
+/** pending: HMI 가 아직 안 가져감 · sent: HMI 가 가져가 실행 중 · 나머지는 끝난 상태 */
+export type CommandStatus = "pending" | "sent" | "acked" | "failed" | "expired" | "cancelled";
+
+export type DeviceCommand = {
+  id: string;
+  module: number;
+  power: string;
+  status: CommandStatus;
+  ackMessage?: string | null;
+};
+
+export const createCommand = async (
+  token: string,
+  body: { installationId: string; module: number; power: "on" | "off" | "refresh" },
+): Promise<DeviceCommand> => {
+  const { command } = await request<{ command: DeviceCommand }>("/receiver/commands/create", {
+    token,
+    method: "POST",
+    body,
+  });
+  return command;
+};
+
+export const fetchCommand = async (token: string, id: string): Promise<DeviceCommand> => {
+  const { command } = await request<{ command: DeviceCommand }>(
+    `/receiver/commands/${encodeURIComponent(id)}`,
+    { token },
+  );
+  return command;
+};
+
+export const cancelCommand = (token: string, id: string) =>
+  request<unknown>(`/receiver/commands/${encodeURIComponent(id)}/cancel`, {
+    token,
+    method: "POST",
+  });
