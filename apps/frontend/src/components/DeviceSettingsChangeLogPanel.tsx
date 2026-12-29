@@ -131,6 +131,15 @@ const moduleText = (c: SettingChange) =>
  */
 export default function DeviceSettingsChangeLogPanel({ installationId }: Props) {
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
+  // HMI 비밀번호 줄은 값을 가려 두고, 줄마다 「보기」를 눌러야 보인다.
+  const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
+  const toggleReveal = (key: string) =>
+    setRevealed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const reload = useCallback(async () => {
     try {
@@ -251,19 +260,38 @@ export default function DeviceSettingsChangeLogPanel({ installationId }: Props) 
                       </tr>,
                     ];
                   }
-                  return entry.changes.map((c, i) => (
-                    <tr key={`${entry.id}-${i}`} className={rowClass}>
+                  return entry.changes.map((c, i) => {
+                    const rowKey = `${entry.id}-${i}`;
+                    const isPw = c.group === "hmi" && c.key === "password";
+                    const hidden = isPw && !revealed.has(rowKey);
+                    const show = (v: SettingValue) =>
+                      hidden ? "••••" : valueLabel(c, v, load.moduleType);
+                    return (
+                    <tr key={rowKey} className={rowClass}>
                       {i === 0 ? head : null}
                       <td>
                         <span className="fault-module-badge">{moduleText(c)}</span>
                       </td>
-                      <td>{itemLabel(c, load.moduleType)}</td>
-                      <td>{valueLabel(c, c.from, load.moduleType)}</td>
                       <td>
-                        <strong>{valueLabel(c, c.to, load.moduleType)}</strong>
+                        {itemLabel(c, load.moduleType)}
+                        {isPw ? (
+                          <button
+                            type="button"
+                            className="device-hmi-pw-reveal"
+                            aria-pressed={!hidden}
+                            onClick={() => toggleReveal(rowKey)}
+                          >
+                            {hidden ? "보기" : "숨기기"}
+                          </button>
+                        ) : null}
+                      </td>
+                      <td>{show(c.from)}</td>
+                      <td>
+                        <strong>{show(c.to)}</strong>
                       </td>
                     </tr>
-                  ));
+                  );
+                  });
                 })}
               </tbody>
             </table>

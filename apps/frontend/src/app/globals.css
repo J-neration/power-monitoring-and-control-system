@@ -17212,3 +17212,11 @@ button.device-harm-onoff:disabled {
 .device-hmi-pw-history {
   margin: 18px 0 8px;
 }
+
+/* 변경 이력 표: HMI 비밀번호 줄의 「보기」 버튼 */
+.device-settings-change-table td .device-hmi-pw-reveal {
+  height: 22px;
+  margin-left: 8px;
+  padding: 0 8px;
+  font-size: 11px;
+}
