@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ApiError, fetchLastCommand, fetchSettings, type DeviceCommand, type OtaBusy } from "./api";
 import { OperationSection, RemoteWindowCard } from "./ControlPane";
+import FirmwareSettings from "./FirmwareSettings";
 import HarmonicSettings from "./HarmonicSettings";
 import { Button, NoticeCard, Note, NUMBER_KEYBOARD, Panel } from "./controls";
 import { Chips } from "./parts";
@@ -32,7 +33,7 @@ import { useSignedIn } from "./useSession";
  * 값을 바꾸는 명령은 모두 확인 창을 거친다.
  */
 
-type Section = "operation" | "basic" | "harmonic" | "lte" | "password";
+type Section = "operation" | "basic" | "harmonic" | "lte" | "password" | "firmware";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "operation", label: "운전" },
@@ -40,6 +41,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "harmonic", label: "고조파" },
   { id: "lte", label: "LTE 주기" },
   { id: "password", label: "비밀번호" },
+  { id: "firmware", label: "펌웨어" },
 ];
 
 /** 명령이 끝난 뒤 새 스냅샷이 들어왔는지 다시 볼 간격 */
@@ -105,12 +107,14 @@ export default function SettingsPane({
     <>
       <RemoteWindowCard installationId={id} />
       <Chips items={SECTIONS} value={section} onChange={setSection} label="설정 종류" />
-      {section !== "operation" && <SyncCard id={id} snapshot={snapshot} waitFresh={waitFresh} />}
-      {section !== "operation" && loadError ? (
+      {section !== "operation" && section !== "firmware" && <SyncCard id={id} snapshot={snapshot} waitFresh={waitFresh} />}
+      {section !== "operation" && section !== "firmware" && loadError ? (
         <NoticeCard notice={{ tone: "err", title: "설정을 불러오지 못했습니다", detail: loadError }} />
       ) : null}
       {section === "operation" ? (
         <OperationSection device={device} onApplied={onApplied} />
+      ) : section === "firmware" ? (
+        <FirmwareSettings device={device} />
       ) : snapshot === undefined ? (
         <Panel>
           <Note>설정 불러오는 중…</Note>

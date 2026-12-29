@@ -251,7 +251,8 @@ export type CommandPower =
   | "setLte"
   | "setPassword"
   | "refreshHarmonicSettings"
-  | "setHarmonic";
+  | "setHarmonic"
+  | "ota";
 
 export const createCommand = async (
   token: string,
@@ -318,3 +319,71 @@ export const fetchSettings = async (
     ota: otaBusy?.busy ? otaBusy : { busy: false },
   };
 };
+
+/* ── 펌웨어(OTA) ─────────────────────────────────────────────── */
+
+/** 서버에 올린 OTA 패키지 (GET /receiver/ota/files) */
+export type OtaFile = {
+  id: string;
+  name: string;
+  size: number;
+  /** "code" | "asset" | null(일반 파일) */
+  kind?: string | null;
+  version: string | null;
+  productId: number | null;
+  assetVersion: number | null;
+  uploadedBy?: string | null;
+  createdAt: string;
+};
+
+/** HMI 가 보낸 진행/결과 보고 */
+export type OtaEvent = {
+  id: string;
+  commandId: string | null;
+  state: string;
+  percent: number | null;
+  fw: string | null;
+  target: string | null;
+  /** 화면을 바꾸는 OTA 의 단계: backup | screen | code */
+  stage?: string | null;
+  error: string | null;
+  createdAt: string;
+};
+
+/** 서버의 OTA 명령 */
+export type OtaCommand = {
+  id: string;
+  status: string;
+  requestedBy: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  ackedAt: string | null;
+  ackMessage: string | null;
+  expiresAt?: string | null;
+  retryCount: number;
+  maxRedeliveries?: number;
+  version: string | null;
+  assetVersion: number | null;
+  withScreen: boolean;
+};
+
+export type OtaStatus = {
+  device: {
+    fwVersion: string | null;
+    otaCapable: boolean | null;
+    otaState: string | null;
+    assetVersion?: number | null;
+    assetOta?: boolean | null;
+  } | null;
+  events: OtaEvent[];
+  commands?: OtaCommand[];
+};
+
+export const fetchOtaStatus = (token: string, installationId: string) =>
+  request<OtaStatus>(`/receiver/ota/status?installationId=${encodeURIComponent(installationId)}`, { token });
+
+export const fetchOtaFiles = async (token: string): Promise<OtaFile[]> =>
+  (await request<{ files?: OtaFile[] }>("/receiver/ota/files", { token })).files ?? [];
+
+export const deleteOtaFile = (token: string, id: string) =>
+  request<unknown>(`/receiver/ota/files/${encodeURIComponent(id)}`, { token, method: "DELETE" });
