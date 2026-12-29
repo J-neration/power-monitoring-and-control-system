@@ -36,6 +36,17 @@
         }
       ]
     ],
-    "backgroundColor": "#07090e"
+    "backgroundColor": "#07090e",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "7547c21d-75ff-43b7-ae15-29a9947f7932"
+      }
+    },
+    "owner": "prime_solution"
   }
 }
