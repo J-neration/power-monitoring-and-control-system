@@ -48,12 +48,12 @@ const ADMIN_TABS: { id: Tab; label: string }[] = [
 ];
 
 /** 웹 장비 상세의 탭을 휴대폰에 맞게 묶은 화면. 관리자는 제어 탭도 본다. 탭 줄은 스크롤해도 그대로 있다. */
-export default function DeviceScreen({ id }: { id: string }) {
+export default function DeviceScreen({ id, initialTab }: { id: string; initialTab?: "settings" }) {
   const load = useCallback((token: string) => fetchDevice(token, id), [id]);
   const { data: device, error, refresh } = usePolling(load);
   const refreshControl = usePullToRefresh(refresh);
-  const [tab, setTab] = useState<Tab>("overview");
   const { user } = useSignedIn();
+  const [tab, setTab] = useState<Tab>(initialTab === "settings" && user.role === "ADMIN" ? "settings" : "overview");
   const tabs = user.role === "ADMIN" ? ADMIN_TABS : TABS;
   const reload = useCallback(() => void refresh(), [refresh]);
 

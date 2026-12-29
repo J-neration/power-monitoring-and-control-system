@@ -83,6 +83,9 @@ model User {
   /// 현장 목록에서 하트(즐겨찾기)한 현장. 목록 맨 위에 보인다
   favoriteSites FavoriteSite[]
 
+  /// 앱 푸시 알림을 받을 폰
+  pushTokens PushToken[]
+
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -739,4 +742,24 @@ model FavoriteSite {
 
   @@id([userId, siteId])
   @@index([siteId])
+}
+
+/// 앱 푸시 알림을 받을 폰 (Expo 푸시 토큰). 앱이 로그인할 때 등록하고 로그아웃하면 지운다.
+/// 지금은 관리자에게만 보낸다 (services/pushService.ts)
+model PushToken {
+  /// ExponentPushToken[...]. 같은 폰에 다른 계정이 로그인하면 그 계정으로 옮긴다
+  token     String   @id @db.VarChar(200)
+  userId    String
+  /// android | ios
+  platform  String   @db.VarChar(16)
+  /// 모듈 이상·통신 끊김 등 (관리자 알림 메일과 같은 때)
+  alarms    Boolean  @default(true)
+  /// 설정 변경 이력이 새로 생길 때
+  settings  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

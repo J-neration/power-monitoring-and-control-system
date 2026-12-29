@@ -14,6 +14,7 @@ import { authRoutes } from "./modules/auth/auth.routes.js";
 import { adminRoutes } from "./routes/admin.js";
 import { inspectionRoutes } from "./routes/inspection.js";
 import { alarmRoutes } from "./routes/alarms.js";
+import { pushRoutes } from "./routes/push.js";
 import type { JwtPayload, UserContext } from "./modules/auth/auth.types.js";
 import { isSessionValid } from "./modules/auth/sessionCheck.js";
 import { wsHub } from "./lib/wsHub.js";
@@ -229,6 +230,7 @@ export const buildServer = async (env: Env) => {
   await server.register(deviceRoutes, { prefix: "/devices" });
   await server.register(siteRoutes, { prefix: "/sites" });
   await server.register(alarmRoutes, { prefix: "/alarms" });
+  await server.register(pushRoutes, { prefix: "/push" });
   await server.register(receiverRoutes, {
     prefix: "/receiver",
     receiverApiKey: env.RECEIVER_API_KEY,

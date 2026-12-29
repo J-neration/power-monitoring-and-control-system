@@ -10,7 +10,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { useEffect } from "react";
 import LoginScreen from "../LoginScreen";
+import { setupNotificationHandling } from "../push";
 import { colors } from "../theme";
 import { SignedInContext, useSession } from "../useSession";
 
@@ -21,6 +23,9 @@ const navigationTheme = {
 
 export default function RootLayout() {
   const { session, restore, signIn, signOut, expire } = useSession();
+  const signedIn = session.status === "signedIn";
+  // 알림을 누르면 그 장비 화면을 연다 (로그인한 뒤에만 화면이 있다)
+  useEffect(() => (signedIn ? setupNotificationHandling() : undefined), [signedIn]);
 
   return (
     <SafeAreaProvider>

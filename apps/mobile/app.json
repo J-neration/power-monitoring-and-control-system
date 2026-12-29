@@ -26,7 +26,15 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-router"
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#2dd4bf",
+          "defaultChannel": "alerts"
+        }
+      ]
     ],
     "backgroundColor": "#07090e"
   }

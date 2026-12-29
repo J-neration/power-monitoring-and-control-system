@@ -11,7 +11,7 @@ import { z } from "zod";
 import { requireAdmin } from "../middleware/authenticate.js";
 import { commandService, CommandError } from "../services/commandService.js";
 import { faultService, oneShotEventKind } from "../services/faultService.js";
-import { notifyAdminAlerts } from "../services/adminAlertService.js";
+import { notifyAdminAlerts, notifySettingsChanges } from "../services/adminAlertService.js";
 import {
   isLtePostPeriod,
   settingsService,
@@ -458,9 +458,10 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
     });
   };
 
-  const mailAdminAlerts = (installationId: string, lines: AlertLine[]) => {
+  /** push: false 면 메일만 (설정 변경 푸시는 notifySettingsChanges 가 따로 보낸다) */
+  const mailAdminAlerts = (installationId: string, lines: AlertLine[], push = true) => {
     if (lines.length === 0) return;
-    void notifyAdminAlerts({ installationId, lines }).catch((err: unknown) => {
+    void notifyAdminAlerts({ installationId, lines, push }).catch((err: unknown) => {
       server.log.warn({ err }, "admin alert mail failed");
     });
   };
@@ -861,7 +862,15 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
             change: `${shown}${more}`,
           };
         }),
+        false,
       );
+      // 관리자 폰: 관제 명령으로 바뀐 것까지 모든 설정 변경
+      void notifySettingsChanges({
+        installationId: result.installationId,
+        groups: result.changed,
+      }).catch((err: unknown) => {
+        server.log.warn({ err }, "settings change push failed");
+      });
       return reply.send({ ok: true, lastSeq: result.lastSeq });
     } catch (error) {
       if (error instanceof SettingsError) {
