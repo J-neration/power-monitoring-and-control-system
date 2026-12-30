@@ -5,7 +5,7 @@ import { fetchFavoriteSites, setFavoriteSite } from "./api";
 import { useSignedIn } from "./useSession";
 
 /**
- * 계정별 하트(즐겨찾기) 현장 (웹과 같은 /sites/favorites).
+ * 계정별 별표(즐겨찾기) 현장 (웹과 같은 /sites/favorites).
  * 누르면 화면을 먼저 바꾸고 서버에 저장한다. 실패하면 되돌린다.
  */
 export function useFavoriteSites() {
@@ -13,7 +13,7 @@ export function useFavoriteSites() {
   const [ids, setIds] = useState<Set<string>>(() => new Set());
   const idsRef = useRef(ids);
   idsRef.current = ids;
-  /** 하트를 누를 때마다 늘린다. 불러온 목록이 누른 뒤에 도착하면 덮어쓰지 않는다 */
+  /** 별표를 누를 때마다 늘린다. 불러온 목록이 누른 뒤에 도착하면 덮어쓰지 않는다 */
   const editsRef = useRef(0);
   const busyRef = useRef(new Set<string>());
 
@@ -23,7 +23,7 @@ export function useFavoriteSites() {
       const list = await fetchFavoriteSites(token);
       if (editsRef.current === startedAt) setIds(new Set(list));
     } catch {
-      // 못 불러오면 하트 없이 보인다 (목록은 그대로)
+      // 못 불러오면 별표 없이 보인다 (목록은 그대로)
     }
   }, [token]);
 

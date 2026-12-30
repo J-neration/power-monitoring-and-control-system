@@ -40,7 +40,7 @@ const faultCount = (list: Site[]) =>
   list.reduce((n, site) => n + site.installations.filter((i) => installationStatus(i) === "fault").length, 0);
 
 /**
- * 하트한 현장은 정렬과 상관없이 맨 위 「즐겨찾기」 묶음에 모으고, 원래 자리에도 그대로 둔다.
+ * 별표한 현장은 정렬과 상관없이 맨 위 「즐겨찾기」 묶음에 모으고, 원래 자리에도 그대로 둔다.
  * 이상 우선이면 그대로, 지역별·건설사별이면 묶음(가나다)마다 이상 우선으로 놓는다.
  */
 const FAVORITE_KEY = "favorite";
@@ -53,7 +53,7 @@ function buildRows(
   isOpen: (key: string) => boolean,
 ): Row[] {
   const favorites = sortSitesByUrgency(sites.filter((s) => favoriteIds.has(s.id)));
-  // 하트한 현장도 원래 묶음에 그대로 둔다 (즐겨찾기 묶음에 한 번 더 보인다)
+  // 별표한 현장도 원래 묶음에 그대로 둔다 (즐겨찾기 묶음에 한 번 더 보인다)
   const rest = sites;
   const rows: Row[] = [];
   const section = (key: string, label: string, list: Site[], favorite = false, collapsible = false) => {
@@ -61,7 +61,7 @@ function buildRows(
     rows.push({ kind: "header", key, label, count: list.length, faults: faultCount(list), favorite, collapsible, collapsed });
     if (!collapsed) for (const site of list) rows.push({ kind: "site", site, group: key });
   };
-  if (favorites.length > 0) section(FAVORITE_KEY, "♥ 즐겨찾기", favorites, true, true);
+  if (favorites.length > 0) section(FAVORITE_KEY, "즐겨찾기", favorites, true, true);
   if (sort === "urgency") {
     if (favorites.length > 0 && rest.length > 0) section("rest", "전체 현장", sortSitesByUrgency(rest));
     else for (const site of sortSitesByUrgency(rest)) rows.push({ kind: "site", site, group: "" });
@@ -107,7 +107,7 @@ export default function SitesScreen() {
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [sort, setSort] = useSiteSort();
   const { favoriteIds, toggleFavorite, reloadFavorites } = useFavoriteSites();
-  // 웹에서 바꾼 하트도 이 화면으로 돌아오면 다시 맞춘다
+  // 웹에서 바꾼 별표도 이 화면으로 돌아오면 다시 맞춘다
   useFocusEffect(
     useCallback(() => {
       void reloadFavorites();
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
   groupFault: { color: statusTone.fault.text, fontSize: 12, fontWeight: "700" },
   groupChevron: { marginLeft: "auto", color: colors.textMuted, fontSize: 16 },
   groupLabel: { color: colors.text, fontSize: 15, fontWeight: "700" },
-  groupLabelFavorite: { color: "#fda4af" },
+  groupLabelFavorite: { color: colors.accentBright },
   groupCount: { color: colors.textMuted, fontSize: 12 },
   emptyText: { color: colors.textMuted, fontSize: 15, textAlign: "center", padding: 24 },
 });
