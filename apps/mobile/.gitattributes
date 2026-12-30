@@ -1,3 +1,4 @@
-# 앱 업데이트 fingerprint 는 .gitignore 내용까지 본다. 윈도우가 CRLF 로 바꾸면 GitHub(리눅스)에서 만든 값과 달라져
-# 이 PC 에서 빌드한 앱이 자동 업데이트를 못 받는다. 그래서 LF 로 고정한다.
-.gitignore text eol=lf
+# 앱 업데이트 fingerprint 는 .gitignore, google-services.json 같은 파일 내용까지 본다.
+# 윈도우가 CRLF 로 바꾸면 GitHub(리눅스)에서 만든 값과 달라져 이 PC 에서 빌드한 앱이 자동 업데이트를 못 받는다.
+# 그래서 앱 폴더의 글자 파일은 모두 LF 로 고정한다. (그림 같은 바이너리는 git 이 알아서 건드리지 않음)
+* text=auto eol=lf
