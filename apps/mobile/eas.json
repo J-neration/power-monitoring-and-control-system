@@ -11,13 +11,16 @@
       },
       "env": {
         "EXPO_PUBLIC_WEB_ORIGIN": "https://app.pqms.co.kr"
-      }
+      },
+      "channel": "preview"
     },
     "preview-dev": {
       "extends": "preview",
       "env": {
-        "EXPO_PUBLIC_WEB_ORIGIN": "https://app-dev.pqms.co.kr"
-      }
+        "EXPO_PUBLIC_WEB_ORIGIN": "https://app-dev.pqms.co.kr",
+        "APP_VARIANT": "development"
+      },
+      "channel": "preview-dev"
     },
     "production": {
       "android": {
@@ -26,7 +29,8 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_WEB_ORIGIN": "https://app.pqms.co.kr"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {
