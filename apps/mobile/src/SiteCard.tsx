@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { StatusBadge } from "./parts";
 import { CLIENT_LABELS } from "./shared/data/clients";
 import { isDeviceCommLost } from "./shared/lib/commStatus";
@@ -36,22 +37,31 @@ export function sortSitesByUrgency(sites: Site[]): Site[] {
     .map(({ site }) => site);
 }
 
-/** 꺼진 하트: 같은 모양(♥)을 회색으로. \uFE0E 는 안드로이드가 빨간 그림 문자로 바꾸지 않게 글자로 그리라는 표시 */
-const OFF_HEART = "\u2665\uFE0E";
+/** 별 모양 (웹 .site-fav-btn 과 같은 그림) */
+const STAR_PATH =
+  "M12 3.6l2.6 5.27 5.82.85-4.21 4.1.99 5.8L12 16.88l-5.2 2.74.99-5.8-4.21-4.1 5.82-.85L12 3.6z";
 
 /** 현장 카드. 설치지점이 몇 곳이든 같은 모양: 현장 이름 아래 설치지점 줄(누르면 장비 상세). */
-/** 하트(즐겨찾기) 버튼. 누르면 목록 맨 위에 고정된다 */
+/** 별(즐겨찾기) 버튼. 꺼지면 회색 테두리, 켜지면 청록으로 채운 별. 누르면 목록 맨 위에 고정된다 */
 function FavoriteButton({ name, on, onPress }: { name: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable
-      style={({ pressed }) => [styles.heart, pressed && styles.heartPressed]}
+      style={({ pressed }) => [styles.star, pressed && styles.starPressed]}
       onPress={onPress}
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={on ? `${name} 즐겨찾기 해제` : `${name} 즐겨찾기`}
       accessibilityState={{ selected: on }}
     >
-      <Text style={[styles.heartText, on && styles.heartOn]}>{on ? "♥" : OFF_HEART}</Text>
+      <Svg width={20} height={20} viewBox="0 0 24 24">
+        <Path
+          d={STAR_PATH}
+          fill={on ? colors.accent : "none"}
+          stroke={on ? colors.accent : colors.textFaint}
+          strokeWidth={1.6}
+          strokeLinejoin="round"
+        />
+      </Svg>
     </Pressable>
   );
 }
@@ -76,7 +86,7 @@ export default function SiteCard({
 
   const name = formatIccidListName(site.name).text;
   const place = `${CLIENT_LABELS[site.client] ?? site.client} · ${site.region}`;
-  const heart = onToggleFavorite ? (
+  const star = onToggleFavorite ? (
     <FavoriteButton name={name} on={favorite} onPress={onToggleFavorite} />
   ) : null;
 
@@ -88,7 +98,7 @@ export default function SiteCard({
             {name}
           </Text>
           <StatusBadge status="offline" label="지점 없음" />
-          {heart}
+          {star}
         </View>
         <Text style={styles.sub}>{place}</Text>
       </View>
@@ -111,7 +121,7 @@ export default function SiteCard({
           <Text style={[styles.name, styles.grow]} numberOfLines={2}>
             {name}
           </Text>
-          {heart}
+          {star}
         </View>
         <Text style={styles.sub} numberOfLines={1}>
           {place} · 설치지점{" "}
@@ -148,16 +158,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.chipBg,
   },
   pressed: { backgroundColor: colors.accentDim },
-  heart: {
+  star: {
     width: 36,
     height: 36,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 18,
   },
-  heartPressed: { backgroundColor: "rgba(251,113,133,0.12)" },
-  heartText: { color: colors.textFaint, fontSize: 20, lineHeight: 24 },
-  heartOn: { color: "#fb7185" },
+  starPressed: { backgroundColor: colors.accentDim },
   head: { gap: 4, paddingVertical: 12, paddingHorizontal: 14 },
   line: { flexDirection: "row", alignItems: "center", gap: 8 },
   name: { color: colors.textStrong, fontSize: 16, fontWeight: "700" },
