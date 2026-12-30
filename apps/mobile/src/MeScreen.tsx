@@ -43,6 +43,7 @@ const UNSUPPORTED: Record<string, string> = {
   "expo-go": "개발용 앱(Expo Go)에서는 알림을 받을 수 없습니다. 설치한 앱(APK)에서 받습니다.",
   emulator: "에뮬레이터에서는 알림을 받을 수 없습니다. 실제 폰에 설치한 앱에서 받습니다.",
   "no-project": "알림 설정이 아직 안 된 빌드입니다. (EAS 프로젝트 연결 필요)",
+  "dev-app": "dev 테스트 앱은 알림을 받지 않습니다. 알림은 운영 앱(PQMS)에서 받습니다.",
 };
 
 type PushState =

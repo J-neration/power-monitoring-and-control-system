@@ -17,13 +17,15 @@ type NotificationsModule = typeof import("expo-notifications");
 const CHANNEL_ID = "alerts";
 const STORE_KEY = "pmcs_push_token";
 
-export type PushSupport = "ok" | "web" | "emulator" | "expo-go" | "no-project";
+export type PushSupport = "ok" | "web" | "emulator" | "expo-go" | "no-project" | "dev-app";
 
 export const pushSupport = (): PushSupport => {
   if (Platform.OS === "web") return "web";
   if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return "expo-go";
   if (!Device.isDevice) return "emulator";
   if (!projectId()) return "no-project";
+  // 「PQMS dev」 앱: 푸시는 운영 서버에서만 보내고, Firebase 도 연결하지 않았다 (app.config.js)
+  if (Constants.expoConfig?.extra?.appVariant === "development") return "dev-app";
   return "ok";
 };
 
