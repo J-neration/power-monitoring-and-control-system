@@ -3,15 +3,16 @@
   "version": "0.1.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "expo": "~58.1.4",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-device": "~58.0.5",
     "expo-linear-gradient": "~58.0.4",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-notifications": "~58.1.12",
-    "expo-router": "~58.1.1",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
     "expo-status-bar": "~58.0.6",
+    "expo-updates": "~58.0.25",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -32,7 +33,9 @@
     "web": "expo start --web",
     "typecheck": "node scripts/check-shared.mjs && tsc --noEmit",
     "sync:shared": "node scripts/check-shared.mjs --write",
-    "build:map": "node scripts/build-map.mjs"
+    "build:map": "node scripts/build-map.mjs",
+    "update:dev": "node scripts/publish-update.mjs preview-dev",
+    "update:prod": "node scripts/publish-update.mjs production"
   },
   "private": true
 }

@@ -48,6 +48,12 @@
         "projectId": "7547c21d-75ff-43b7-ae15-29a9947f7932"
       }
     },
-    "owner": "prime_solution"
+    "owner": "prime_solution",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7547c21d-75ff-43b7-ae15-29a9947f7932"
+    }
   }
 }
