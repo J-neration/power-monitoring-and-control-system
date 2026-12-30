@@ -81,13 +81,13 @@ export const fetchSites = async (token: string): Promise<Site[]> => {
   return sites.map(({ siteId, ...site }) => ({ ...site, id: siteId }));
 };
 
-/** 내가 하트(즐겨찾기)한 현장 id (웹과 같은 계정 기준) */
+/** 내가 별표(즐겨찾기)한 현장 id (웹과 같은 계정 기준) */
 export const fetchFavoriteSites = async (token: string): Promise<string[]> => {
   const { siteIds } = await request<{ siteIds?: string[] }>("/sites/favorites", { token });
   return siteIds ?? [];
 };
 
-/** 하트 켜기 / 끄기 */
+/** 별표 켜기 / 끄기 */
 export const setFavoriteSite = (token: string, siteId: string, on: boolean) =>
   request<unknown>(`/sites/${encodeURIComponent(siteId)}/favorite`, {
     token,
@@ -160,6 +160,42 @@ export type History = {
   coverage: number | null;
   points: HistoryPoint[];
 };
+
+/** 장비 고장(Fault) 이력 한 건. 웹 lib/api.ts 의 FaultEvent 와 같은 모양 */
+export type FaultEvent = {
+  id: string;
+  /** 0부터 모듈 번호 (M1 = 0). -1 = HMI 자체 이벤트 */
+  module: number;
+  desc: string;
+  occurredAt: string;
+  installationId: string;
+  eventName?: string | null;
+  /** 지금 켜져 있는 고장 */
+  active?: boolean;
+  /** 끝난 시각 (해제 또는 새 코드로 갱신). 없으면 진행 중 */
+  resolvedAt?: string | null;
+  endReason?: "cleared" | "updated" | null;
+  acknowledgedAt?: string | null;
+  /** event: 1회성 기록 (HMI 재시작 H…, 모듈 상태 S…). 없으면 고장 */
+  kind?: "event";
+};
+
+/** 고장 이력 최근 50건 (웹 장비 상세 Fault 탭과 같다). 관리자·영업 열람·출고검사만 */
+export const fetchFaults = async (token: string, id: string): Promise<FaultEvent[]> => {
+  const { faults } = await request<{ faults?: FaultEvent[] }>(
+    `/devices/${encodeURIComponent(id)}/faults?limit=50`,
+    { token },
+  );
+  return faults ?? [];
+};
+
+/** 고장 확인(Acknowledge). 그 모듈의 켜진 고장을 확인 처리한다. 관리자만 */
+export const ackFaults = (token: string, id: string, module: number) =>
+  request<unknown>(`/devices/${encodeURIComponent(id)}/faults/ack`, {
+    method: "POST",
+    token,
+    body: { module },
+  });
 
 /** start 가 비어 있으면 최근 기간 */
 export const fetchHistory = (token: string, id: string, range: { period: string; start: string }) =>
