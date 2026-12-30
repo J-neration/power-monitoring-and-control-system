@@ -178,7 +178,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: "transparent",
   },
-  tabsFill: { gap: 0, paddingHorizontal: 4 },
+  /** 칸을 나눈 탭은 위에도 선을 그어 한 줄 띠처럼 보이게 한다 */
+  tabsFill: {
+    gap: 0,
+    paddingHorizontal: 4,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(148,163,184,0.16)",
+    borderBottomColor: "rgba(148,163,184,0.16)",
+  },
   tabFill: { flex: 1, alignItems: "center", paddingHorizontal: 0 },
   /** 폭을 나눠 쓰는 탭 사이 세로 구분선 */
   tabDivider: { borderLeftWidth: 1, borderLeftColor: "rgba(148,163,184,0.16)" },

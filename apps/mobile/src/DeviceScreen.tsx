@@ -2,8 +2,10 @@ import { router } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { fetchDevice } from "./api";
+import Svg, { Path } from "react-native-svg";
+import { fetchDevice, type Role } from "./api";
 import SettingsPane from "./SettingsPane";
+import FaultsPane from "./FaultsPane";
 import DeviceSummary, { DeviceStatusCorner, OldValueNotice } from "./DeviceSummary";
 import HarmonicsPane from "./HarmonicsPane";
 import HistoryPane from "./HistoryPane";
@@ -31,7 +33,7 @@ import { useSignedIn } from "./useSession";
 type Value = number | null | undefined;
 type Phases = [Value, Value, Value];
 
-type Tab = "overview" | "measure" | "harmonics" | "thermal" | "history" | "settings";
+type Tab = "overview" | "measure" | "harmonics" | "thermal" | "history" | "faults" | "settings";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "개요" },
@@ -41,10 +43,17 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "history", label: "이력" },
 ];
 
+/** 고장 이력: 관리자·영업 열람·출고검사만 (웹 장비 상세 Fault 탭과 같은 권한) */
+const FAULT_TAB: { id: Tab; label: string } = { id: "faults", label: "고장" };
+const FAULT_READERS: Role[] = ["ADMIN", "VIEWER", "INSPECTOR"];
+
 /** 관리자만: 원격 연결·제어 (웹 장비 상세와 같은 권한) */
-const ADMIN_TABS: { id: Tab; label: string }[] = [
+const SETTINGS_TAB: { id: Tab; label: string } = { id: "settings", label: "설정" };
+
+const tabsFor = (role: Role) => [
   ...TABS,
-  { id: "settings", label: "설정" },
+  ...(FAULT_READERS.includes(role) ? [FAULT_TAB] : []),
+  ...(role === "ADMIN" ? [SETTINGS_TAB] : []),
 ];
 
 /** 웹 장비 상세의 탭을 휴대폰에 맞게 묶은 화면. 관리자는 제어 탭도 본다. 탭 줄은 스크롤해도 그대로 있다. */
@@ -54,7 +63,7 @@ export default function DeviceScreen({ id, initialTab }: { id: string; initialTa
   const refreshControl = usePullToRefresh(refresh);
   const { user } = useSignedIn();
   const [tab, setTab] = useState<Tab>(initialTab === "settings" && user.role === "ADMIN" ? "settings" : "overview");
-  const tabs = user.role === "ADMIN" ? ADMIN_TABS : TABS;
+  const tabs = tabsFor(user.role);
   const reload = useCallback(() => void refresh(), [refresh]);
 
   return (
@@ -69,6 +78,8 @@ export default function DeviceScreen({ id, initialTab }: { id: string; initialTa
             <HistoryPane device={device} />
           ) : tab === "harmonics" ? (
             <HarmonicsPane device={device} />
+          ) : tab === "faults" ? (
+            <FaultsPane device={device} />
           ) : (
             <>
               <StaleNotice error={error} what="값" />
@@ -120,20 +131,22 @@ function Crumb({ device }: { device: DeviceWithInstallation | null }) {
         accessibilityRole="button"
         accessibilityLabel="현장 목록으로 돌아가기"
       >
-        <Text style={styles.backText}>←</Text>
+        <Svg width={24} height={24} viewBox="0 0 24 24">
+          <Path
+            d="M19 12H5M11 6l-6 6 6 6"
+            stroke={colors.text}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </Svg>
       </Pressable>
       {device && (
         <>
           <View style={styles.crumbs}>
+            {/* 현장 목록으로는 ← 로 간다 */}
             <View style={styles.crumbPart}>
-              <Pressable
-                onPress={() => router.dismissTo("/")}
-                hitSlop={{ top: 14, bottom: 14, left: 4, right: 6 }}
-                accessibilityRole="link"
-              >
-                <Text style={styles.crumbLink}>현장</Text>
-              </Pressable>
-              <Text style={styles.crumbSep}>›</Text>
               <Text style={styles.crumbSite} numberOfLines={1}>
                 {device.installation.site.name}
               </Text>
@@ -531,11 +544,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  backText: { color: colors.text, fontSize: 24, lineHeight: 28 },
-  /** 현장 › 현장 이름 › 설치지점. 자리가 모자라면 설치지점이 아랫줄로 내려간다. */
+  /** 현장 이름 › 설치지점. 자리가 모자라면 설치지점이 아랫줄로 내려간다. */
   crumbs: { flex: 1, flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 2 },
   crumbPart: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%" },
-  crumbLink: { color: colors.accentBright, fontSize: 14, fontWeight: "600" },
   crumbSep: { color: colors.textFaint, fontSize: 14 },
   crumbSite: { flexShrink: 1, color: colors.textMuted, fontSize: 14 },
   crumbCurrent: { flexShrink: 1, color: colors.textStrong, fontSize: 15, fontWeight: "700" },

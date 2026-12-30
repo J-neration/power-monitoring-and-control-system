@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "230287794748",
+    "project_id": "primesolution-8eb64",
+    "storage_bucket": "primesolution-8eb64.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:230287794748:android:501b8f70b8b9d0c0c85939",
+        "android_client_info": {
+          "package_name": "kr.co.pqms.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyACzXBkCa17tSVUlDO3F_87McF6XXWYFmE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

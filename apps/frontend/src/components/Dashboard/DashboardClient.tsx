@@ -59,7 +59,7 @@ type MobilePane = "list" | "map" | "detail";
 /** 현장 목록 묶는 기준 (브라우저에 기억) */
 type GroupBy = "region" | "client";
 const GROUP_BY_KEY = "pmcs.sites.groupBy";
-/** 하트한 현장 묶음의 키. 지역·건설사 이름과 겹치지 않게 */
+/** 별표한 현장 묶음의 키. 지역·건설사 이름과 겹치지 않게 */
 const FAVORITE_GROUP = "\u0000favorite";
 
 type SiteGroup = { key: string; label: string; sites: Site[]; favorite: boolean };
@@ -350,7 +350,7 @@ export default function DashboardClient({
     [sites, selectedSiteId],
   );
 
-  // 하트한 현장은 맨 위 「즐겨찾기」 묶음에 모으고, 원래 지역(또는 건설사) 묶음에도 그대로 둔다
+  // 별표한 현장은 맨 위 「즐겨찾기」 묶음에 모으고, 원래 지역(또는 건설사) 묶음에도 그대로 둔다
   const regionGroups = useMemo((): SiteGroup[] => {
     const favorites: Site[] = [];
     const map = new Map<string, Site[]>();
@@ -777,8 +777,11 @@ export default function DashboardClient({
                                   >
                                     <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
                                       <path
-                                        fill="currentColor"
-                                        d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                                        fill={favoriteIds.has(site.id) ? "currentColor" : "none"}
+                                        stroke="currentColor"
+                                        strokeWidth="1.6"
+                                        strokeLinejoin="round"
+                                        d="M12 3.6l2.6 5.27 5.82.85-4.21 4.1.99 5.8L12 16.88l-5.2 2.74.99-5.8-4.21-4.1 5.82-.85L12 3.6z"
                                       />
                                     </svg>
                                   </button>

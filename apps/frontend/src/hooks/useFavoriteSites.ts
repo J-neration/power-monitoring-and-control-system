@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
- * 계정별 하트(즐겨찾기) 현장 (GET /api/sites/favorites).
+ * 계정별 별표(즐겨찾기) 현장 (GET /api/sites/favorites).
  * 누르면 화면을 먼저 바꾸고 서버에 저장한다. 저장에 실패하면 되돌린다.
  */
 export function useFavoriteSites() {
   const [ids, setIds] = useState<Set<string>>(() => new Set());
   const idsRef = useRef(ids);
   idsRef.current = ids;
-  /** 하트를 누를 때마다 늘린다. 처음 불러온 목록이 누른 뒤에 도착하면 덮어쓰지 않는다 */
+  /** 별표를 누를 때마다 늘린다. 처음 불러온 목록이 누른 뒤에 도착하면 덮어쓰지 않는다 */
   const editsRef = useRef(0);
   const busyRef = useRef(new Set<string>());
 
@@ -25,7 +25,7 @@ export function useFavoriteSites() {
           setIds(new Set(data.siteIds));
           return;
         }
-        // 불러오는 사이에 누른 하트는 그대로 두고, 나머지만 서버 값으로
+        // 불러오는 사이에 누른 별표는 그대로 두고, 나머지만 서버 값으로
         const touched = new Set(busyRef.current);
         setIds((prev) => {
           const next = new Set(data.siteIds);
