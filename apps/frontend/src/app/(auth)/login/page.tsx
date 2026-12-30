@@ -152,7 +152,7 @@ function LoginCard() {
       <p className="login-footer">
         <span className="login-footer-contact">
           문의{" "}
-          <a href="tel:031-464-105">031-464-105</a>
+          <a href="tel:031-464-1051">031-464-1051</a>
           <span aria-hidden> · </span>
           <a href="mailto:SPD@primepowersolutions.com">
             SPD@primepowersolutions.com
