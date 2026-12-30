@@ -1,9 +1,11 @@
 import Constants from "expo-constants";
+import * as Updates from "expo-updates";
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { fetchPushPrefs, type PushPrefs, type Role } from "./api";
 import { PushUnavailable, pushSupport, registerThisPhone, thisPhoneToken } from "./push";
 import { ScreenTitle } from "./parts";
+import { formatKstMonthDayTime } from "./shared/lib/kstTime";
 import { colors } from "./theme";
 import { useSignedIn } from "./useSession";
 
@@ -15,6 +17,13 @@ const ROLE_LABEL: Record<Role, string> = {
   INSPECTOR: "출고검사",
 };
 
+/** 「0.1.0 · 12. 30. 오후 1:05 업데이트」. 자동 업데이트(EAS Update)를 받았는지 여기서 본다 */
+function appVersionText(): string {
+  const version = Constants.expoConfig?.version ?? "-";
+  if (Updates.isEmbeddedLaunch || !Updates.createdAt) return `${version} · 설치 버전`;
+  return `${version} · ${formatKstMonthDayTime(Updates.createdAt)} 업데이트`;
+}
+
 export default function MeScreen() {
   const { user, signOut } = useSignedIn();
   const admin = user.role === "ADMIN";
@@ -24,7 +33,7 @@ export default function MeScreen() {
       <View style={styles.card}>
         <Row label="아이디" value={user.username} />
         <Row label="권한" value={ROLE_LABEL[user.role]} />
-        <Row label="앱 버전" value={Constants.expoConfig?.version ?? "-"} />
+        <Row label="앱 버전" value={appVersionText()} />
       </View>
       {admin && <PushCard />}
       <Pressable
