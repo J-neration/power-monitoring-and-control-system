@@ -13,7 +13,7 @@ import {
   planTelemetrySeq,
   type SettingsEvent,
 } from "../lib/settingsEvents.js";
-import { NOT_INSPECTION_SITE } from "./alarmService.js";
+import { raiseSettingsAlarm } from "./alarmService.js";
 import { getInstallationIdByIccid } from "./deviceService.js";
 import {
   migrateStoredBasic,
@@ -23,25 +23,13 @@ import {
   type BasicSettingRow,
 } from "./settingsService.js";
 
-/** 설정 변경 알람 종류 (Alarm.kind). 순간 사건이라 발생과 동시에 해제된 상태로 넣고 확인만 기다린다. */
-export const SETTINGS_ALARM_KIND = "settings";
-
-/** 알람·메일에 쓰는 경로 이름 */
-export const SOURCE_TEXT: Record<string, string> = {
-  screen: "HMI 화면에서 변경",
-  module: "HMI 외부 변경 (모듈 자체 또는 다른 장비로 직접 변경)",
-  boot: "HMI 외부 변경 (HMI가 꺼져 있던 동안, 켜진 뒤 확인)",
-  remote: "관제 명령",
-  algo: "HMI 알고리즘",
-};
-
 export type ReceivedEvents = {
   installationId: string;
   lastSeq: number;
   /** 새로 남긴 이력 줄 수 */
   logged: number;
-  /** 알람을 올렸으면 메일에 쓸 묶음 */
-  alarmed: Array<{ source: string; changes: SettingChange[] }>;
+  /** 알람을 올렸으면 메일에 쓸 묶음 (관제 명령이면 누가) */
+  alarmed: Array<{ source: string; actor: string | null; changes: SettingChange[] }>;
   /** 새로 남긴 값 변경 전부 (관리자 푸시용, 경로·누가 포함) */
   changed: Array<{ source: string; actor: string | null; changes: SettingChange[] }>;
 };
@@ -148,26 +136,10 @@ export const settingsEventService = {
         });
       }
 
-      // 관제가 하지 않은 변경은 알람 (출고검사 현장은 제외: 검사 중 설정을 계속 바꾼다)
-      const alarmed = groups
-        .filter((g) => ALARM_SOURCES.has(g.source))
-        .map((g) => ({ source: g.source, changes: g.events.map(toChange) }));
-      if (alarmed.length > 0) {
-        const alarmable = await tx.installation.count({
-          where: { id: installationId, ...NOT_INSPECTION_SITE },
-        });
-        if (alarmable > 0) {
-          await tx.alarm.create({
-            data: {
-              installationId,
-              kind: SETTINGS_ALARM_KIND,
-              raisedAt: receivedAt,
-              clearedAt: receivedAt,
-            },
-          });
-        } else {
-          alarmed.length = 0;
-        }
+      // 설정 변경은 관제 명령까지 알람 (출고검사 현장은 제외: 검사 중 설정을 계속 바꾼다)
+      const alarmed = changed.filter((g) => ALARM_SOURCES.has(g.source));
+      if (alarmed.length > 0 && !(await raiseSettingsAlarm(tx, installationId, receivedAt))) {
+        alarmed.length = 0;
       }
 
       return { installationId, lastSeq: plan.lastSeq, logged: logs.length, alarmed, changed };

@@ -11,7 +11,7 @@ import { z } from "zod";
 import { requireAdmin } from "../middleware/authenticate.js";
 import { commandService, CommandError } from "../services/commandService.js";
 import { faultService, oneShotEventKind } from "../services/faultService.js";
-import { notifyAdminAlerts, notifySettingsChanges } from "../services/adminAlertService.js";
+import { mailSettingsAlarm, notifyAdminAlerts, notifySettingsChanges } from "../services/adminAlertService.js";
 import {
   isLtePostPeriod,
   settingsService,
@@ -25,8 +25,8 @@ import {
   harmonicVoltRecordedAt,
 } from "../services/harmonicService.js";
 import { getInstallationInfo } from "../services/installationInfoService.js";
-import { settingsEventService, SOURCE_TEXT } from "../services/settingsEventService.js";
-import { changeText, SETTINGS_EVENT_SOURCES } from "../lib/settingsEvents.js";
+import { settingsEventService } from "../services/settingsEventService.js";
+import { SETTINGS_EVENT_SOURCES } from "../lib/settingsEvents.js";
 import { wsHub } from "../lib/wsHub.js";
 import { retentionConfig } from "../lib/retentionConfig.js";
 import { bodyToText, pickIccid, receiverLogService } from "../services/receiverLogService.js";
@@ -458,10 +458,10 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
     });
   };
 
-  /** push: false 면 메일만 (설정 변경 푸시는 notifySettingsChanges 가 따로 보낸다) */
-  const mailAdminAlerts = (installationId: string, lines: AlertLine[], push = true) => {
+  /** 관리자 메일 + 푸시 (설정 변경은 mailSettingsAlarm·notifySettingsChanges 가 따로 보낸다) */
+  const mailAdminAlerts = (installationId: string, lines: AlertLine[]) => {
     if (lines.length === 0) return;
-    void notifyAdminAlerts({ installationId, lines, push }).catch((err: unknown) => {
+    void notifyAdminAlerts({ installationId, lines }).catch((err: unknown) => {
       server.log.warn({ err }, "admin alert mail failed");
     });
   };
@@ -850,19 +850,10 @@ export const receiverRoutes: FastifyPluginAsync<ReceiverOptions> = async (
       if (result.logged > 0) {
         wsHub.broadcast({ type: "settings_updated", installationId: result.installationId });
       }
-      mailAdminAlerts(
-        result.installationId,
-        result.alarmed.map((g) => {
-          const text = SOURCE_TEXT[g.source] ?? g.source;
-          const shown = g.changes.slice(0, 3).map(changeText).join(", ");
-          const more = g.changes.length > 3 ? ` 외 ${g.changes.length - 3}건` : "";
-          return {
-            summary: `설정 변경 (${text})`,
-            headline: `설정 변경 (${text})`,
-            change: `${shown}${more}`,
-          };
-        }),
-        false,
+      void mailSettingsAlarm({ installationId: result.installationId, groups: result.alarmed }).catch(
+        (err: unknown) => {
+          server.log.warn({ err }, "settings alarm mail failed");
+        },
       );
       // 관리자 폰: 관제 명령으로 바뀐 것까지 모든 설정 변경
       void notifySettingsChanges({

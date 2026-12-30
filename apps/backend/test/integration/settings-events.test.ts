@@ -146,7 +146,7 @@ describe("POST /receiver/settings-events", () => {
     assert.equal(asClient.statusCode, 403);
   });
 
-  it("raises one acknowledgeable settings alarm for screen / module / boot changes, admins only", async () => {
+  it("raises one acknowledgeable settings alarm for screen / module / boot / remote changes, admins only", async () => {
     const { tokens } = await seedWorld(t.app);
     await send([
       event({ seq: 1, source: "remote" }),
@@ -171,7 +171,13 @@ describe("POST /receiver/settings-events", () => {
     assert.equal(clientList.some((a) => a.kind === "settings"), false);
   });
 
-  it("does not raise an alarm for remote-only changes or on the inspection site", async () => {
+  it("raises an alarm for a remote-only change too (another account may have made it)", async () => {
+    await seedWorld(t.app);
+    await send([event({ seq: 1, source: "remote" })]);
+    assert.equal(await prisma.alarm.count({ where: { kind: "settings" } }), 1);
+  });
+
+  it("does not raise an alarm on the inspection site, or for HMI algorithm changes", async () => {
     await seedInspection(t.app);
     await createInstallation({
       id: "TEST-INSPECT-01",
@@ -179,8 +185,9 @@ describe("POST /receiver/settings-events", () => {
       label: "검사대 1",
       iccid: INSPECTION.iccid,
     });
-    await send([event({ seq: 1, source: "remote" })]);
-    await send([event({ seq: 1, source: "screen" })], INSPECTION.iccid);
+    await send([event({ seq: 1, source: "remote" })], INSPECTION.iccid);
+    await send([event({ seq: 2, source: "screen" })], INSPECTION.iccid);
+    await send([event({ seq: 1, source: "algo" })]);
     assert.equal(await prisma.alarm.count({ where: { kind: "settings" } }), 0);
   });
 
@@ -218,6 +225,20 @@ describe("telemetry setSeq", () => {
     assert.deepEqual(rows.map((r) => r.source), ["screen", "seq_reset", "screen"]);
   });
 
+  it("old firmware (no events): a change found by snapshot diff raises a settings alarm", async () => {
+    const { tokens } = await seedWorld(t.app);
+    await hmi(t.app).post("/receiver/settings", snapshot());
+    assert.equal(await prisma.alarm.count({ where: { kind: "settings" } }), 0, "first snapshot is no change");
+    const changed = snapshot();
+    changed.settings.basic[0] = { ...changed.settings.basic[0], tpf: 0.9 };
+    await hmi(t.app).post("/receiver/settings", changed);
+    assert.deepEqual((await history(tokens.admin)).map((r) => r.source), ["outside"]);
+    assert.equal(await prisma.alarm.count({ where: { kind: "settings" } }), 1);
+    // 같은 값을 다시 보내면 변경이 없으니 알람도 없다
+    await hmi(t.app).post("/receiver/settings", changed);
+    assert.equal(await prisma.alarm.count({ where: { kind: "settings" } }), 1);
+  });
+
   it("stops snapshot-diff logging once the firmware sends events (no double log)", async () => {
     const { tokens } = await seedWorld(t.app);
     await hmi(t.app).post("/receiver", telemetryPayload({ setSeq: 0 }));
@@ -226,5 +247,6 @@ describe("telemetry setSeq", () => {
     changed.settings.basic[0] = { ...changed.settings.basic[0], tpf: 0.9 };
     await hmi(t.app).post("/receiver/settings", changed);
     assert.deepEqual(await history(tokens.admin), []);
+    assert.equal(await prisma.alarm.count({ where: { kind: "settings" } }), 0);
   });
 });

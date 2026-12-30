@@ -11,13 +11,28 @@ import {
 } from "./deviceSettingsKeys.js";
 import { isValidHarmonicValue, parseHarmonicFieldKey } from "./harmonicSettingFields.js";
 import type { SettingChange, SettingValue } from "./settingsChangeDiff.js";
+import type { AlertLine } from "./moduleAlerts.js";
 
 /** HMI 가 보내는 변경 경로 */
 export const SETTINGS_EVENT_SOURCES = ["screen", "module", "boot", "remote", "algo"] as const;
 export type SettingsEventSource = (typeof SETTINGS_EVENT_SOURCES)[number];
 
-/** 알람·메일을 보내는 경로: 관제가 하지 않은 변경 */
-export const ALARM_SOURCES: ReadonlySet<string> = new Set(["screen", "module", "boot"]);
+/**
+ * 알람·메일을 보내는 경로. 관제 명령(remote)도 넣는다: 관리자 본인이 아닌 다른 계정이 바꿨을 수 있다.
+ * outside 는 변경 경로를 보내지 않는 옛 펌웨어에서 스냅샷 비교로 찾은 변경.
+ * algo(HMI 알고리즘)는 장비가 스스로 맞추는 값이라 뺀다.
+ */
+export const ALARM_SOURCES: ReadonlySet<string> = new Set(["screen", "module", "boot", "remote", "outside"]);
+
+/** 알람·메일에 쓰는 경로 이름 */
+export const SOURCE_TEXT: Record<string, string> = {
+  screen: "HMI 화면에서 변경",
+  module: "HMI 외부 변경 (모듈 자체 또는 다른 장비로 직접 변경)",
+  boot: "HMI 외부 변경 (HMI가 꺼져 있던 동안, 켜진 뒤 확인)",
+  remote: "관제 명령",
+  algo: "HMI 알고리즘",
+  outside: "HMI 외부 변경 (옛 펌웨어: 경로 알 수 없음)",
+};
 
 export type SettingsEvent = SettingChange & {
   seq: number;
@@ -191,4 +206,21 @@ export function changeText(c: SettingChange): string {
   const where = c.mod === null ? "" : `M${c.mod + 1} `;
   const v = (x: SettingValue) => (x === null ? "—" : String(x));
   return `${where}${c.key} ${v(c.from)} → ${v(c.to)}`;
+}
+
+/**
+ * 설정 변경 알람 메일 한 줄 (경로 묶음 하나).
+ * 관제 명령이면 누가 바꿨는지 "실명 (아이디)" 로 붙인다 (실명이 없으면 아이디만).
+ */
+export function settingsAlarmLine(
+  g: { source: string; actor?: string | null; changes: SettingChange[] },
+  names: ReadonlyMap<string, string> = new Map(),
+): AlertLine {
+  const src = SOURCE_TEXT[g.source] ?? g.source;
+  const name = g.actor ? names.get(g.actor) : undefined;
+  const who = g.actor ? (name ? `${name} (${g.actor})` : g.actor) : null;
+  const text = who ? `${src} · ${who}` : src;
+  const shown = g.changes.slice(0, 3).map(changeText).join(", ");
+  const more = g.changes.length > 3 ? ` 외 ${g.changes.length - 3}건` : "";
+  return { summary: `설정 변경 (${text})`, headline: `설정 변경 (${text})`, change: `${shown}${more}` };
 }
