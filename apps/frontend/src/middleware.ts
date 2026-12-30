@@ -3,6 +3,8 @@ import { verifyHs256Jwt } from "./lib/verifyJwt";
 import { safeReturnPath } from "./lib/safeReturnPath";
 
 const PUBLIC_PATHS = ["/login"];
+/** 로그인과 상관없이 누구나 여는 페이지 (스토어에 등록하는 개인정보처리방침) */
+const OPEN_PATHS = ["/privacy"];
 const COOKIE_NAME = "pmcs_token";
 
 export async function middleware(request: NextRequest) {
@@ -14,7 +16,8 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/_next/") ||
     pathname.startsWith("/favicon") ||
     pathname.endsWith(".png") ||
-    pathname.endsWith(".ico")
+    pathname.endsWith(".ico") ||
+    OPEN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
   ) {
     return NextResponse.next();
   }

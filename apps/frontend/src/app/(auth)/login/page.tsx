@@ -2,6 +2,7 @@
 
 import { useState, Suspense } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { safeReturnPath } from "../../../lib/safeReturnPath";
 
@@ -158,6 +159,9 @@ function LoginCard() {
             SPD@primepowersolutions.com
           </a>
         </span>
+        <Link className="login-footer-privacy" href="/privacy">
+          개인정보처리방침
+        </Link>
         <span className="login-footer-copy">
           &copy; {new Date().getFullYear()} PrimeSolution. All rights reserved.
         </span>

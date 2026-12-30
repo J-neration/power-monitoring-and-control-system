@@ -11260,6 +11260,137 @@ body.pmcs-control-room .global-header:hover {
   color: rgba(255, 255, 255, 0.32);
 }
 
+.login-footer-privacy {
+  font-size: 11px;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PRIVACY POLICY (/privacy, 공개 페이지)
+═══════════════════════════════════════════════════════════════ */
+.privacy-page {
+  flex: 1;
+  padding: 48px 20px 64px;
+}
+
+.privacy-doc {
+  max-width: 860px;
+  margin: 0 auto;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--pmcs-text);
+  word-break: keep-all;
+}
+
+.privacy-head {
+  padding-bottom: 20px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--pmcs-panel-border);
+}
+
+.privacy-brand {
+  margin: 0 0 6px;
+  font-family: var(--font-logo), sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--pmcs-accent);
+}
+
+.privacy-head h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.privacy-date {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--pmcs-text-muted);
+}
+
+.privacy-doc h2 {
+  margin: 40px 0 12px;
+  padding-left: 10px;
+  border-left: 3px solid var(--pmcs-accent);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.privacy-doc p {
+  margin: 0 0 12px;
+}
+
+.privacy-doc ul {
+  margin: 12px 0;
+  padding-left: 20px;
+}
+
+.privacy-doc li {
+  margin-bottom: 6px;
+}
+
+.privacy-doc a {
+  color: var(--pmcs-accent-bright);
+  text-decoration: none;
+}
+
+.privacy-doc a:hover {
+  text-decoration: underline;
+}
+
+.privacy-table-wrap {
+  overflow-x: auto;
+  margin: 12px 0 16px;
+  border: 1px solid var(--pmcs-panel-border);
+  border-radius: var(--pmcs-radius);
+}
+
+.privacy-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.privacy-table th,
+.privacy-table td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--pmcs-divider);
+}
+
+.privacy-table th {
+  background: var(--pmcs-bg-elevated);
+  color: var(--pmcs-text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.privacy-table tr:last-child td {
+  border-bottom: none;
+}
+
+.privacy-foot {
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pmcs-divider);
+  font-size: 12px;
+  color: var(--pmcs-text-muted);
+}
+
+@media (max-width: 480px) {
+  .privacy-page {
+    padding: 28px 16px 48px;
+  }
+  .privacy-head h1 {
+    font-size: 23px;
+  }
+  .privacy-doc {
+    font-size: 14px;
+  }
+}
+
 /* ═══════════════════════════════════════════════════════════════
    DEVICE DETAIL TABS + REMOTE SESSION STATUS
 ═══════════════════════════════════════════════════════════════ */
