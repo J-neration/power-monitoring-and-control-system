@@ -86,7 +86,7 @@ PQMS 는 회사가 설치·관리하는 전력 품질 개선 설비의 상태를
 |---|---|---|
 | 성명 | 박종철 | 이지은 |
 | 직책 | 연구소장 | 전임연구원 |
-| 연락처 | 031-464-1051, rnd2@primepowersolutions.com | 010-2197-0966, jinnywinny3@gmail.com |
+| 연락처 | 031-464-1051, rnd1@primepowersolutions.com | 031-464-1051, rnd2@primepowersolutions.com |
 
 개인정보와 관련한 문의, 불만, 피해 구제는 위 담당자에게 연락해 주세요.
 

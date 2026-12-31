@@ -210,12 +210,12 @@ export default function PrivacyPage() {
               <>
                 <a href="tel:031-464-1051">031-464-1051</a>
                 <br />
-                <a href="mailto:rnd2@primepowersolutions.com">rnd2@primepowersolutions.com</a>
+                <a href="mailto:rnd1@primepowersolutions.com">rnd1@primepowersolutions.com</a>
               </>,
               <>
-                <a href="tel:010-2197-0966">010-2197-0966</a>
+                <a href="tel:031-464-1051">031-464-1051</a>
                 <br />
-                <a href="mailto:jinnywinny3@gmail.com">jinnywinny3@gmail.com</a>
+                <a href="mailto:rnd2@primepowersolutions.com">rnd2@primepowersolutions.com</a>
               </>,
             ],
           ]}
