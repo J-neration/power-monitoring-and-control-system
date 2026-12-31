@@ -64,7 +64,7 @@ const KIND_ORDER: Record<string, number> = { fault: 0, comm_lost: 1, offline: 2,
 
 /**
  * 설비 상태가 아닌 사건 알람. 발생과 동시에 해제된 상태로 와서 확인만 기다린다.
- * settings: HMI 화면·모듈 안·HMI 꺼진 사이의 설정 변경 (관리자만 받음, 설정 탭 > 변경 이력)
+ * settings: 설정 변경 — HMI 화면·모듈 안·HMI 꺼진 사이·관제 명령·옛 펌웨어 외부 변경 (관리자만 받음, 설정 탭 > 변경 이력)
  */
 const EVENT_KIND_LABEL: Record<string, string> = { settings: "설정 변경" };
 

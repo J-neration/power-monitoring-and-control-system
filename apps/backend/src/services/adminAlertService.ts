@@ -5,8 +5,9 @@ import {
   isAlertMailExcludedSite,
   type AlertLine,
 } from "../lib/moduleAlerts.js";
-import { changeText } from "../lib/settingsEvents.js";
+import { changeText, settingsAlarmLine } from "../lib/settingsEvents.js";
 import type { SettingChange } from "../lib/settingsChangeDiff.js";
+import { displayNamesFor } from "../modules/auth/auth.service.js";
 import { isDevAlertSite, sendAlertMail } from "./alertMailer.js";
 import { NOT_INSPECTION_SITE } from "./alarmService.js";
 import { pushMode, pushService } from "./pushService.js";
@@ -28,7 +29,7 @@ const placeOf = (inst: { label: string; site: { name: string } } | null, install
 
 /**
  * 관리자 알림: 메일(운영, SMTP 설정 시) + 관리자 폰 푸시(운영, pushService).
- * push: false 면 메일만 (설정 변경은 notifySettingsChanges 가 따로 푸시한다).
+ * push: false 면 메일만 (설정 변경 메일은 mailSettingsAlarm, 푸시는 notifySettingsChanges 가 따로 보낸다).
  */
 export const notifyAdminAlerts = async (params: {
   installationId: string;
@@ -74,6 +75,20 @@ export const notifyAdminAlerts = async (params: {
   if (await sendAlertMail(mail)) return "sent";
   // 메일 설정이 없어도 푸시가 갔으면 보낸 것으로 본다 (통신 끊김 점검이 같은 알림을 되풀이하지 않게)
   return pushed > 0 ? "sent" : "skipped-config";
+};
+
+/**
+ * 설정 변경 알람 메일 (푸시는 notifySettingsChanges 가 따로 보낸다).
+ * 경로별 한 줄, 관제 명령이면 누가 바꿨는지 붙인다.
+ */
+export const mailSettingsAlarm = async (params: {
+  installationId: string;
+  groups: Array<{ source: string; actor?: string | null; changes: SettingChange[] }>;
+}): Promise<AdminAlertResult> => {
+  if (params.groups.length === 0) return "empty";
+  const names = await displayNamesFor(params.groups.flatMap((g) => (g.actor ? [g.actor] : [])));
+  const lines = params.groups.map((g) => settingsAlarmLine(g, names));
+  return notifyAdminAlerts({ installationId: params.installationId, lines, push: false });
 };
 
 /** 경로 이름 (짧게, 푸시용) */

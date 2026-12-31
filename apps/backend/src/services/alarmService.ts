@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
+import type { Prisma } from "../../prisma/generated/client/client.js";
 import { isCommLost } from "../lib/commStatus.js";
 import { prisma } from "../lib/prisma.js";
 import { postPeriodMinFromLte } from "../lib/remoteReach.js";
@@ -33,6 +34,26 @@ export const NOT_INSPECTION_SITE = {
     users: { none: { role: "INSPECTOR" as const } },
     NOT: { id: UNKNOWN_SITE_ID },
   },
+};
+
+/** 설정 변경 알람 종류 (Alarm.kind). 순간 사건이라 발생과 동시에 해제된 상태로 넣고 확인만 기다린다. */
+export const SETTINGS_ALARM_KIND = "settings";
+
+/**
+ * 설정 변경 알람 한 건 (HMI 변경 이벤트·옛 펌웨어 스냅샷 비교 공통).
+ * 출고검사·Unknown 현장이면 남기지 않고 false.
+ */
+export const raiseSettingsAlarm = async (
+  db: Prisma.TransactionClient,
+  installationId: string,
+  at: Date,
+): Promise<boolean> => {
+  const alarmable = await db.installation.count({ where: { id: installationId, ...NOT_INSPECTION_SITE } });
+  if (alarmable === 0) return false;
+  await db.alarm.create({
+    data: { installationId, kind: SETTINGS_ALARM_KIND, raisedAt: at, clearedAt: at },
+  });
+  return true;
 };
 
 export type InstallationSnapshot = {

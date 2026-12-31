@@ -6,6 +6,8 @@ import {
   groupEvents,
   planEventSeq,
   planTelemetrySeq,
+  settingsAlarmLine,
+  ALARM_SOURCES,
   type SettingsEvent,
   type StoredSettings,
 } from "./settingsEvents.js";
@@ -123,4 +125,27 @@ test("changeText", () => {
     changeText(ev(1, { group: "lte", mod: null, key: "postPeriodMin", from: null, to: 30 })),
     "postPeriodMin — → 30",
   );
+});
+
+test("alarm sources: remote and old-firmware outside changes alarm too, algo does not", () => {
+  for (const src of ["screen", "module", "boot", "remote", "outside"]) assert.ok(ALARM_SOURCES.has(src), src);
+  assert.equal(ALARM_SOURCES.has("algo"), false);
+});
+
+test("settingsAlarmLine names who made a remote change", () => {
+  const change = { group: "basic" as const, mod: 0, key: "tpf", from: 0.95, to: 0.9 };
+  assert.deepEqual(
+    settingsAlarmLine({ source: "remote", actor: "hong", changes: [change] }, new Map([["hong", "홍길동"]])),
+    {
+      summary: "설정 변경 (관제 명령 · 홍길동 (hong))",
+      headline: "설정 변경 (관제 명령 · 홍길동 (hong))",
+      change: "M1 tpf 0.95 → 0.9",
+    },
+  );
+  // 실명이 없으면 아이디만
+  assert.equal(settingsAlarmLine({ source: "remote", actor: "kim", changes: [change] }).summary, "설정 변경 (관제 명령 · kim)");
+  // 옛 펌웨어: 경로를 알 수 없는 변경, 4건부터는 "외 n건"
+  const line = settingsAlarmLine({ source: "outside", actor: null, changes: [change, change, change, change] });
+  assert.equal(line.summary, "설정 변경 (HMI 외부 변경 (옛 펌웨어: 경로 알 수 없음))");
+  assert.match(line.change ?? "", / 외 1건$/);
 });

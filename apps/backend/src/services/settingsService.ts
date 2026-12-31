@@ -9,7 +9,9 @@ import {
   canonicalizeSettingsValue,
 } from "../lib/deviceSettingsKeys.js";
 import { prisma } from "../lib/prisma.js";
-import { notifySettingsChanges } from "./adminAlertService.js";
+import { mailSettingsAlarm, notifySettingsChanges } from "./adminAlertService.js";
+import { raiseSettingsAlarm } from "./alarmService.js";
+import { ALARM_SOURCES } from "../lib/settingsEvents.js";
 import { displayNamesFor } from "../modules/auth/auth.service.js";
 import {
   attributeChanges,
@@ -434,7 +436,7 @@ export const settingsService = {
         })
       : [];
 
-    const upsert = prisma.installationDeviceSettings.upsert({
+    const upsertArgs = {
       where: { installationId: identity.installationId },
       create: {
         installationId: identity.installationId,
@@ -454,20 +456,30 @@ export const settingsService = {
         ...(input.hmiPassword !== undefined ? { hmiPassword: input.hmiPassword } : {}),
         ...harmonicData,
       },
-    });
+    } satisfies Prisma.InstallationDeviceSettingsUpsertArgs;
     if (logs.length > 0) {
-      await prisma.$transaction([upsert, prisma.settingsChangeLog.createMany({ data: logs })]);
-      // 관리자 폰 푸시 (설정 변경 이벤트를 보내지 않는 옛 펌웨어: 스냅샷 비교로 찾은 변경)
-      void notifySettingsChanges({
-        installationId: identity.installationId,
-        groups: logs.map((l) => ({
-          source: l.source,
-          actor: l.actor ?? null,
-          changes: l.changes as unknown as SettingChange[],
-        })),
-      }).catch((err: unknown) => console.warn("settings change push failed", err));
+      // 설정 변경 이벤트를 보내지 않는 옛 펌웨어: 스냅샷 비교로 찾은 변경도 알람·메일·푸시
+      const groups = logs.map((l) => ({
+        source: l.source,
+        actor: l.actor ?? null,
+        changes: l.changes as unknown as SettingChange[],
+      }));
+      const alarmed = groups.filter((g) => ALARM_SOURCES.has(g.source));
+      const raised = await prisma.$transaction(async (tx) => {
+        await tx.installationDeviceSettings.upsert(upsertArgs);
+        await tx.settingsChangeLog.createMany({ data: logs });
+        return alarmed.length > 0 && (await raiseSettingsAlarm(tx, identity.installationId, new Date()));
+      });
+      if (raised) {
+        void mailSettingsAlarm({ installationId: identity.installationId, groups: alarmed }).catch(
+          (err: unknown) => console.warn("settings alarm mail failed", err),
+        );
+      }
+      void notifySettingsChanges({ installationId: identity.installationId, groups }).catch((err: unknown) =>
+        console.warn("settings change push failed", err),
+      );
     } else {
-      await upsert;
+      await prisma.installationDeviceSettings.upsert(upsertArgs);
     }
 
     if (moduleCapacity) {
