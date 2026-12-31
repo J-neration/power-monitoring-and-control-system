@@ -29,3 +29,6 @@ export const API_BASE = WEB_ORIGIN
   : trimSlash(process.env.EXPO_PUBLIC_API_BASE || devApiBase());
 
 export const LOGIN_URL = WEB_ORIGIN ? `${WEB_ORIGIN}/api/auth/login` : `${API_BASE}/auth/login`;
+
+/** 개인정보처리방침 (웹 공개 페이지). dev 앱도 회사의 정식 방침인 운영 페이지를 연다. 스토어 심사에 앱 안 링크가 필요하다 */
+export const PRIVACY_URL = "https://app.pqms.co.kr/privacy";

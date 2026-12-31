@@ -3,6 +3,7 @@ import * as Updates from "expo-updates";
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { fetchPushPrefs, type PushPrefs, type Role } from "./api";
+import { PRIVACY_URL } from "./config";
 import { PushUnavailable, pushSupport, registerThisPhone, thisPhoneToken } from "./push";
 import { ScreenTitle } from "./parts";
 import { formatKstMonthDayTime } from "./shared/lib/kstTime";
@@ -42,6 +43,13 @@ export default function MeScreen() {
         accessibilityRole="button"
       >
         <Text style={styles.signOutText}>로그아웃</Text>
+      </Pressable>
+      <Pressable
+        style={({ pressed }) => [styles.privacy, pressed && styles.privacyPressed]}
+        onPress={() => void Linking.openURL(PRIVACY_URL)}
+        accessibilityRole="link"
+      >
+        <Text style={styles.privacyText}>개인정보처리방침</Text>
       </Pressable>
     </View>
   );
@@ -221,4 +229,7 @@ const styles = StyleSheet.create({
   linkText: { color: colors.accentBright, fontSize: 16, fontWeight: "600" },
   linkDisabled: { opacity: 0.5 },
   signOutText: { color: "#fca5a5", fontSize: 16, fontWeight: "600" },
+  privacy: { minHeight: 44, alignSelf: "center", justifyContent: "center", paddingHorizontal: 12, marginTop: 12 },
+  privacyPressed: { opacity: 0.6 },
+  privacyText: { color: colors.textMuted, fontSize: 14, textDecorationLine: "underline" },
 });

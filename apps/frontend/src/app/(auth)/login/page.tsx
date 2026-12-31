@@ -2,6 +2,7 @@
 
 import { useState, Suspense } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { safeReturnPath } from "../../../lib/safeReturnPath";
 
@@ -152,12 +153,15 @@ function LoginCard() {
       <p className="login-footer">
         <span className="login-footer-contact">
           문의{" "}
-          <a href="tel:031-464-105">031-464-105</a>
+          <a href="tel:031-464-1051">031-464-1051</a>
           <span aria-hidden> · </span>
           <a href="mailto:SPD@primepowersolutions.com">
             SPD@primepowersolutions.com
           </a>
         </span>
+        <Link className="login-footer-privacy" href="/privacy">
+          개인정보처리방침
+        </Link>
         <span className="login-footer-copy">
           &copy; {new Date().getFullYear()} PrimeSolution. All rights reserved.
         </span>

@@ -101,7 +101,7 @@ export default function HeaderMenu({
 
         <div className="header-side-contact">
           <p className="header-side-label">문의</p>
-          <a href="tel:031-464-105">031-464-105</a>
+          <a href="tel:031-464-1051">031-464-1051</a>
           <a href="mailto:SPD@primepowersolutions.com">
             SPD@primepowersolutions.com
           </a>
